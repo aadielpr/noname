@@ -44,6 +44,44 @@ _Avoid_: Unattached Player, Waiver
 The league-wide market of all currently uncontracted players, including veterans and undrafted rookies.
 _Avoid_: Free Agent List, Transfer Market, Player Pool
 
+### Player Identity & Development
+
+**Primary Position**:
+A player's natural court role (PG, SG, SF, PF, or C) played without positional penalty and required to qualify for position-specific Traits.
+_Avoid_: Main Position, Natural Role
+
+**Secondary Position**:
+An additional court role a player can cover with a small discomfort penalty, either innate or learned along adjacent positions.
+_Avoid_: Alt Position, Off-Position
+
+**Playstyle**:
+A player's foundational basketball archetype tied to their Primary Position that shapes their Attribute profile and per-Attribute ceilings.
+_Avoid_: Archetype, Class, Build
+
+**Attribute**:
+A numeric rating measuring a specific basketball skill, physical quality, or durability trait of a player.
+_Avoid_: Stat, Ability Score
+
+**Overall**:
+A derived summary score reflecting a player's general strength at their Primary Position, weighted from their Attributes.
+_Avoid_: Power Level, Player Score
+
+**Potential**:
+A player's projected career ceiling, shown as an imprecise scouted estimate that narrows with age and can shift slightly through on-court development.
+_Avoid_: Max Rating, Cap
+
+**Trait**:
+A binary, trainable special ability unlocked by meeting Attribute prerequisites—either universal or limited to a player's Primary Position—that provides a distinct tactical effect in matches.
+_Avoid_: Special Skill, Signature Skill, Badge, Perk
+
+**Training Points**:
+A per-player development budget earned over a Season and spent during Training Camp to raise Attributes, learn Traits, or learn adjacent Secondary Positions.
+_Avoid_: Skill Points, XP, Upgrade Points
+
+**Injury Status**:
+A player's medical availability state—Healthy, Day-to-Day (playable at reduced effectiveness with aggravation risk), or Out (unavailable until healed).
+_Avoid_: Health State, Fitness Status
+
 ### Competition & Calendar
 
 **Season**:
