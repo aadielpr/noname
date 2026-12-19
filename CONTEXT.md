@@ -1,0 +1,111 @@
+# Noname Basketball Manager
+
+An offline, single-player, NBA-inspired basketball franchise manager covering league structure, seasonal progression, roster management, and live 2D match simulation.
+
+## Language
+
+### League & Organization
+
+**League**:
+A self-contained playable basketball universe consisting of 30 franchises split across two conferences, advancing across multiple seasons.
+_Avoid_: World, Game, Save
+
+**Conference**:
+One of two 15-franchise regional groupings (Eastern and Western) that organize standings and playoff seeding.
+_Avoid_: Division, Group
+
+**Franchise**:
+A persistent basketball organization that competes across seasons, owns a roster, and is run by a single manager.
+_Avoid_: Club, Org, Team (when referring to the persistent organization rather than a match side)
+
+**Manager**:
+The human or AI decision-maker responsible for both front-office operations and in-match coaching of a franchise.
+_Avoid_: GM, Head Coach, User
+
+### Roster & Players
+
+**Roster**:
+The active group of 12 to 15 contracted players belonging to a franchise.
+_Avoid_: Squad, Team
+
+**Reserve Squad**:
+A developmental squad of up to four contracted players (age 23 or under) held by a franchise outside the main roster, who develop in the background and can be promoted or sent down until Playoffs.
+_Avoid_: G-League, Farm Team, Youth Academy, B-Team
+
+**Lineup**:
+The five players from a franchise's roster currently on the court during a match.
+_Avoid_: Starting Five, Rotation
+
+**Free Agent**:
+An uncontracted player available to be signed by any franchise from the Free Agent Pool.
+_Avoid_: Unattached Player, Waiver
+
+**Free Agent Pool**:
+The league-wide market of all currently uncontracted players, including veterans and undrafted rookies.
+_Avoid_: Free Agent List, Transfer Market, Player Pool
+
+### Competition & Calendar
+
+**Season**:
+One complete yearly cycle of league competition, progressing from Regular Season tip-off through Playoffs and Offseason.
+_Avoid_: Year, Campaign
+
+**Regular Season**:
+The 82-match phase played on a day-by-day calendar that determines conference standings and playoff qualification.
+_Avoid_: League Phase, Group Stage
+
+**Trade Deadline**:
+The fixed Regular Season date after which franchise-to-franchise trades are locked until the Playoffs conclude.
+_Avoid_: Transfer Window Close
+
+**Match**:
+A single basketball contest between a home franchise and an away franchise.
+_Avoid_: Game, Fixture
+
+**Playoffs**:
+The post-season elimination tournament that crowns the season's League Champion.
+_Avoid_: Postseason, Cup
+
+**Play-In Tournament**:
+A brief single-match elimination bracket among conference seeds 7 through 10 to determine the final two Playoffs seeds in each conference.
+_Avoid_: Wildcard Round
+
+**Playoff Series**:
+A best-of-seven matchup between two franchises within a Playoffs round.
+_Avoid_: Tie, Fixture Set
+
+**Offseason**:
+The non-playing phase between the end of the Playoffs and the start of the next Regular Season, covering awards, Draft, Free Agency, and player progression.
+_Avoid_: Preseason, Summer Break
+
+**All-Star Break**:
+A mid-season calendar pause featuring league-wide rest days and All-Star player selections recorded for history and awards.
+_Avoid_: Mid-Season Break
+
+**Draft Lottery**:
+A weighted random drawing among non-playoff franchises that determines the top selection order of the annual Draft.
+_Avoid_: Draft Draw
+
+**Draft**:
+The annual two-round selection event where franchises pick newly entering young prospects in order determined by the Draft Lottery and Regular Season standings.
+_Avoid_: Rookie Draft, Entry Draft
+
+**Draft Class**:
+The annual cohort of newly entering young prospects eligible for selection in a season's Draft.
+_Avoid_: Rookie Pool, Prospects List
+
+**Draft Pick**:
+A franchise's tradeable right to select a player in a specific round and year of the Draft.
+_Avoid_: Selection, Slot
+
+**Award**:
+An official end-of-season honor recorded in league history, such as MVP, Finals MVP, Rookie of the Year, Defensive Player of the Year, All-Star, or All-League selection.
+_Avoid_: Trophy, Accolade
+
+**Training Camp**:
+The final Offseason phase where player aging, attribute progression, Reserve Squad development, and Roster Cutdown occur before Regular Season tip-off.
+_Avoid_: Preseason Camp
+
+**Roster Cutdown**:
+The deadline at the end of Training Camp when every franchise must trim its Roster to within the 12-to-15 player limit before the Regular Season begins.
+_Avoid_: Waiver Cut, Squad Registration
