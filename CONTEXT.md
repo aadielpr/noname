@@ -147,3 +147,45 @@ _Avoid_: Preseason Camp
 **Roster Cutdown**:
 The deadline at the end of Training Camp when every franchise must trim its Roster to within the 12-to-15 player limit before the Regular Season begins.
 _Avoid_: Waiver Cut, Squad Registration
+
+### Economy, Contracts & Transactions
+
+**Salary Cap**:
+The league-wide baseline payroll threshold that regulates Free Agent signing space and triggers Luxury Tax when exceeded.
+_Avoid_: Cap Limit, Budget Cap
+
+**Salary Floor**:
+The league-wide minimum payroll threshold every franchise must meet each Season, with any shortfall paid out to its Roster.
+_Avoid_: Min Payroll, Spend Floor
+
+**Hard Ceiling**:
+The absolute maximum player payroll a franchise may reach, even when re-signing its own players or completing trades.
+_Avoid_: Hard Cap, Second Apron, Max Cap
+
+**Luxury Tax**:
+A progressive league fee paid out of Franchise Cash on player payroll exceeding the Salary Cap.
+_Avoid_: Cap Penalty, Over-Cap Fee
+
+**Franchise Cash**:
+A franchise's persistent operating balance funded by revenue and spent on payroll, Luxury Tax, Franchise Investments, and trade cash.
+_Avoid_: Club Funds, Bankroll, Treasury
+
+**Franchise Investment**:
+One of four upgradeable franchise infrastructure tiers (Arena & Commercial, Training Facility, Medical Center, Scouting Network) carrying recurring annual upkeep.
+_Avoid_: Facility, Building, Upgrade Slot
+
+**Contract**:
+A guaranteed multi-season salary agreement between a franchise and a player.
+_Avoid_: Deal, Agreement
+
+**Dead Cap**:
+Remaining guaranteed salary obligation kept on a franchise's payroll and cash ledger after waiving a contracted player.
+_Avoid_: Sunk Salary, Buyout Penalty
+
+**Re-Signing Window**:
+The Offseason phase before Free Agency when a franchise may re-sign its own expiring players up to the Hard Ceiling.
+_Avoid_: Bird Window, Retention Period
+
+**Pre-Draft Workout**:
+A limited pre-Draft evaluation slot used to narrow a Draft Class prospect's Attribute and Potential ranges and reveal innate Traits.
+_Avoid_: Scout Visit, Combine Session
