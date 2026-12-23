@@ -22,6 +22,10 @@ _Avoid_: Club, Org, Team (when referring to the persistent organization rather t
 The human or AI decision-maker responsible for both front-office operations and in-match coaching of a franchise.
 _Avoid_: GM, Head Coach, User
 
+**Competitive Window**:
+A franchise's current multi-season strategic posture (`Contending`, `Retooling`, or `Rebuilding`) reflecting its competitive timeline.
+_Avoid_: Team Mode, AI State, Rebuild Status
+
 ### Roster & Players
 
 **Roster**:
@@ -189,6 +193,10 @@ _Avoid_: Bird Window, Retention Period
 **Pre-Draft Workout**:
 A limited pre-Draft evaluation slot used to narrow a Draft Class prospect's Attribute and Potential ranges and reveal innate Traits.
 _Avoid_: Scout Visit, Combine Session
+
+**Trade Block**:
+The league-visible list of players and Draft Picks a franchise has marked as available to solicit trade offers.
+_Avoid_: Transfer List, Shopping List
 
 ### Match Simulation
 
