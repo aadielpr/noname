@@ -34,7 +34,7 @@ _Avoid_: G-League, Farm Team, Youth Academy, B-Team
 
 **Lineup**:
 The five players from a franchise's roster currently on the court during a match.
-_Avoid_: Starting Five, Rotation
+_Avoid_: Starting Five, Rotation (when referring to the five players currently on court)
 
 **Free Agent**:
 An uncontracted player available to be signed by any franchise from the Free Agent Pool.
@@ -207,3 +207,25 @@ _Avoid_: Touch Share, Ball Dominance, Shot Volume
 **Shot-Clock Phase**:
 The urgency window of a Possession (`Transition`, `Half-Court`, `Late Clock`, or `Desperation`) that governs tempo and late-clock shooting pressure.
 _Avoid_: Clock Bucket, Tempo State
+
+### Tactics & Coaching
+
+**Gameplan**:
+A franchise's configured set of Offensive Scheme, Defensive Scheme, tactical dials, defensive matchup overrides, and Rotation used to govern a Match.
+_Avoid_: Playbook, Strategy Preset, Tactics Profile
+
+**Rotation**:
+A franchise's planned minute-target distribution, depth-chart substitution order, and Closing Lineup across a Match, distinct from the five-player Lineup currently on the court.
+_Avoid_: Depth Order, Minutes Chart
+
+**Offensive Scheme**:
+The primary offensive structure (such as Pace & Space, Pick & Roll, Motion, Paint/Post, or Iso) that shapes a franchise's shot-zone profile, Usage distribution, and spacing.
+_Avoid_: Playbook, Offensive System
+
+**Defensive Scheme**:
+The primary team defensive coverage (such as Drop Coverage, Switch Everything, Blitz/Trap, Pack the Paint, or 2–3 Zone) that governs rim deterrence, contest pressure, and weak-link protection.
+_Avoid_: Defensive Coverage, Defensive System
+
+**Timeout**:
+A limited mid-Match coaching stoppage that enables immediate substitutions and tactical adjustments, resets hot/cold shooting streaks, restores a burst of stamina, and advances the ball late in a Match.
+_Avoid_: Break, Pause
