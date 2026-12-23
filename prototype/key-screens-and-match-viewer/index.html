@@ -1,0 +1,3194 @@
+<!-- THROWAWAY PROTOTYPE (Ticket #12) — Core v1 Screens & Live 2D Match Viewer Choreography in 3 ESPN Studio Desk structural variants, switchable via ?variant=A|B|C&screen=hub|roster|frontoffice|tactics|match. -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Noname — Core Gameplay Screens &amp; 2D Match Viewer Prototype</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      font-size: 12.5px;
+      line-height: 1.38;
+      background: #080A0F;
+      color: #F4F6FA;
+      overflow-x: hidden;
+    }
+    button, select, input {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+    button { cursor: pointer; }
+    button:focus-visible, select:focus-visible, input:focus-visible {
+      outline: 2px solid #60A5FA;
+      outline-offset: 1px;
+    }
+    .disp {
+      font-family: "DIN Condensed", "Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", -apple-system, sans-serif;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.025em;
+    }
+    .num { font-variant-numeric: tabular-nums; }
+    svg { display: block; flex-shrink: 0; }
+
+    /* Sharp broadcast primitives */
+    .espn-bug {
+      display: inline-flex;
+      align-items: center;
+      background: #D61F2C;
+      color: #FFFFFF;
+      font-weight: 800;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      padding: 2px 9px;
+      transform: skewX(-12deg);
+      white-space: nowrap;
+      border-radius: 0;
+    }
+    .espn-bug > span { transform: skewX(12deg); display: inline-block; }
+    .espn-bug.blue { background: #2563EB; }
+    .espn-bug.white { background: #FFFFFF; color: #090B10; }
+    .espn-bug.dark { background: #1A2130; color: #D5DCE8; border: 1px solid #303A50; }
+    .espn-bug.green { background: #1B7A4E; color: #FFFFFF; }
+    .espn-bug.amber { background: #D99B26; color: #090B10; }
+
+    .btn {
+      background: #141824;
+      color: #E8ECF4;
+      border: 1px solid #303A50;
+      border-radius: 1px;
+      padding: 6px 11px;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .btn:hover:not(:disabled) { background: #1E2536; border-color: #4B5875; }
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    .btn-red {
+      background: #D61F2C;
+      color: #FFFFFF;
+      border: 1px solid #EA3845;
+    }
+    .btn-red:hover:not(:disabled) { background: #E32937; border-color: #FF5B67; }
+    .btn-blue {
+      background: #1D4ED8;
+      color: #FFFFFF;
+      border: 1px solid #3B82F6;
+    }
+    .btn-blue:hover:not(:disabled) { background: #2563EB; }
+    .btn-white {
+      background: #FFFFFF;
+      color: #090B10;
+      border: 1px solid #FFFFFF;
+    }
+    .btn-white:hover:not(:disabled) { background: #E6EBF5; }
+    .btn-ghost {
+      background: transparent;
+      color: #FFFFFF;
+      border: 1px solid rgba(255,255,255,0.45);
+    }
+    .btn-ghost:hover:not(:disabled) { background: rgba(255,255,255,0.1); }
+    .btn-sm { padding: 4px 8px; font-size: 11px; }
+    .btn-xs { padding: 2px 6px; font-size: 11px; }
+    .btn-active { background: #D61F2C; border-color: #EA3845; color: #FFFFFF; }
+    .btn-blue-active { background: #2563EB; border-color: #60A5FA; color: #FFFFFF; }
+
+    /* Form pips */
+    .form-pips { display: inline-flex; gap: 3px; align-items: center; }
+    .pip-w, .pip-l {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 17px; height: 17px; font-size: 10px; font-weight: 800; border-radius: 1px;
+    }
+    .pip-w { background: #1B7A4E; color: #FFFFFF; }
+    .pip-l { background: #C41E2A; color: #FFFFFF; }
+
+    /* Panel / Card primitives */
+    .panel {
+      background: #11151F;
+      border: 1px solid #252D3F;
+      overflow: hidden;
+      min-width: 0;
+    }
+    .panel-head {
+      padding: 8px 12px;
+      background: #0D1018;
+      border-bottom: 1px solid #252D3F;
+      border-left: 4px solid #D61F2C;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .panel-head.blue { border-left-color: #2563EB; }
+    .panel-head.white { border-left-color: #FFFFFF; }
+    .panel-head.green { border-left-color: #1B7A4E; }
+    .panel-title {
+      font-size: 16px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #FFFFFF;
+      margin: 0;
+      line-height: 1.05;
+    }
+    .kicker {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #8E9CB3;
+    }
+    .panel-body { padding: 12px; }
+
+    /* White broadcast lower-third plates */
+    .white-plate {
+      background: #FFFFFF;
+      color: #090B10;
+      border-top: 3px solid #D61F2C;
+    }
+    .white-plate.blue-top { border-top-color: #2563EB; }
+    .white-plate .muted { color: #4A5568; }
+    .white-plate .kicker { color: #4A5568; }
+
+    /* Portraits */
+    .port-frame {
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      overflow: hidden;
+      background: #101B33;
+      border: 1px solid #252D3F;
+      flex-shrink: 0;
+    }
+    .port-frame .wm {
+      position: absolute;
+      top: -3px;
+      right: 4px;
+      font-family: "DIN Condensed", "Avenir Next Condensed", "Arial Narrow", sans-serif;
+      font-size: 34px;
+      font-weight: 700;
+      line-height: 1;
+      color: rgba(255,255,255,0.11);
+      pointer-events: none;
+      user-select: none;
+    }
+    .port-frame svg { position: relative; z-index: 1; }
+
+    /* Tables */
+    .tbl-wrap { width: 100%; overflow-x: auto; }
+    table.b-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    table.b-tbl th {
+      text-align: left;
+      padding: 6px 8px;
+      background: #0A0D14;
+      color: #8E9CB3;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 1px solid #252D3F;
+      white-space: nowrap;
+      cursor: default;
+    }
+    table.b-tbl th.sortable { cursor: pointer; user-select: none; }
+    table.b-tbl th.sortable:hover { color: #FFFFFF; }
+    table.b-tbl th.r, table.b-tbl td.r { text-align: right; }
+    table.b-tbl th.c, table.b-tbl td.c { text-align: center; }
+    table.b-tbl td {
+      padding: 6px 8px;
+      border-bottom: 1px solid #1B2231;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+    table.b-tbl tr.clickable { cursor: pointer; }
+    table.b-tbl tr.clickable:hover td { background: #181E2D; }
+    table.b-tbl tr.selected td { background: #23161C; border-bottom-color: #D61F2C; }
+    table.b-tbl tr.us td { background: #1D151A; font-weight: 700; }
+    table.b-tbl.light th { background: #EEF2F7; color: #364152; border-bottom-color: #CBD5E1; }
+    table.b-tbl.light td { color: #090B10; border-bottom-color: #E2E8F0; }
+    table.b-tbl.light tr.clickable:hover td { background: #F1F5F9; }
+
+    /* Rating chips */
+    .rt {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 28px; padding: 1px 5px; font-weight: 800; font-size: 11.5px;
+      font-variant-numeric: tabular-nums; border-radius: 1px;
+    }
+    .rt-elite { background: #D61F2C; color: #FFFFFF; }
+    .rt-good { background: #2563EB; color: #FFFFFF; }
+    .rt-avg { background: #1E2738; color: #DCE4F2; }
+    .rt-low { background: #161A24; color: #7C89A1; }
+
+    /* Status & Trait badges */
+    .trait-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: #101B33; border: 1px solid #2563EB; color: #93C5FD;
+      padding: 2px 6px; font-size: 11px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.03em; border-radius: 1px;
+      white-space: nowrap;
+    }
+    .trait-chip.on-light { background: #EFF6FF; border-color: #2563EB; color: #1D4ED8; }
+    .inj-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 6px; font-size: 11px; font-weight: 800;
+      text-transform: uppercase; border-radius: 1px; white-space: nowrap;
+    }
+    .inj-h { background: #142B22; color: #4ADE80; border: 1px solid #1B7A4E; }
+    .inj-d { background: #332610; color: #FBBF24; border: 1px solid #D99B26; }
+    .inj-o { background: #35141A; color: #F87171; border: 1px solid #D61F2C; }
+
+    .pos-pill {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 28px; padding: 1px 5px; font-size: 11px; font-weight: 800;
+      background: #1E2534; color: #FFFFFF; border: 1px solid #38435C; border-radius: 1px;
+    }
+    .pos-sec {
+      display: inline-flex; padding: 1px 4px; font-size: 11px; font-weight: 600;
+      background: #11151F; color: #8E9CB3; border: 1px solid #252D3F; border-radius: 1px;
+    }
+
+    /* Segmented toggle */
+    .seg {
+      display: inline-flex;
+      border: 1px solid #303A50;
+      background: #0B0E16;
+      border-radius: 1px;
+      overflow: hidden;
+    }
+    .seg button {
+      background: transparent;
+      border: none;
+      border-right: 1px solid #252D3F;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #9AA7BC;
+    }
+    .seg button:last-child { border-right: none; }
+    .seg button:hover { color: #FFFFFF; background: #171D2B; }
+    .seg button.active { background: #D61F2C; color: #FFFFFF; }
+    .seg button.active-blue { background: #2563EB; color: #FFFFFF; }
+    .seg.on-light { border-color: #CBD5E1; background: #FFFFFF; }
+    .seg.on-light button { color: #364152; border-right-color: #E2E8F0; }
+    .seg.on-light button.active { background: #D61F2C; color: #FFFFFF; }
+
+    /* Progress bars */
+    .bar-track {
+      height: 6px;
+      background: #1B2231;
+      border: 1px solid #2A3347;
+      position: relative;
+      overflow: hidden;
+    }
+    .bar-fill { height: 100%; background: #2563EB; transition: width 0.2s; }
+    .bar-fill.red { background: #D61F2C; }
+    .bar-fill.green { background: #1B7A4E; }
+    .bar-fill.amber { background: #D99B26; }
+    .bar-fill.white { background: #FFFFFF; }
+
+    /* Sub-tabs */
+    .sub-tabs {
+      display: flex;
+      gap: 2px;
+      border-bottom: 2px solid #252D3F;
+      background: #0D1018;
+      padding: 0 12px;
+      overflow-x: auto;
+    }
+    .sub-tab {
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -2px;
+      padding: 8px 13px;
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #8E9CB3;
+      white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .sub-tab:hover { color: #FFFFFF; }
+    .sub-tab.active { color: #FFFFFF; border-bottom-color: #D61F2C; background: #161217; }
+
+    /* Form inputs */
+    select.b-sel, input.b-inp {
+      background: #0B0E16;
+      border: 1px solid #303A50;
+      color: #F4F6FA;
+      padding: 5px 8px;
+      border-radius: 1px;
+      font-size: 12px;
+    }
+    input[type="range"].b-range {
+      accent-color: #D61F2C;
+      cursor: pointer;
+    }
+
+    /* =====================================================================
+       SHELL A — STUDIO DESK SPLIT (Ticker + Obsidian Masthead + 62/38)
+       ===================================================================== */
+    .va-ticker {
+      background: #05070B;
+      border-bottom: 1px solid #202736;
+      display: flex;
+      align-items: stretch;
+      overflow-x: auto;
+      font-size: 11.5px;
+    }
+    .va-ticker-brand {
+      background: #D61F2C;
+      color: #FFFFFF;
+      padding: 6px 18px 6px 14px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+      display: flex; align-items: center; gap: 6px;
+      clip-path: polygon(0 0, 100% 0, 91% 100%, 0% 100%);
+      flex-shrink: 0;
+    }
+    .va-tick-item {
+      display: flex; align-items: center; gap: 7px;
+      padding: 5px 12px;
+      border-right: 1px solid #1E2534;
+      white-space: nowrap;
+    }
+    .va-tick-score {
+      background: #FFFFFF; color: #090B10; font-weight: 800;
+      padding: 1px 5px; font-variant-numeric: tabular-nums;
+    }
+    .va-mast {
+      background: #0E121B;
+      border-bottom: 3px solid #D61F2C;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 18px;
+      flex-wrap: wrap;
+    }
+    .va-brand {
+      display: flex; align-items: center; gap: 11px;
+      padding: 8px 0;
+      flex-shrink: 0;
+    }
+    .va-nav { display: flex; align-items: stretch; gap: 2px; overflow-x: auto; }
+    .va-nav-btn {
+      background: transparent; border: none; border-bottom: 3px solid transparent;
+      margin-bottom: -3px; color: #9AA7BC; padding: 14px 12px;
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em;
+      white-space: nowrap;
+    }
+    .va-nav-btn:hover { color: #FFFFFF; background: rgba(255,255,255,0.04); }
+    .va-nav-btn.active { color: #FFFFFF; background: #1E1318; border-bottom-color: #FFFFFF; }
+    .va-cta-row { display: flex; gap: 7px; padding: 8px 0; }
+    .va-main {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 16px 18px 92px;
+    }
+
+    /* =====================================================================
+       SHELL B — WAR ROOM TELEMETRY (Left 58px Icon Rail + Slim Context Bar)
+       ===================================================================== */
+    .vb-wrap {
+      display: flex;
+      min-height: 100vh;
+    }
+    .vb-rail {
+      width: 60px;
+      flex-shrink: 0;
+      background: #06080D;
+      border-right: 1px solid #252D3F;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 0 80px;
+      gap: 6px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      z-index: 20;
+    }
+    .vb-rail-btn {
+      width: 46px; height: 46px;
+      background: transparent; border: 1px solid transparent; border-left: 3px solid transparent;
+      color: #8E9CB3;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.02em;
+    }
+    .vb-rail-btn:hover { color: #FFFFFF; background: #121722; }
+    .vb-rail-btn.active { color: #FFFFFF; background: #1B1318; border-left-color: #D61F2C; border-color: #2A2026; border-left-width: 3px; }
+    .vb-content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .vb-topbar {
+      background: #0D1018;
+      border-bottom: 2px solid #D61F2C;
+      padding: 7px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      flex-wrap: wrap;
+    }
+    .vb-main {
+      padding: 14px 16px 92px;
+      min-width: 0;
+    }
+
+    /* =====================================================================
+       SHELL C — BROADCAST DESK CARDS (ESPN Masthead + Stark White Sub-Ribbon)
+       ===================================================================== */
+    .vc-mast {
+      background: #0B0E16;
+      border-bottom: 1px solid #252D3F;
+      padding: 8px 18px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      flex-wrap: wrap;
+    }
+    .vc-ribbon {
+      background: #FFFFFF;
+      color: #090B10;
+      border-bottom: 3px solid #D61F2C;
+      padding: 0 18px;
+      display: flex; align-items: stretch; justify-content: space-between; gap: 12px;
+      flex-wrap: wrap;
+    }
+    .vc-rnav { display: flex; align-items: stretch; overflow-x: auto; }
+    .vc-rnav-btn {
+      background: transparent; border: none; border-bottom: 3px solid transparent; margin-bottom: -3px;
+      color: #364152; padding: 10px 13px;
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em;
+      white-space: nowrap;
+    }
+    .vc-rnav-btn:hover { color: #090B10; background: #F1F5F9; }
+    .vc-rnav-btn.active { color: #D61F2C; border-bottom-color: #D61F2C; background: #FFF5F5; }
+    .vc-rkpis {
+      display: flex; align-items: center; gap: 14px; font-size: 11.5px; padding: 6px 0;
+      flex-wrap: wrap;
+    }
+    .vc-main {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 16px 18px 92px;
+    }
+
+    /* =====================================================================
+       LAYOUT GRIDS
+       ===================================================================== */
+    .grid-2-62 { display: grid; grid-template-columns: minmax(0, 62%) minmax(310px, 38%); gap: 14px; align-items: start; }
+    .grid-2-50 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+    .grid-2-68 { display: grid; grid-template-columns: minmax(0, 68%) minmax(280px, 32%); gap: 14px; align-items: start; }
+    .grid-2-58 { display: grid; grid-template-columns: minmax(0, 58%) minmax(320px, 42%); gap: 14px; align-items: start; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+    .grid-3-tm { display: grid; grid-template-columns: minmax(0, 1fr) 260px minmax(0, 1fr); gap: 12px; align-items: start; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; align-items: start; }
+    .grid-cinema { display: grid; grid-template-columns: 185px minmax(0, 1fr) 185px; gap: 10px; align-items: stretch; }
+    .grid-attr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+    .grid-attr-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+
+    /* Calendar grid (Variant B Hub) */
+    .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; background: #1E2534; border: 1px solid #252D3F; }
+    .cal-head { background: #0A0D14; color: #8E9CB3; font-size: 11px; font-weight: 800; text-align: center; padding: 6px; text-transform: uppercase; }
+    .cal-day {
+      background: #11151F; min-height: 76px; padding: 6px; display: flex; flex-direction: column;
+      justify-content: space-between; cursor: pointer; border: 1px solid transparent; text-align: left;
+    }
+    .cal-day:hover { background: #181E2D; border-color: #38435C; }
+    .cal-day.today { background: #1F1319; border-color: #D61F2C; }
+    .cal-day.selected { outline: 2px solid #60A5FA; outline-offset: -2px; }
+    .cal-day.off { background: #0B0E16; opacity: 0.48; }
+
+    /* Match Viewer Scorebug & Court */
+    .scorebug {
+      background: #07090E;
+      border: 1px solid #252D3F;
+      border-top: 3px solid #D61F2C;
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    .sb-side {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 14px; min-width: 150px;
+    }
+    .sb-side.away { background: #0D1629; border-right: 1px solid #252D3F; }
+    .sb-side.home { background: #1C1216; border-left: 1px solid #252D3F; }
+    .sb-score { font-size: 30px; font-weight: 700; line-height: 1; color: #FFFFFF; }
+    .sb-center {
+      flex: 1; display: flex; align-items: center; justify-content: center; gap: 12px;
+      padding: 6px 12px; flex-wrap: wrap;
+    }
+    .sb-clock {
+      background: #FFFFFF; color: #090B10; padding: 3px 10px;
+      font-weight: 800; font-size: 16px; display: inline-flex; align-items: center; gap: 8px;
+    }
+    .court-frame {
+      position: relative;
+      background: #090C12;
+      border: 1px solid #252D3F;
+      overflow: hidden;
+    }
+    .court-callout {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 6;
+      display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;
+      pointer-events: none;
+      max-width: 92%;
+    }
+    .to-banner {
+      position: absolute;
+      inset: 0;
+      z-index: 9;
+      background: rgba(8, 10, 15, 0.84);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+      text-align: center; padding: 16px;
+      border: 3px solid #D61F2C;
+    }
+
+    /* Beat Stepper */
+    .beat-stepper {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 2px;
+      background: #0A0D14;
+      border: 1px solid #252D3F;
+      padding: 4px;
+    }
+    .beat-step {
+      padding: 5px 6px;
+      background: #131824;
+      color: #7E8BA3;
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      text-align: center;
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+    }
+    .beat-step.done { background: #142238; color: #93C5FD; border-bottom-color: #2563EB; }
+    .beat-step.active { background: #D61F2C; color: #FFFFFF; border-bottom-color: #FFFFFF; }
+
+    /* Player cards for Cinema flanks & C Depth Chart */
+    .p-mini-card {
+      background: #11151F;
+      border: 1px solid #252D3F;
+      border-left: 3px solid #D61F2C;
+      padding: 7px 8px;
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+    }
+    .p-mini-card.away { border-left-color: #2563EB; }
+    .p-mini-card:hover { background: #191F2E; }
+    .p-mini-card.selected { background: #26161C; border-color: #D61F2C; }
+    .p-mini-card.has-ball { border-color: #FBBF24; background: #221D14; }
+
+    /* Stint timeline (Variant B Tactics) */
+    .stint-row { display: grid; grid-template-columns: 120px 1fr 48px; gap: 8px; align-items: center; margin-bottom: 5px; }
+    .stint-track {
+      height: 16px; background: #0A0D14; border: 1px solid #252D3F; position: relative;
+      display: grid; grid-template-columns: repeat(4, 1fr);
+    }
+    .stint-track > div { border-right: 1px solid #252D3F; }
+    .stint-track > div:last-child { border-right: none; }
+    .stint-bar {
+      position: absolute; top: 2px; bottom: 2px; background: #D61F2C;
+      display: flex; align-items: center; justify-content: center; font-size: 9.5px; font-weight: 800; color: #FFFFFF;
+    }
+    .stint-bar.bench { background: #2563EB; }
+
+    /* Drawer / Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(5, 7, 11, 0.78);
+      z-index: 60; display: flex; align-items: center; justify-content: center; padding: 18px;
+    }
+    .modal-box {
+      width: min(760px, 100%); max-height: 88vh; overflow-y: auto;
+      background: #11151F; border: 2px solid #D61F2C;
+    }
+
+    /* Floating Bottom Prototype Switcher (prototype/UI.md) */
+    .proto-switcher {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 80;
+      display: flex;
+      align-items: center;
+      gap: 0;
+      background: #FFFFFF;
+      color: #090B10;
+      border: 2px solid #090B10;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .proto-switcher button {
+      background: #090B10;
+      color: #FFFFFF;
+      border: none;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .proto-switcher button:hover { background: #D61F2C; }
+    .proto-sw-label {
+      padding: 7px 15px;
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .proto-sw-tag {
+      background: #D61F2C;
+      color: #FFFFFF;
+      padding: 1px 6px;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    /* Toast */
+    .proto-toast {
+      position: fixed;
+      bottom: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 85;
+      background: #D61F2C;
+      color: #FFFFFF;
+      border: 1px solid #FFFFFF;
+      padding: 6px 14px;
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .proto-toast.show { opacity: 1; }
+
+    /* Cap meter */
+    .cap-meter {
+      position: relative;
+      height: 26px;
+      background: #0A0D14;
+      border: 1px solid #252D3F;
+      margin: 18px 0 8px;
+    }
+    .cap-tick {
+      position: absolute; top: -16px; bottom: 0;
+      border-left: 2px dashed #60A5FA;
+      font-size: 10.5px; font-weight: 800; color: #93C5FD;
+      padding-left: 4px; white-space: nowrap;
+    }
+    .cap-tick.floor { border-color: #4ADE80; color: #4ADE80; }
+    .cap-tick.cap { border-color: #FBBF24; color: #FBBF24; }
+    .cap-tick.hard { border-color: #D61F2C; color: #F87171; }
+
+    /* Helper spacing */
+    .stack { display: flex; flex-direction: column; gap: 12px; }
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .muted { color: #8E9CB3; }
+    .sep { border: none; border-top: 1px solid #252D3F; margin: 10px 0; }
+    .p-dot { width: 8px; height: 8px; display: inline-block; background: #D61F2C; flex-shrink: 0; }
+    .p-dot.blue { background: #2563EB; }
+    .p-dot.green { background: #1B7A4E; }
+    .p-dot.amber { background: #D99B26; }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 1020px) {
+      .grid-2-62, .grid-2-68, .grid-2-58, .grid-3, .grid-3-tm {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-4, .grid-attr-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-cinema { grid-template-columns: minmax(0, 1fr); }
+      .grid-cinema .cinema-flank { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; }
+      .beat-stepper { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 720px) {
+      .grid-2-50, .grid-5, .grid-attr { grid-template-columns: minmax(0, 1fr); }
+      .grid-4 { grid-template-columns: minmax(0, 1fr); }
+      .vb-rail { width: 48px; }
+      .vb-rail-btn { width: 40px; height: 42px; font-size: 9px; }
+      .cal-day { min-height: 54px; padding: 4px; font-size: 10.5px; }
+      .va-mast, .vc-mast, .vc-ribbon, .va-main, .vc-main, .vb-main { padding-left: 10px; padding-right: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <div class="proto-toast" id="proto-toast" role="status" aria-live="polite"></div>
+
+  <nav class="proto-switcher" aria-label="Prototype layout switcher">
+    <button id="sw-prev" title="Previous variant (←)">←</button>
+    <div class="proto-sw-label">
+      <span class="proto-sw-tag">PROTO #12</span>
+      <span id="sw-label">A · Studio Desk Split</span>
+    </div>
+    <button id="sw-next" title="Next variant (→)">→</button>
+  </nav>
+
+  <script>
+  (() => {
+    'use strict';
+
+    /* =====================================================================
+       CONSTANTS & CANONICAL DOMAIN DATA (CONTEXT.md, #5, #6, #9, #10, #11)
+       ===================================================================== */
+    const VARIANTS = [
+      { key: 'A', name: 'Studio Desk Split' },
+      { key: 'B', name: 'War Room Telemetry' },
+      { key: 'C', name: 'Broadcast Desk Cards' }
+    ];
+    const SCREENS = [
+      { key: 'hub', label: 'Hub', full: 'Hub & Calendar', icon: 'home' },
+      { key: 'roster', label: 'Roster', full: 'Roster & Training', icon: 'users' },
+      { key: 'frontoffice', label: 'Office', full: 'Front Office', icon: 'dollar' },
+      { key: 'tactics', label: 'Tactics', full: 'Tactics & Rotation', icon: 'board' },
+      { key: 'match', label: 'Live 2D', full: 'Live 2D Match Viewer', icon: 'court' }
+    ];
+
+    const ATTR_GROUPS = {
+      scoring: [
+        { k: 'ins', l: 'Inside Finishing' },
+        { k: 'mid', l: 'Mid-Range' },
+        { k: 'tp', l: 'Three-Point' },
+        { k: 'ft', l: 'Free Throw' }
+      ],
+      playmaking: [
+        { k: 'bh', l: 'Ball Handling' },
+        { k: 'pas', l: 'Passing' },
+        { k: 'oiq', l: 'Offensive IQ' }
+      ],
+      defense: [
+        { k: 'pdef', l: 'Perimeter Defense' },
+        { k: 'idef', l: 'Interior Defense' },
+        { k: 'reb', l: 'Rebounding' },
+        { k: 'diq', l: 'Defensive IQ' }
+      ],
+      physical: [
+        { k: 'spd', l: 'Speed' },
+        { k: 'str', l: 'Strength' },
+        { k: 'vrt', l: 'Vertical' },
+        { k: 'sta', l: 'Stamina' },
+        { k: 'dur', l: 'Durability' }
+      ]
+    };
+    const ALL_ATTRS = [...ATTR_GROUPS.scoring, ...ATTR_GROUPS.playmaking, ...ATTR_GROUPS.defense, ...ATTR_GROUPS.physical];
+
+    const OFF_SCHEMES = [
+      { id: 'balanced', name: 'Balanced', hook: 'Baseline shot-zone distribution and neutral Usage spread.', trade: 'No specialized matchup tilt or spacing boost.' },
+      { id: 'pace_space', name: 'Pace & Space', hook: 'Raises Three-Point & Corner 3 share; boosts Catch-and-Shoot openness and Transition tempo.', trade: 'Lower ORB% and higher variance on cold shooting nights.' },
+      { id: 'pnr', name: 'Pick & Roll Heavy', hook: 'High At-Rim, lob, and pull-up Above-the-Break 3 share driven by ball-handler Passing & Big finishing.', trade: 'Concentrates Usage on PG/C duo; slower vs. Switch Everything.' },
+      { id: 'motion', name: 'Motion / Ball Movement', hook: 'Flattens power-law Usage (less overload drag); boosts Catch-and-Shoot (+0.19) & Assist rate.', trade: 'Higher bad-pass TOV% with low Passing / Offensive IQ.' },
+      { id: 'paint', name: 'Paint / Post Attack', hook: 'Heavy At-Rim & Short Mid share; boosts shooting foul rate & ORB%.', trade: 'Compressed spacing, slower tempo; vulnerable to Pack the Paint.' },
+      { id: 'iso', name: 'Iso / Star-Heavy', hook: 'Raises Usage on #1 scorer; lowers bad-pass TOV%; amplifies Shot Creator & weak-link hunting.', trade: 'Fewer assisted looks; steeper star fatigue & Usage overload.' }
+    ];
+
+    const DEF_SCHEMES = [
+      { id: 'man', name: 'Balanced Man-to-Man', hook: 'Neutral baseline (60/40 primary vs. weak-link hunting).', trade: 'No specialized suppression.' },
+      { id: 'drop', name: 'Drop Coverage', hook: 'Strong Rim Deterrence (-At-Rim frequency) + high DRB%.', trade: 'Concedes pull-up Above-the-Break 3 & Long Mid looks.' },
+      { id: 'switch', name: 'Switch Everything', hook: 'Cuts weak-link hunting & Catch-and-Shoot openness; forces Late Clock isos.', trade: 'Exposes Height / Strength / Speed mismatches on non-switchable rosters.' },
+      { id: 'blitz', name: 'Blitz / Trap Ball-Handler', hook: 'Boosts live-ball Steal% and suppresses opposing star Usage / efficiency.', trade: 'Concedes Open / Wide Open Corner 3s & 4-on-3 rim dumps.' },
+      { id: 'pack', name: 'Pack the Paint', hook: 'Maximum Rim Deterrence, Block%, and DRB% (counters Paint / Post).', trade: 'Concedes Open / Wide Open 3PT attempts (shredded by Pace & Space).' },
+      { id: 'zone', name: '2–3 Zone', hook: 'Neutralizes weak-link perimeter hunting; lowers foul rate.', trade: 'Concedes Above-the-Break 3 & high-post gaps; slightly lower DRB%.' }
+    ];
+
+    const TRAIT_META = {
+      'Floor General': { scope: 'PG', prereq: 'Passing ≥ 85, Off IQ ≥ 80', effect: '+2–3 teammate shooting/execution aura & lower team TOV%.' },
+      'Shot Creator': { scope: 'SG', prereq: 'Mid-Range ≥ 85, Ball Handling ≥ 80', effect: 'Halves tight-contest penalties on off-the-dribble jumpers.' },
+      'Two-Way Disruptor': { scope: 'SF', prereq: 'Perim Def ≥ 85, Def IQ ≥ 80', effect: 'Boosts live-ball Steal% and perimeter contest impact.' },
+      'Glass Cleaner': { scope: 'PF', prereq: 'Rebounding ≥ 85, Strength ≥ 80', effect: 'Boosts DRB%/ORB% share and putback efficiency.' },
+      'Paint Anchor': { scope: 'C', prereq: 'Int Def ≥ 85, Vertical ≥ 78', effect: 'Boosts Block% and penalizes opposing At-Rim attempts.' },
+      'Sharpshooter': { scope: 'Any', prereq: 'Three-Point ≥ 85', effect: 'Boosts Catch-and-Shoot and Open 3PT accuracy.' },
+      'Rim Finisher': { scope: 'Any', prereq: 'Inside Fin ≥ 85, Vertical ≥ 80', effect: 'Boosts contested rim finishing and and-one foul rate.' },
+      'Clutch': { scope: 'Any', prereq: 'Off IQ ≥ 80 + Scoring ≥ 82', effect: 'Boosts shot-making & FTs in Q4/OT (≤ 2:00, margin ≤ 5).' },
+      'Lockdown Defender': { scope: 'Any', prereq: 'Perim Def ≥ 85 or Int Def ≥ 85', effect: 'Suppresses primary assignment scoring efficiency.' },
+      'Ironman': { scope: 'Any', prereq: 'Stamina ≥ 85, Durability ≥ 82', effect: 'Slower in-match fatigue drain and lower back-to-back injury risk.' }
+    };
+
+    const ADJACENT_POS = { PG: ['SG'], SG: ['PG', 'SF'], SF: ['SG', 'PF'], PF: ['SF', 'C'], C: ['PF'] };
+
+    const TICKER_ITEMS = [
+      { a: 'DEN', as: 112, h: 'PHX', hs: 108, tag: 'FINAL' },
+      { a: 'BOS', as: 119, h: 'LAL', hs: 114, tag: 'FINAL' },
+      { a: 'OKC', as: 104, h: 'DAL', hs: 99, tag: 'FINAL' },
+      { a: 'MIN', as: 88, h: 'SEA', hs: 91, tag: 'TONIGHT · Q4' },
+      { a: 'CHI', as: 97, h: 'POR', hs: 101, tag: 'FINAL' }
+    ];
+
+    const STANDINGS = [
+      { rank: 1, key: 'OKC', name: 'OKC Storm', w: 37, l: 15, gb: '—', streak: 'W4' },
+      { rank: 2, key: 'SEA', name: 'Seattle Cascade', w: 34, l: 18, gb: '3.0', streak: 'W3', us: true },
+      { rank: 3, key: 'DEN', name: 'Denver Peaks', w: 33, l: 19, gb: '4.0', streak: 'L1' },
+      { rank: 4, key: 'MIN', name: 'Minnesota Pines', w: 32, l: 20, gb: '5.0', streak: 'W2' },
+      { rank: 5, key: 'DAL', name: 'Dallas Spurs', w: 30, l: 22, gb: '7.0', streak: 'W1' },
+      { rank: 6, key: 'PHX', name: 'Phoenix Sol', w: 29, l: 23, gb: '8.0', streak: 'L2' },
+      { rank: 7, key: 'LAL', name: 'LA Royals', w: 27, l: 25, gb: '10.0', streak: 'W1' }
+    ];
+
+    const OPP_STARTERS = [
+      { id: 'opp1', num: 1, name: 'D. Alvarez', pos: 'PG', ovr: 86, fg: '6/11', pts: 17, fouls: 2, sta: 81, traits: ['Floor General'] },
+      { id: 'opp2', num: 8, name: 'K. Thorne', pos: 'SG', ovr: 89, fg: '9/17', pts: 24, fouls: 2, sta: 76, traits: ['Shot Creator', 'Clutch'] },
+      { id: 'opp3', num: 23, name: 'M. Okonkwo', pos: 'SF', ovr: 81, fg: '4/8', pts: 11, fouls: 3, sta: 84, traits: ['Lockdown Defender'] },
+      { id: 'opp4', num: 4, name: 'L. Novak', pos: 'PF', ovr: 83, fg: '5/10', pts: 13, fouls: 3, sta: 79, traits: ['Sharpshooter'] },
+      { id: 'opp5', num: 32, name: 'J. Boone', pos: 'C', ovr: 85, fg: '6/10', pts: 14, fouls: 4, sta: 73, traits: ['Paint Anchor'] }
+    ];
+
+    /* =====================================================================
+       INITIAL MUTABLE PROTOTYPE STATE (in-memory only)
+       ===================================================================== */
+    function makeInitialState() {
+      const qs = new URLSearchParams(window.location.search);
+      const v = (qs.get('variant') || 'A').toUpperCase();
+      const s = (qs.get('screen') || 'hub').toLowerCase();
+      return {
+        variant: VARIANTS.some(x => x.key === v) ? v : 'A',
+        screen: SCREENS.some(x => x.key === s) ? s : 'hub',
+        foTab: 'finances',
+        rosterCat: 'all',
+        rosterSort: { col: 'ovr', dir: -1 },
+        selectedPlayerId: 'p1',
+        dossierModalOpen: false,
+        calSelectedDay: 14,
+        dayToDayDecision: 'rest',
+        franchise: {
+          name: 'Seattle Cascade',
+          abbr: 'SEA',
+          record: '34–18',
+          seed: '#2 WEST',
+          window: 'Contending',
+          tendency: 'Aggressive',
+          floor: 115.0,
+          cap: 140.0,
+          hardCeiling: 175.0,
+          deadCap: 6.0,
+          deadCapStretched: false,
+          deadCapYears: 2,
+          cash: 38.4,
+          tradeDeadlineDays: 9,
+          repeaterYears: 1,
+          workoutSlots: 4,
+          nextOpp: 'DEN',
+          nextDate: 'Feb 14'
+        },
+        revenues: [
+          { label: 'League TV Share', amt: 112.0, note: 'Equal across 30 Franchises' },
+          { label: 'Home Gate / Tickets', amt: 44.8, note: 'Large market · 34–18 · Arena Lv. 3' },
+          { label: 'Merch & Sponsors', amt: 28.6, note: '2 All-Stars · Arena Lv. 3' },
+          { label: 'Playoff Gate Bonuses', amt: 9.0, note: 'Projected R2 home dates' }
+        ],
+        investments: [
+          { id: 'arena', name: 'Arena & Commercial', lvl: 3, upkeepTier: 3, maxUpkeep: 10.0, upgradeCost: 14.0, effect: '+Gate & Merch revenue' },
+          { id: 'train', name: 'Training Facility', lvl: 3, upkeepTier: 3, maxUpkeep: 6.0, upgradeCost: 9.5, effect: '+Training Points & Reserve growth' },
+          { id: 'med', name: 'Medical Center', lvl: 2, upkeepTier: 2, maxUpkeep: 5.0, upgradeCost: 8.0, effect: '−Injury freq & −Recovery days' },
+          { id: 'scout', name: 'Scouting Network', lvl: 2, upkeepTier: 2, maxUpkeep: 4.5, upgradeCost: 7.5, effect: '+Pre-Draft Workouts & tighter fog' }
+        ],
+        // 12 Main Roster players summing to $140.5M + $6.0M Dead Cap = $146.5M Payroll!
+        // Plus 3 Cap-exempt Reserve Squad players (age <= 23)
+        players: [
+          { id:'p1', num:11, name:'Jalen Brooks', pos:'PG', sec:['SG'], style:'Playmaker', age:25, ovr:89, pot:'90–94', salary:34.0, yrs:3, traits:['Floor General'], affinity:'Clutch', tp:6, trainGoal:'trait', trainGoalTarget:'Clutch', trainProg:2, trainCost:4, status:'Healthy', days:0, targetMin:35, starter:true, closing:true, squad:'roster', skin:'#8D5524', hair:'#18181B',
+            attrs:{ins:81,mid:84,tp:85,ft:88,bh:92,pas:94,oiq:89,pdef:76,idef:54,reb:58,diq:78,spd:88,str:68,vrt:77,sta:89,dur:86}, pts:22.4, ast:9.6, trb:4.8 },
+          { id:'p2', num:5, name:'Tariq Mercer', pos:'SG', sec:['SF'], style:'Perimeter Shooter', age:27, ovr:86, pot:'86–88', salary:26.5, yrs:2, traits:['Sharpshooter','Shot Creator'], affinity:'Sharpshooter', tp:3, trainGoal:'sec', trainGoalTarget:'PG', trainProg:1, trainCost:4, status:'Day-to-Day', days:4, targetMin:32, starter:true, closing:true, squad:'roster', skin:'#6B3E26', hair:'#111111',
+            attrs:{ins:74,mid:87,tp:92,ft:90,bh:83,pas:76,oiq:84,pdef:77,idef:55,reb:56,diq:76,spd:82,str:69,vrt:75,sta:84,dur:74}, pts:21.1, ast:3.4, trb:3.9 },
+          { id:'p3', num:24, name:'Devon Cole', pos:'SF', sec:['PF'], style:'3-and-D Wing', age:26, ovr:84, pot:'85–88', salary:22.0, yrs:4, traits:['Lockdown Defender'], affinity:'Two-Way Disruptor', tp:5, trainGoal:'trait', trainGoalTarget:'Two-Way Disruptor', trainProg:2, trainCost:4, status:'Healthy', days:0, targetMin:33, starter:true, closing:true, squad:'roster', skin:'#A67346', hair:'#1F1B18',
+            attrs:{ins:77,mid:76,tp:82,ft:80,bh:72,pas:69,oiq:78,pdef:89,idef:72,reb:74,diq:87,spd:83,str:80,vrt:84,sta:88,dur:85}, pts:14.8, ast:2.9, trb:6.2 },
+          { id:'p4', num:33, name:'Andre Silva', pos:'PF', sec:['C'], style:'Stretch Four', age:24, ovr:82, pot:'85–90', salary:16.5, yrs:3, traits:['Glass Cleaner'], affinity:'Sharpshooter', tp:7, trainGoal:'trait', trainGoalTarget:'Sharpshooter', trainProg:1, trainCost:4, status:'Healthy', days:0, targetMin:30, starter:true, closing:true, squad:'roster', skin:'#C68642', hair:'#1C1917',
+            attrs:{ins:80,mid:79,tp:83,ft:79,bh:66,pas:71,oiq:77,pdef:70,idef:79,reb:88,diq:78,spd:74,str:85,vrt:80,sta:82,dur:81}, pts:15.2, ast:2.1, trb:9.4 },
+          { id:'p5', num:41, name:'Marcus Vance', pos:'C', sec:[], style:'Rim Protector', age:28, ovr:83, pot:'83–85', salary:18.0, yrs:2, traits:['Paint Anchor'], affinity:'Glass Cleaner', tp:2, trainGoal:'sec', trainGoalTarget:'PF', trainProg:2, trainCost:4, status:'Healthy', days:0, targetMin:29, starter:true, closing:true, squad:'roster', skin:'#52301C', hair:'#111111',
+            attrs:{ins:84,mid:62,tp:44,ft:68,bh:52,pas:64,oiq:75,pdef:61,idef:91,reb:87,diq:84,spd:66,str:90,vrt:82,sta:79,dur:80}, pts:11.6, ast:1.8, trb:10.7 },
+          { id:'p6', num:7, name:'Caleb Osei', pos:'SG', sec:['PG'], style:'Slasher', age:23, ovr:77, pot:'81–86', salary:6.5, yrs:2, traits:['Rim Finisher'], affinity:'Rim Finisher', tp:8, trainGoal:'trait', trainGoalTarget:'Clutch', trainProg:1, trainCost:5, status:'Healthy', days:0, targetMin:22, starter:false, closing:false, squad:'roster', skin:'#633A22', hair:'#141414',
+            attrs:{ins:86,mid:74,tp:73,ft:76,bh:79,pas:71,oiq:74,pdef:74,idef:56,reb:54,diq:71,spd:89,str:73,vrt:90,sta:83,dur:79}, pts:11.2, ast:2.8, trb:3.1 },
+          { id:'p7', num:15, name:'Owen Takahashi', pos:'PG', sec:[], style:'Scoring Guard', age:26, ovr:75, pot:'75–77', salary:4.5, yrs:1, traits:[], affinity:'Sharpshooter', tp:3, trainGoal:'trait', trainGoalTarget:'Sharpshooter', trainProg:1, trainCost:4, status:'Healthy', days:0, targetMin:16, starter:false, closing:false, squad:'roster', skin:'#E0B896', hair:'#18181B',
+            attrs:{ins:72,mid:78,tp:83,ft:84,bh:81,pas:77,oiq:76,pdef:69,idef:49,reb:46,diq:70,spd:81,str:64,vrt:70,sta:78,dur:77}, pts:8.4, ast:4.1, trb:2.0 },
+          { id:'p8', num:20, name:'Niko Varga', pos:'SF', sec:['SG'], style:'Point Forward', age:29, ovr:76, pot:'76–77', salary:4.0, yrs:1, traits:['Ironman'], affinity:'Floor General', tp:2, trainGoal:'sec', trainGoalTarget:'PF', trainProg:0, trainCost:4, status:'Healthy', days:0, targetMin:18, starter:false, closing:false, squad:'roster', skin:'#E8C4A8', hair:'#3E2E22',
+            attrs:{ins:71,mid:75,tp:77,ft:78,bh:78,pas:82,oiq:80,pdef:73,idef:65,reb:68,diq:75,spd:72,str:75,vrt:69,sta:87,dur:86}, pts:7.3, ast:3.8, trb:4.5 },
+          { id:'p9', num:30, name:'Isaiah Bell', pos:'PF', sec:['SF'], style:'Defensive Four', age:27, ovr:74, pot:'74–76', salary:3.0, yrs:2, traits:[], affinity:'Lockdown Defender', tp:4, trainGoal:'trait', trainGoalTarget:'Lockdown Defender', trainProg:0, trainCost:4, status:'Out', days:18, targetMin:13, starter:false, closing:false, squad:'roster', skin:'#7A4728', hair:'#111111',
+            attrs:{ins:72,mid:64,tp:68,ft:69,bh:59,pas:62,oiq:70,pdef:79,idef:80,reb:78,diq:80,spd:73,str:82,vrt:77,sta:78,dur:62}, pts:5.1, ast:1.3, trb:5.8 },
+          { id:'p10', num:55, name:'Tomasz Kowal', pos:'C', sec:[], style:'Post Scorer', age:31, ovr:73, pot:'73–73', salary:2.0, yrs:1, traits:[], affinity:'Glass Cleaner', tp:1, trainGoal:'trait', trainGoalTarget:'Glass Cleaner', trainProg:0, trainCost:4, status:'Healthy', days:0, targetMin:12, starter:false, closing:false, squad:'roster', skin:'#ECCBB2', hair:'#5A4634',
+            attrs:{ins:81,mid:72,tp:55,ft:74,bh:51,pas:63,oiq:76,pdef:52,idef:76,reb:82,diq:73,spd:56,str:87,vrt:65,sta:69,dur:74}, pts:6.2, ast:1.2, trb:5.6 },
+          { id:'p11', num:9, name:'Rami Haddad', pos:'SG', sec:[], style:'Two-Way Guard', age:24, ovr:71, pot:'74–78', salary:2.0, yrs:2, traits:[], affinity:'Lockdown Defender', tp:5, trainGoal:'sec', trainGoalTarget:'SF', trainProg:2, trainCost:4, status:'Healthy', days:0, targetMin:0, starter:false, closing:false, squad:'roster', skin:'#C8966E', hair:'#1C1917',
+            attrs:{ins:69,mid:70,tp:73,ft:75,bh:71,pas:68,oiq:69,pdef:77,idef:56,reb:55,diq:74,spd:78,str:67,vrt:74,sta:77,dur:81}, pts:3.9, ast:1.4, trb:2.1 },
+          { id:'p12', num:14, name:'Grant Holloway', pos:'PF', sec:['C'], style:'Power Slasher', age:30, ovr:70, pot:'70–71', salary:1.5, yrs:1, traits:[], affinity:'Rim Finisher', tp:1, trainGoal:'sec', trainGoalTarget:'SF', trainProg:0, trainCost:4, status:'Healthy', days:0, targetMin:0, starter:false, closing:false, squad:'roster', skin:'#E4BE9F', hair:'#4A3B2C',
+            attrs:{ins:76,mid:64,tp:60,ft:67,bh:55,pas:58,oiq:68,pdef:66,idef:73,reb:74,diq:70,spd:66,str:81,vrt:71,sta:72,dur:75}, pts:3.4, ast:0.9, trb:3.8 },
+          // Reserve Squad (max 4, age <= 23, Cap-exempt)
+          { id:'r1', num:18, name:'Luka Petrovic', pos:'PF', sec:['SF'], style:'Stretch Four', age:20, ovr:68, pot:'82–89', salary:1.5, yrs:2, traits:[], affinity:'Sharpshooter', tp:9, trainGoal:'trait', trainGoalTarget:'Sharpshooter', trainProg:2, trainCost:4, status:'Healthy', days:0, targetMin:0, starter:false, closing:false, squad:'reserve', skin:'#ECCBB2', hair:'#3D2D20',
+            attrs:{ins:66,mid:70,tp:76,ft:77,bh:62,pas:65,oiq:66,pdef:61,idef:66,reb:71,diq:64,spd:70,str:69,vrt:72,sta:73,dur:80}, pts:0, ast:0, trb:0 },
+          { id:'r2', num:2, name:'Darius King', pos:'PG', sec:[], style:'Athletic Guard', age:19, ovr:66, pot:'79–88', salary:1.5, yrs:2, traits:[], affinity:'Rim Finisher', tp:10, trainGoal:'sec', trainGoalTarget:'SG', trainProg:1, trainCost:4, status:'Healthy', days:0, targetMin:0, starter:false, closing:false, squad:'reserve', skin:'#5A3622', hair:'#111111',
+            attrs:{ins:73,mid:62,tp:66,ft:70,bh:75,pas:70,oiq:62,pdef:66,idef:45,reb:44,diq:61,spd:88,str:60,vrt:87,sta:79,dur:82}, pts:0, ast:0, trb:0 },
+          { id:'r3', num:44, name:'Samir Diop', pos:'C', sec:[], style:'Rim Protector', age:21, ovr:67, pot:'78–85', salary:1.2, yrs:2, traits:[], affinity:'Paint Anchor', tp:8, trainGoal:'trait', trainGoalTarget:'Paint Anchor', trainProg:1, trainCost:4, status:'Healthy', days:0, targetMin:0, starter:false, closing:false, squad:'reserve', skin:'#472A19', hair:'#0E0E0E',
+            attrs:{ins:71,mid:50,tp:35,ft:58,bh:44,pas:52,oiq:60,pdef:51,idef:77,reb:78,diq:68,spd:62,str:80,vrt:79,sta:71,dur:83}, pts:0, ast:0, trb:0 }
+        ],
+        trade: {
+          partner: 'CHI',
+          outPlayers: ['p6'],
+          outPicks: ['2028 R1 (SEA)'],
+          outCash: 2.0,
+          inPlayers: ['t1'],
+          inPicks: [],
+          lastResult: null
+        },
+        tradePartners: {
+          CHI: { name: 'Chicago Surge', window: 'Rebuilding', capSpace: 14.5, payroll: 125.5,
+            players: [
+              { id:'t1', name:'Damon Reyes', pos:'SF', age:28, ovr:83, salary:14.0, yrs:2, style:'Two-Way Wing' },
+              { id:'t2', name:'Victor Lang', pos:'C', age:29, ovr:80, salary:18.5, yrs:2, style:'Post Scorer' },
+              { id:'t3', name:'Troy Mason', pos:'PG', age:24, ovr:76, salary:8.5, yrs:3, style:'Playmaker' }
+            ],
+            picks: ['2027 R1 (CHI)', '2029 R2 (CHI)']
+          },
+          POR: { name: 'Portland Pines', window: 'Retooling', capSpace: 4.0, payroll: 136.0,
+            players: [
+              { id:'t4', name:'Hector Ruiz', pos:'PF', age:27, ovr:81, salary:15.5, yrs:3, style:'Stretch Four' },
+              { id:'t5', name:'Kellen Price', pos:'SG', age:25, ovr:79, salary:11.0, yrs:2, style:'Two-Way Guard' }
+            ],
+            picks: ['2028 R1 (POR)', '2029 R1 (POR)']
+          },
+          DEN: { name: 'Denver Peaks', window: 'Contending', capSpace: -12.0, payroll: 152.0,
+            players: [
+              { id:'t6', name:'Alec Lindholm', pos:'PF', age:29, ovr:82, salary:17.0, yrs:2, style:'Defensive Four' },
+              { id:'t7', name:'Jude Morales', pos:'SG', age:26, ovr:78, salary:9.0, yrs:2, style:'Perimeter Shooter' }
+            ],
+            picks: ['2030 R1 (DEN)']
+          }
+        },
+        faDay: 3,
+        faMarket: [
+          { id:'fa1', name:'Kieran Shaw', pos:'SF', age:29, ovr:80, ask:13.5, role:'Starter', bestBid:'PHX · $12.5M / 3y', myBid:null, feedback:'Seeking multi-year stability + contending window.' },
+          { id:'fa2', name:'Rafael Costa', pos:'C', age:26, ovr:78, ask:9.5, role:'Rotation Big', bestBid:'DAL · $9.0M / 2y', myBid:null, feedback:'Prioritizes guaranteed role (~22 MPG).' },
+          { id:'fa3', name:'Benji Okafor', pos:'PG', age:31, ovr:76, ask:5.0, role:'Backup PG', bestBid:'MIN · $4.5M / 1y', myBid:null, feedback:'Wants a Playoff contender.' },
+          { id:'fa4', name:'Emil Lind', pos:'SG', age:24, ovr:75, ask:6.0, role:'Bench Shooter', bestBid:'OKC · $5.5M / 2y', myBid:null, feedback:'Values development & shooting volume.' }
+        ],
+        faBidDraft: { playerId: 'fa1', salary: 13.0, yrs: 3 },
+        draftProspects: [
+          { id:'d1', name:'Malik Dawson', pos:'SF', age:19, style:'3-and-D Wing', proj:'#2–#5', worked:false,
+            potRange:[84,95], tpRange:[68,84], defRange:[74,90], athRange:[80,93], innateTrait:'??? (Hidden)' },
+          { id:'d2', name:'Henrik Solberg', pos:'C', age:20, style:'Stretch Five', proj:'#4–#8', worked:false,
+            potRange:[80,92], tpRange:[72,88], defRange:[68,82], athRange:[66,79], innateTrait:'??? (Hidden)' },
+          { id:'d3', name:'Trey Callahan', pos:'PG', age:19, style:'Playmaker', proj:'#6–#11', worked:false,
+            potRange:[78,90], tpRange:[66,81], defRange:[62,76], athRange:[74,87], innateTrait:'??? (Hidden)' },
+          { id:'d4', name:'Benoit Laurent', pos:'PF', age:21, style:'Power Slasher', proj:'#12–#19', worked:false,
+            potRange:[74,84], tpRange:[52,68], defRange:[70,83], athRange:[78,89], innateTrait:'??? (Hidden)' }
+        ],
+        tactics: {
+          offScheme: 'pnr',
+          defScheme: 'drop',
+          pace: 'Normal',
+          offGlass: 'Balanced',
+          defPressure: 'Normal',
+          goTo: 'Auto',
+          foulPreset: 'Standard',
+          doubleTeam: 'Auto on Hot Star',
+          matchup1: 'Devon Cole → K. Thorne',
+          matchup2: 'Default (Positional)'
+        },
+        match: {
+          homeScore: 91,
+          awayScore: 88,
+          quarter: 'Q4',
+          clock: '2:14',
+          shotClock: 24,
+          timeoutsLeft: 3,
+          timeoutsLast3: 2,
+          awayTimeouts: 2,
+          autoSubs: true,
+          overlays: 'tactical', // 'clean' | 'tactical'
+          speed: 1,
+          playing: true,
+          scenarioIdx: 0,
+          beatIdx: 0,
+          beatProg: 0,
+          timeoutActive: false,
+          queuedSub: null, // { outId, inId }
+          rightTab: 'pbp', // pbp | box | subs
+          endgame: { bleed: 'Auto', hurry: 'Auto', foul: 'Auto', foul3: 'Auto' },
+          onCourtIds: ['p1','p2','p3','p4','p5'],
+          stamina: { p1:82, p2:78, p3:80, p4:77, p5:74, p6:94, p7:96, p8:92, p10:95, p11:97 },
+          fouls: { p1:2, p2:2, p3:3, p4:3, p5:4, p6:1, p7:1, p8:1, p10:2, p11:0 },
+          stats: {
+            p1:{pts:24,ast:10,reb:4,fg:'9/16'},
+            p2:{pts:19,ast:3,reb:3,fg:'7/14'},
+            p3:{pts:15,ast:2,reb:6,fg:'5/10'},
+            p4:{pts:14,ast:2,reb:8,fg:'5/9'},
+            p5:{pts:11,ast:1,reb:11,fg:'5/8'},
+            p6:{pts:6,ast:2,reb:2,fg:'3/5'},
+            p7:{pts:2,ast:3,reb:1,fg:'1/3'},
+            p8:{pts:0,ast:1,reb:2,fg:'0/2'},
+            p10:{pts:0,ast:0,reb:1,fg:'0/1'}
+          },
+          pbp: [
+            { t:'2:14', q:'Q4', team:'SEA', txt:'DEAD BALL — Cascade ball after Boone travel. AutoCoach standing by.' },
+            { t:'2:31', q:'Q4', team:'DEN', txt:'K. Thorne pull-up Mid-Range jumper over Devon Cole (Tight) — MISS. Rebound Marcus Vance.' },
+            { t:'2:49', q:'Q4', team:'SEA', txt:'Jalen Brooks PnR pocket pass → Marcus Vance At-Rim layup (Open) — MAKE (91–88).' },
+            { t:'3:12', q:'Q4', team:'DEN', txt:'L. Novak Catch-and-Shoot Above-the-Break 3 (Wide Open) — MAKE (89–88).' },
+            { t:'3:38', q:'Q4', team:'SEA', txt:'Devon Cole steals entry pass (Lockdown Defender) → Transition dunk by Jalen Brooks (89–85).' }
+          ],
+          appliedNotice: null
+        }
+      };
+    }
+
+    const state = makeInitialState();
+
+    /* =====================================================================
+       5 CHOREOGRAPHY SCENARIOS (ChoreographyBuilder Beats, Issue #10/#12)
+       Court coordinate space: viewBox 0 0 940 500 (94ft × 50ft scaled ×10)
+       Seattle Cascade (Home, Red) attacks RIGHT hoop (x=887, y=250).
+       ===================================================================== */
+    const BEAT_NAMES = ['Inbound', 'Advance', 'Set Action', 'Pass(es)', 'Shot / Event', 'Result'];
+
+    const SCENARIOS = [
+      {
+        id: 'pnr_c3',
+        title: 'Pick & Roll → Corner 3',
+        scheme: 'Pick & Roll Heavy vs. Drop Coverage',
+        outcome: '3PT MAKE · +3 SEA',
+        scoreDelta: 3,
+        shotQuality: 'WIDE OPEN · CORNER 3 · CATCH & SHOOT',
+        traits: ['Floor General', 'Sharpshooter'],
+        beats: [
+          {
+            label: 'Inbound — Baseline Reset',
+            clock: '2:14', sc: 24, ballOwner: 'p4', ballPos: [76, 250], passLine: null, shotArc: null, screen: null, contest: null, badges: ['INBOUND'],
+            home: [[180,248],[465,86],[465,420],[76,250],[520,250]],
+            away: [[340,250],[620,120],[620,390],[650,250],[785,250]],
+            note: 'Silva inbounds to Brooks with 2:14 left in Q4.'
+          },
+          {
+            label: 'Advance — Up the Floor',
+            clock: '2:10', sc: 20, ballOwner: 'p1', ballPos: [545, 215], passLine: null, shotArc: null, screen: null, contest: null, badges: ['HALF-COURT'],
+            home: [[545,215],[805,48],[740,425],[685,155],[635,235]],
+            away: [[625,220],[825,84],[790,390],[760,175],[795,252]],
+            note: 'Brooks crosses half-court; Mercer drifts to strong-side Corner 3.'
+          },
+          {
+            label: 'Set Action — High PnR Screen',
+            clock: '2:05', sc: 15, ballOwner: 'p1', ballPos: [648, 224], passLine: null, shotArc: null,
+            screen: [658, 204], contest: null, badges: ['SET ACTION: PnR', 'DROP COVERAGE'],
+            home: [[648,224],[855,44],[700,440],[735,140],[658,204]],
+            away: [[686,216],[835,88],[785,392],[778,176],[798,248]],
+            note: 'Vance sets high screen; Denver stays in Drop Coverage protecting the rim.'
+          },
+          {
+            label: 'Pass — Kick-Out to Corner 3',
+            clock: '2:01', sc: 11, ballOwner: 'p2', ballPos: [860, 44],
+            passLine: { from:[720,192], to:[860,44], style:'kick' }, shotArc: null,
+            screen: null, contest: null, badges: ['FLOOR GENERAL', 'WIDE OPEN'],
+            home: [[720,192],[860,44],[705,442],[750,355],[790,225]],
+            away: [[732,202],[818,125],[788,395],[798,272],[830,242]],
+            note: 'Brooks collapses Drop defender and whips corner skip pass to Mercer.'
+          },
+          {
+            label: 'Shot — Catch & Shoot Corner 3',
+            clock: '1:58', sc: 8, ballOwner: null, ballPos: [887, 250],
+            passLine: null, shotArc: { from:[860,44], to:[887,250], peak:[830,130], make:true },
+            screen: null, contest: { def:[825,112], off:[860,44], tier:'WIDE OPEN' }, badges: ['SHARPSHOOTER', 'CATCH & SHOOT'],
+            home: [[720,192],[860,44],[705,442],[750,355],[810,235]],
+            away: [[736,204],[825,112],[788,395],[798,272],[846,246]],
+            note: 'Mercer rises cleanly in rhythm — late closeout cannot contest.'
+          },
+          {
+            label: 'Result — SWISH! Corner 3 Good',
+            clock: '1:56', sc: 24, ballOwner: 'opp5', ballPos: [887, 250],
+            passLine: null, shotArc: null, screen: null, contest: null, badges: ['MAKE +3 PTS', '94–88 SEA'],
+            home: [[640,210],[825,85],[640,395],[695,315],[765,245]],
+            away: [[690,220],[790,145],[740,375],[775,265],[887,250]],
+            note: 'Good from downtown! Cascade extend the lead by 3 (p2 Sharpshooter).'
+          }
+        ]
+      },
+      {
+        id: 'iso_foul',
+        title: 'Iso Weak-Link → Shooting Foul',
+        scheme: 'Iso / Star-Heavy vs. Switch Everything',
+        outcome: 'FOUL · 2 FTs (88% FT)',
+        scoreDelta: 2,
+        shotQuality: 'CONTESTED · AT RIM · DRIVE FOUL',
+        traits: ['Shot Creator', 'Paint Anchor'],
+        beats: [
+          {
+            label: 'Inbound — Clear-Out Signal',
+            clock: '2:14', sc: 24, ballOwner: 'p1', ballPos: [165, 250], passLine: null, shotArc: null, screen: null, contest: null, badges: ['INBOUND'],
+            home: [[165,250],[430,380],[430,115],[80,250],[510,250]],
+            away: [[340,250],[595,360],[595,140],[640,250],[785,250]],
+            note: 'Cascade clear the right wing for a Mercer weak-link isolation.'
+          },
+          {
+            label: 'Advance — Weak-Link Hunt',
+            clock: '2:09', sc: 19, ballOwner: 'p1', ballPos: [565, 285], passLine: null, shotArc: null, screen: null, contest: null, badges: ['HUNTING WEAK LINK'],
+            home: [[565,285],[640,395],[830,68],[690,445],[770,150]],
+            away: [[635,280],[715,380],[815,96],[750,415],[820,210]],
+            note: 'Brooks calls Novak into space after a quick switch.'
+          },
+          {
+            label: 'Set Action — 4-Out Clear-Out',
+            clock: '2:04', sc: 14, ballOwner: 'p2', ballPos: [655, 345], passLine: { from:[565,285], to:[655,345], style:'entry' }, shotArc: null, screen: null, contest: null, badges: ['SET ACTION: ISO'],
+            home: [[555,215],[655,345],[845,62],[650,455],[795,135]],
+            away: [[645,220],[718,325],[822,92],[740,420],[835,218]],
+            note: 'Mercer catches on the elbow against slower-footed PF.'
+          },
+          {
+            label: 'Pass / Attack — Hard Drive',
+            clock: '2:00', sc: 10, ballOwner: 'p2', ballPos: [768, 290], passLine: null, shotArc: null, screen: null, contest: { def:[825,256], off:[768,290], tier:'HELP ROTATION' }, badges: ['SHOT CREATOR', 'DRIVE'],
+            home: [[565,195],[768,290],[848,60],[665,452],[805,142]],
+            away: [[650,212],[745,305],[820,96],[752,395],[825,256]],
+            note: 'Mercer blows past primary defender; Boone steps over late.'
+          },
+          {
+            label: 'Foul — Whistle at the Rim!',
+            clock: '1:58', sc: 14, ballOwner: 'p2', ballPos: [842, 264], passLine: null, shotArc: null, screen: null, contest: { def:[862,254], off:[842,264], tier:'SHOOTING FOUL' }, badges: ['PAINT ANCHOR', 'FOUL · 2 FTs'],
+            home: [[580,195],[842,264],[848,60],[695,435],[815,155]],
+            away: [[660,214],[772,295],[822,98],[762,380],[862,254]],
+            note: 'Body contact at the apex! Personal #5 on Boone — Mercer shoots 2 FTs.'
+          },
+          {
+            label: 'Result — 2/2 Free Throws Good',
+            clock: '1:58', sc: 24, ballOwner: 'opp5', ballPos: [887, 250], passLine: null, shotArc: null, screen: null, contest: null, badges: ['2/2 FTs · +2 SEA'],
+            home: [[600,250],[720,250],[720,180],[720,320],[785,205]],
+            away: [[640,250],[760,250],[750,190],[750,310],[887,250]],
+            note: 'Mercer drains both free throws calmly (88% FT).'
+          }
+        ]
+      },
+      {
+        id: 'blitz_steal',
+        title: 'Blitz / Trap → Steal & Transition',
+        scheme: 'Blitz / Trap Ball-Handler (Defense)',
+        outcome: 'TURNOVER → TRANSITION DUNK',
+        scoreDelta: 2,
+        shotQuality: 'WIDE OPEN · AT RIM · TRANSITION',
+        traits: ['Lockdown Defender', 'Rim Finisher'],
+        beats: [
+          {
+            label: 'Inbound — Denver Ball',
+            clock: '2:14', sc: 24, ballOwner: 'opp1', ballPos: [810, 250], passLine: null, shotArc: null, screen: null, contest: null, badges: ['DEFENSE: BLITZ/TRAP'],
+            home: [[540,250],[460,120],[460,380],[310,250],[185,250]],
+            away: [[810,250],[535,105],[535,405],[480,250],[250,250]],
+            note: 'Cascade prepare an aggressive sideline trap on Thorne.'
+          },
+          {
+            label: 'Advance — Pushing Tempo',
+            clock: '2:10', sc: 20, ballOwner: 'opp2', ballPos: [440, 128], passLine: { from:[560,210], to:[440,128], style:'entry' }, shotArc: null, screen: null, contest: null, badges: ['HALF-COURT'],
+            home: [[395,180],[380,108],[385,180],[260,315],[155,250]],
+            away: [[490,220],[440,128],[315,415],[270,340],[180,245]],
+            note: 'Thorne catches near the timeline; Cole closes aggressively.'
+          },
+          {
+            label: 'Set Action — Double-Team Trap',
+            clock: '2:06', sc: 16, ballOwner: 'opp2', ballPos: [388, 100], passLine: null, shotArc: null, screen: null, contest: { def:[366,118], off:[388,100], tier:'BLITZ TRAP' }, badges: ['TRAP ACTIVE', 'LOCKDOWN DEFENDER'],
+            home: [[364,142],[372,82],[366,118],[245,320],[150,252]],
+            away: [[465,245],[388,100],[295,415],[255,342],[165,250]],
+            note: 'Cole and Brooks jump the trap on the sideline! Passing lanes choked.'
+          },
+          {
+            label: 'Turnover — Live-Ball Steal!',
+            clock: '2:04', sc: 24, ballOwner: 'p3', ballPos: [445, 132], passLine: { from:[388,100], to:[445,132], style:'steal' }, shotArc: null, screen: null, contest: null, badges: ['STEAL · TURNOVER'],
+            home: [[540,215],[485,310],[445,132],[340,275],[240,250]],
+            away: [[430,225],[375,112],[330,380],[295,310],[220,250]],
+            note: 'Devon Cole deflects and snatches the live-ball steal!'
+          },
+          {
+            label: 'Shot — Transition Fastbreak',
+            clock: '2:00', sc: 20, ballOwner: null, ballPos: [887, 250], passLine: { from:[645,185], to:[852,240], style:'kick' }, shotArc: { from:[852,240], to:[887,250], peak:[868,215], make:true }, screen: null, contest: null, badges: ['TRANSITION', 'AT RIM · DUNK'],
+            home: [[645,185],[730,395],[852,240],[620,295],[480,250]],
+            away: [[615,230],[560,155],[695,335],[520,280],[440,245]],
+            note: 'Brooks leads the 2-on-1 break and feeds Cole for the slam!'
+          },
+          {
+            label: 'Result — Fastbreak Dunk Good!',
+            clock: '1:58', sc: 24, ballOwner: 'opp5', ballPos: [887, 250], passLine: null, shotArc: null, screen: null, contest: null, badges: ['MAKE +2 PTS', 'BLITZ PAYS OFF'],
+            home: [[610,210],[685,355],[845,250],[615,280],[510,250]],
+            away: [[670,225],[640,165],[735,345],[600,275],[887,250]],
+            note: 'Crowd erupts! Blitz forces a live-ball TOV and instant transition bucket.'
+          }
+        ]
+      },
+      {
+        id: 'post_orb',
+        title: 'Paint / Post → Miss & ORB Putback',
+        scheme: 'Paint / Post Attack vs. Pack the Paint',
+        outcome: 'MISS → ORB PUTBACK (+2 SEA)',
+        scoreDelta: 2,
+        shotQuality: 'TIGHT → GLASS CLEANER PUTBACK',
+        traits: ['Glass Cleaner', 'Paint Anchor'],
+        beats: [
+          {
+            label: 'Inbound — Set Half-Court',
+            clock: '2:14', sc: 24, ballOwner: 'p1', ballPos: [190, 250], passLine: null, shotArc: null, screen: null, contest: null, badges: ['SET: PAINT/POST'],
+            home: [[190,250],[455,95],[455,405],[565,205],[595,295]],
+            away: [[345,250],[610,120],[610,385],[735,200],[765,295]],
+            note: 'Cascade feed Vance on the left low block.'
+          },
+          {
+            label: 'Advance — Spacing Entry Wing',
+            clock: '2:09', sc: 19, ballOwner: 'p1', ballPos: [625, 330], passLine: null, shotArc: null, screen: null, contest: null, badges: ['HALF-COURT'],
+            home: [[625,330],[835,45],[695,435],[755,155],[775,305]],
+            away: [[690,320],[810,92],[748,392],[795,185],[815,286]],
+            note: 'Silva ducks opposite to crash the offensive glass.'
+          },
+          {
+            label: 'Set Action — Deep Post Seal',
+            clock: '2:05', sc: 15, ballOwner: 'p5', ballPos: [785, 302], passLine: { from:[625,330], to:[785,302], style:'entry' }, shotArc: null, screen: null, contest: { def:[822,282], off:[785,302], tier:'PACK PAINT' }, badges: ['POST ENTRY', 'PAINT ANCHOR'],
+            home: [[615,340],[845,46],[695,435],[762,165],[785,302]],
+            away: [[695,320],[812,95],[750,388],[802,195],[822,282]],
+            note: 'Entry pass to Vance against Boone; Pack the Paint collapses.'
+          },
+          {
+            label: 'Shot — Contested Hook Miss',
+            clock: '2:02', sc: 12, ballOwner: null, ballPos: [887, 250], passLine: null, shotArc: { from:[825,280], to:[887,250], peak:[850,210], make:false }, screen: null, contest: { def:[848,266], off:[825,280], tier:'VERY TIGHT' }, badges: ['TIGHT CONTEST', 'MISS'],
+            home: [[615,335],[838,52],[692,430],[815,212],[825,280]],
+            away: [[698,318],[808,108],[752,382],[828,224],[848,266]],
+            note: 'Boone contests tightly! Hook rims off long to the weak side.'
+          },
+          {
+            label: 'Rebound — Offensive Board!',
+            clock: '2:00', sc: 14, ballOwner: 'p4', ballPos: [842, 224], passLine: { from:[887,250], to:[842,224], style:'reb' }, shotArc: null, screen: null, contest: null, badges: ['GLASS CLEANER', 'ORB!'],
+            home: [[625,315],[820,75],[685,418],[842,224],[832,286]],
+            away: [[705,305],[804,125],[760,365],[816,204],[858,262]],
+            note: 'Andre Silva muscles inside for the offensive rebound! (Glass Cleaner)'
+          },
+          {
+            label: 'Result — Second-Chance Putback!',
+            clock: '1:58', sc: 24, ballOwner: 'opp5', ballPos: [887, 250], passLine: null, shotArc: { from:[858,236], to:[887,250], peak:[872,224], make:true }, screen: null, contest: null, badges: ['PUTBACK +2 PTS', '2ND CHANCE'],
+            home: [[610,275],[780,120],[660,390],[858,236],[820,295]],
+            away: [[685,265],[780,145],[735,360],[808,218],[887,250]],
+            note: 'Silva lays it straight back off the glass for 2 second-chance points!'
+          }
+        ]
+      },
+      {
+        id: 'ato_clutch',
+        title: 'Clutch Timeout ATO (+0.08)',
+        scheme: 'After-Timeout Motion Flare Screen',
+        outcome: 'CLUTCH 3PT MAKE · +3 SEA',
+        scoreDelta: 3,
+        shotQuality: 'OPEN · ABOVE-BREAK 3 · ATO +0.08',
+        traits: ['Clutch', 'Floor General'],
+        beats: [
+          {
+            label: 'Inbound — Half-Court Advance',
+            clock: '0:24', sc: 24, ballOwner: 'p3', ballPos: [470, 32], passLine: null, shotArc: null, screen: null, contest: null, badges: ['ATO +0.08', 'HALF-COURT ADVANCE'],
+            home: [[625,180],[720,260],[470,32],[740,360],[715,150]],
+            away: [[670,190],[750,255],[610,120],[765,345],[780,185]],
+            note: 'Timeout advances inbound to midcourt! On-court stamina +7%.'
+          },
+          {
+            label: 'Pass — Entry to Brooks',
+            clock: '0:21', sc: 21, ballOwner: 'p1', ballPos: [625, 195], passLine: { from:[470,32], to:[625,195], style:'entry' }, shotArc: null, screen: null, contest: null, badges: ['STREAK RESET'],
+            home: [[625,195],[765,285],[590,68],[745,380],[735,160]],
+            away: [[665,202],[785,272],[640,108],[775,358],[792,192]],
+            note: 'Clean inbound to Brooks at the top; Denver opponent streak wiped.'
+          },
+          {
+            label: 'Set Action — Stagger Flare Screen',
+            clock: '0:17', sc: 17, ballOwner: 'p1', ballPos: [620, 232], passLine: null, shotArc: null, screen: [718, 175], contest: null, badges: ['ATO MOTION FLARE', 'SCREEN'],
+            home: [[620,232],[725,310],[640,425],[718,175],[760,128]],
+            away: [[668,236],[772,300],[710,395],[765,192],[795,155]],
+            note: 'Double flare opens Brooks pulling into the right slot.'
+          },
+          {
+            label: 'Pass — Back-Cut & Relocate',
+            clock: '0:14', sc: 14, ballOwner: 'p2', ballPos: [680, 128], passLine: { from:[620,232], to:[680,128], style:'kick' }, shotArc: null, screen: null, contest: null, badges: ['OPEN · ATO +0.08'],
+            home: [[645,258],[680,128],[675,420],[765,215],[815,295]],
+            away: [[692,258],[728,158],[725,390],[795,222],[835,275]],
+            note: 'Mercer curls high off Silva flare into clean airspace!'
+          },
+          {
+            label: 'Shot — Clutch Above-Break 3',
+            clock: '0:11', sc: 11, ballOwner: null, ballPos: [887, 250], passLine: null, shotArc: { from:[680,128], to:[887,250], peak:[760,140], make:true }, screen: null, contest: { def:[725,158], off:[680,128], tier:'OPEN' }, badges: ['CLUTCH', 'ATO +0.08 BOOST'],
+            home: [[645,258],[680,128],[675,420],[772,218],[822,292]],
+            away: [[692,258],[725,158],[725,390],[795,222],[835,275]],
+            note: 'Mercer fires the dagger with ATO +0.08 log-odds advantage!'
+          },
+          {
+            label: 'Result — DAGGER! Cascade Win?',
+            clock: '0:09', sc: 24, ballOwner: 'opp5', ballPos: [887, 250], passLine: null, shotArc: null, screen: null, contest: null, badges: ['CLUTCH MAKE +3', 'ATO SUCCESS'],
+            home: [[590,240],[660,175],[635,380],[720,235],[775,270]],
+            away: [[655,245],[715,180],[710,360],[780,230],[887,250]],
+            note: 'Pure net! Drawn up right out of the Timeout — +3 Seattle.'
+          }
+        ]
+      }
+    ];
+
+    /* =====================================================================
+       SVG HELPERS: ICONS, CRESTS, PORTRAITS
+       ===================================================================== */
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function icon(name, size = 15) {
+      const p = {
+        home: '<path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/>',
+        users: '<circle cx="9" cy="8" r="3.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 7.5a3 3 0 0 1 0 5.5M18 14a5.5 5.5 0 0 1 3.5 5.2" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>',
+        dollar: '<path d="M12 3v18M16.5 7.5c0-2-2-3-4.5-3s-4.5 1-4.5 3 2 2.8 4.5 3.5 4.5 1.5 4.5 3.8-2 3.2-4.5 3.2-4.5-1.2-4.5-3.2" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>',
+        board: '<rect x="3" y="4" width="18" height="16" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="8" cy="10" r="1.5" fill="currentColor"/><circle cx="16" cy="15" r="1.5" fill="currentColor"/><path d="M9.5 10.5l4.8 3.2" stroke="currentColor" stroke-width="1.8"/>',
+        court: '<rect x="2.5" y="5" width="19" height="14" stroke="currentColor" stroke-width="2" fill="none"/><line x1="12" y1="5" x2="12" y2="19" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.8" stroke="currentColor" stroke-width="1.8" fill="none"/>',
+        play: '<polygon points="6,4 20,12 6,20" fill="currentColor"/>',
+        pause: '<rect x="6" y="4" width="4" height="16" fill="currentColor"/><rect x="14" y="4" width="4" height="16" fill="currentColor"/>',
+        step: '<polygon points="5,4 15,12 5,20" fill="currentColor"/><rect x="16" y="4" width="3" height="16" fill="currentColor"/>',
+        medical: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="currentColor"/>',
+        clock: '<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 7v5l3.5 2" stroke="currentColor" stroke-width="2" fill="none"/>',
+        bolt: '<polygon points="13,2 4,14 11,14 10,22 20,10 13,10" fill="currentColor"/>'
+      };
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${p[name] || p.bolt}</svg>`;
+    }
+
+    function crest(key, size = 28) {
+      const colors = {
+        SEA: ['#D61F2C','#FFFFFF','SEA'],
+        DEN: ['#1D4ED8','#FBBF24','DEN'],
+        OKC: ['#2563EB','#FFFFFF','OKC'],
+        MIN: ['#0F766E','#FFFFFF','MIN'],
+        DAL: ['#1E3A8A','#93C5FD','DAL'],
+        PHX: ['#C2410C','#FDE047','PHX'],
+        LAL: ['#4C1D95','#FBBF24','LAL'],
+        BOS: ['#15803D','#FFFFFF','BOS'],
+        CHI: ['#B91C1C','#FFFFFF','CHI'],
+        POR: ['#991B1B','#FFFFFF','POR']
+      };
+      const [bg, fg, lbl] = colors[key] || ['#334155','#FFFFFF',key.slice(0,3)];
+      return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" aria-hidden="true">
+        <polygon points="18,2 33,8 30,26 18,34 6,26 3,8" fill="${bg}" stroke="#FFFFFF" stroke-width="1.6"/>
+        <text x="18" y="21.5" text-anchor="middle" fill="${fg}" font-family="DIN Condensed, Arial Narrow, sans-serif" font-size="11.5" font-weight="800" letter-spacing="0.4">${lbl}</text>
+      </svg>`;
+    }
+
+    function portrait(p, size = 56) {
+      const jColor = '#D61F2C';
+      return `<div class="port-frame" style="width:${size}px;height:${size}px">
+        <span class="wm">${p.num}</span>
+        <svg width="${Math.round(size*0.86)}" height="${Math.round(size*0.86)}" viewBox="0 0 60 60" aria-hidden="true">
+          <path d="M10 60 C12 42 20 38 30 38 C40 38 48 42 50 60 Z" fill="${jColor}" stroke="#FFFFFF" stroke-width="1.4"/>
+          <path d="M23 39 L30 48 L37 39" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+          <circle cx="30" cy="24" r="11" fill="${p.skin || '#8D5524'}"/>
+          <path d="M19 23 C19 13 41 13 41 23 C39 17 21 17 19 23 Z" fill="${p.hair || '#111111'}"/>
+          <text x="30" y="57" text-anchor="middle" fill="#FFFFFF" font-family="DIN Condensed, Arial Narrow, sans-serif" font-size="10.5" font-weight="800">${p.num}</text>
+        </svg>
+      </div>`;
+    }
+
+    function rtClass(v) {
+      if (v >= 85) return 'rt-elite';
+      if (v >= 78) return 'rt-good';
+      if (v >= 70) return 'rt-avg';
+      return 'rt-low';
+    }
+
+    function computeActivePayroll() {
+      const rosterSum = state.players.filter(p => p.squad === 'roster').reduce((s, p) => s + p.salary, 0);
+      const deadAnnual = state.franchise.deadCapStretched ? +(state.franchise.deadCap / (state.franchise.deadCapYears * 2)).toFixed(1) : state.franchise.deadCap;
+      return +(rosterSum + deadAnnual).toFixed(1);
+    }
+
+    function computeLuxuryTax(payroll) {
+      const over = payroll - state.franchise.cap;
+      if (over <= 0) return 0;
+      const b1 = Math.min(over, 15);
+      const b2 = Math.max(0, over - 15);
+      const rep = state.franchise.repeaterYears >= 3 ? 0.5 : 0;
+      return +(b1 * (1.5 + rep) + b2 * (2.5 + rep)).toFixed(2);
+    }
+
+    function computeUpkeep() {
+      return +state.investments.reduce((s, inv) => s + (inv.upkeepTier / 5) * inv.maxUpkeep, 0).toFixed(1);
+    }
+
+    function totalTargetMinutes() {
+      return state.players.filter(p => p.squad === 'roster').reduce((s, p) => s + p.targetMin, 0);
+    }
+
+    function getSelectedPlayer() {
+      return state.players.find(p => p.id === state.selectedPlayerId) || state.players[0];
+    }
+
+    function injBadge(p) {
+      if (p.status === 'Healthy') return `<span class="inj-badge inj-h">Healthy</span>`;
+      if (p.status === 'Day-to-Day') return `<span class="inj-badge inj-d">DTD · ${p.days}d</span>`;
+      return `<span class="inj-badge inj-o">Out · ${p.days}d</span>`;
+    }
+
+    /* =====================================================================
+       TOAST & URL PERSISTENCE
+       ===================================================================== */
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('proto-toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function syncUrl() {
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.set('variant', state.variant);
+        u.searchParams.set('screen', state.screen);
+        window.history.replaceState({}, '', u.toString());
+      } catch (_) {}
+    }
+
+    /* =====================================================================
+       SHARED SUB-VIEWS (Data & Controls reused cleanly across A/B/C layouts)
+       ===================================================================== */
+    function renderAttrGrid(p, compact = false) {
+      const spendDisabled = p.tp <= 0;
+      return Object.entries(ATTR_GROUPS).map(([grp, list]) => `
+        <div style="margin-bottom:${compact ? '6px' : '10px'}">
+          <div class="kicker" style="margin-bottom:4px;color:#60A5FA">${grp}</div>
+          <div class="${compact ? 'grid-attr-4' : 'grid-attr'}">
+            ${list.map(a => {
+              const val = p.attrs[a.k];
+              const cost = val >= 85 ? 2 : 1;
+              const canSpend = !spendDisabled && p.tp >= cost && val < 99;
+              return `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;background:#0C1018;border:1px solid #1E2534;padding:3px 6px">
+                <span style="font-size:11px;color:#D5DCE8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${a.l}</span>
+                <div style="display:flex;align-items:center;gap:4px">
+                  <span class="rt ${rtClass(val)}">${val}</span>
+                  <button class="btn btn-xs ${canSpend ? 'btn-red' : ''}" data-spend-attr="${a.k}" data-pid="${p.id}" ${canSpend ? '' : 'disabled'} title="Cost: ${cost} Training Point(s)">+${cost}p</button>
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderDossierBody(p) {
+      const pct = Math.round((p.trainProg / p.trainCost) * 100);
+      const goalLabel = p.trainGoal === 'trait'
+        ? `Trait: ${p.trainGoalTarget}${p.trainGoalTarget === p.affinity ? ' (Affinity −1 pt)' : ''}`
+        : `Secondary Pos: ${p.trainGoalTarget}`;
+      return `
+        <div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:10px;flex-wrap:wrap">
+          ${portrait(p, 64)}
+          <div style="flex:1;min-width:170px">
+            <div class="row-between">
+              <div class="disp" style="font-size:24px;font-weight:700;line-height:1;color:#FFFFFF">${esc(p.name)}</div>
+              <span class="rt ${rtClass(p.ovr)}" style="font-size:14px;padding:2px 8px">OVR ${p.ovr}</span>
+            </div>
+            <div class="row" style="margin-top:5px;gap:5px">
+              <span class="pos-pill">${p.pos}</span>
+              ${p.sec.map(s => `<span class="pos-sec">${s} (−5%)</span>`).join('')}
+              <span class="espn-bug dark"><span>${esc(p.style)}</span></span>
+              ${injBadge(p)}
+            </div>
+            <div class="muted num" style="font-size:11.5px;margin-top:5px">
+              Age <strong style="color:#FFF">${p.age}</strong> · Pot <strong style="color:#60A5FA">${p.pot}</strong> · Contract <strong style="color:#FFF">$${p.salary.toFixed(1)}M / ${p.yrs}y</strong> · ${p.squad === 'reserve' ? '<span style="color:#60A5FA">Reserve Squad (Cap-exempt)</span>' : 'Main Roster'}
+            </div>
+            <div class="row" style="margin-top:5px;gap:5px">
+              ${p.traits.length ? p.traits.map(t => `<span class="trait-chip">${icon('bolt', 11)} ${esc(t)}</span>`).join('') : '<span class="muted" style="font-size:11px">No Traits unlocked (max 2 slots)</span>'}
+            </div>
+            ${p.status === 'Day-to-Day' ? `
+              <div style="margin-top:7px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <span style="font-size:11px;color:#FBBF24;font-weight:700">Matchday Plan:</span>
+                <div class="seg">
+                  <button class="${state.dayToDayDecision==='rest'?'active':''}" data-dtd="rest">Rest</button>
+                  <button class="${state.dayToDayDecision==='play'?'active':''}" data-dtd="play">Play Hurt (−13%)</button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+        <div class="white-plate" style="padding:8px 10px;margin-bottom:10px">
+          <div class="row-between">
+            <div>
+              <div class="kicker">Training Camp Pool</div>
+              <div class="disp" style="font-size:21px;font-weight:700;color:#090B10">${p.tp} <span style="font-size:13px;color:#4A5568">TRAINING POINTS AVAILABLE</span></div>
+            </div>
+            <div class="row" style="gap:5px">
+              <button class="btn btn-sm btn-red" data-auto-alloc="${p.id}" ${p.tp <= 0 ? 'disabled' : ''}>Auto-Allocate</button>
+              <button class="btn btn-sm btn-blue" data-prog-goal="${p.id}" ${p.tp <= 0 || p.trainProg >= p.trainCost ? 'disabled' : ''}>+1 Toward Goal</button>
+            </div>
+          </div>
+          <div style="margin-top:6px">
+            <div class="row-between" style="font-size:11px;margin-bottom:3px">
+              <strong>${esc(goalLabel)}</strong>
+              <span class="num">${p.trainProg} / ${p.trainCost} pts ${p.trainProg >= p.trainCost ? '· READY' : '(partial progress saved)'}</span>
+            </div>
+            <div class="bar-track" style="background:#E2E8F0;border-color:#CBD5E1;height:8px">
+              <div class="bar-fill ${p.trainProg >= p.trainCost ? 'green' : 'red'}" style="width:${pct}%"></div>
+            </div>
+          </div>
+        </div>
+        ${renderAttrGrid(p)}
+      `;
+    }
+
+    function renderFinancesSub() {
+      const payroll = computeActivePayroll();
+      const tax = computeLuxuryTax(payroll);
+      const upkeep = computeUpkeep();
+      const revSum = state.revenues.reduce((s, r) => s + r.amt, 0);
+      const deadAnnual = state.franchise.deadCapStretched ? +(state.franchise.deadCap / (state.franchise.deadCapYears * 2)).toFixed(1) : state.franchise.deadCap;
+      const pctOfHard = v => Math.min(100, Math.max(0, (v / 185) * 100)).toFixed(1);
+      const isB = state.variant === 'B';
+
+      return `
+        <div class="${isB ? 'stack' : 'grid-2-62'}">
+          <div class="stack">
+            <section class="panel">
+              <div class="panel-head">
+                <h2 class="panel-title disp">Dual Money Ledger — Salary Cap &amp; Luxury Tax</h2>
+                <span class="espn-bug ${payroll > state.franchise.cap ? '' : 'green'}"><span>${payroll > state.franchise.cap ? 'OVER CAP · TAXPAYER' : 'UNDER CAP'}</span></span>
+              </div>
+              <div class="panel-body">
+                <div class="grid-4" style="margin-bottom:10px">
+                  <div style="background:#0B0E16;border:1px solid #252D3F;padding:8px">
+                    <div class="kicker">Active Payroll</div>
+                    <div class="disp num" style="font-size:24px;color:${payroll > state.franchise.cap ? '#FF4D5A' : '#FFFFFF'}">$${payroll.toFixed(1)}M</div>
+                  </div>
+                  <div style="background:#0B0E16;border:1px solid #252D3F;padding:8px">
+                    <div class="kicker">Proj. Luxury Tax</div>
+                    <div class="disp num" style="font-size:24px;color:${tax > 0 ? '#FBBF24' : '#4ADE80'}">$${tax.toFixed(2)}M</div>
+                  </div>
+                  <div style="background:#0B0E16;border:1px solid #252D3F;padding:8px">
+                    <div class="kicker">Franchise Cash</div>
+                    <div class="disp num" style="font-size:24px;color:#60A5FA">$${state.franchise.cash.toFixed(1)}M</div>
+                  </div>
+                  <div style="background:#0B0E16;border:1px solid #252D3F;padding:8px">
+                    <div class="kicker">Annual Upkeep</div>
+                    <div class="disp num" style="font-size:24px;color:#FFFFFF">$${upkeep.toFixed(1)}M</div>
+                  </div>
+                </div>
+                <div class="cap-meter">
+                  <div style="position:absolute;inset:0;width:${pctOfHard(payroll)}%;background:${payroll > state.franchise.hardCeiling ? '#D61F2C' : payroll > state.franchise.cap ? 'linear-gradient(90deg,#1B7A4E 0%,#1B7A4E 76%,#D99B26 76%,#D61F2C 100%)' : '#1B7A4E'}"></div>
+                  <div class="cap-tick floor" style="left:${pctOfHard(state.franchise.floor)}%">FLOOR $${state.franchise.floor}M</div>
+                  <div class="cap-tick cap" style="left:${pctOfHard(state.franchise.cap)}%">CAP $${state.franchise.cap}M</div>
+                  <div class="cap-tick hard" style="left:${pctOfHard(state.franchise.hardCeiling)}%">HARD $${state.franchise.hardCeiling}M</div>
+                </div>
+                <div class="row-between" style="background:#0D1018;border:1px solid #252D3F;padding:8px 10px;margin-top:12px">
+                  <div>
+                    <strong>Dead Cap Obligation:</strong> <span class="num">$${deadAnnual.toFixed(1)}M/yr</span>
+                    <span class="muted">(${state.franchise.deadCapStretched ? 'Stretched over 4 yrs' : 'Original 2 yrs'} · $6.0M remaining)</span>
+                  </div>
+                  <button class="btn btn-sm ${state.franchise.deadCapStretched ? 'btn-blue-active' : ''}" data-toggle-stretch="1">
+                    ${state.franchise.deadCapStretched ? 'Unstretch Dead Cap' : 'Stretch (2× Yrs)'}
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head blue">
+                <h2 class="panel-title disp">Franchise Investments (Lv. 1–5 + Recurring Upkeep)</h2>
+                <span class="kicker">Active Cash Sinks · Total $${upkeep.toFixed(1)}M/yr</span>
+              </div>
+              <div class="panel-body">
+                <div class="${isB ? 'stack' : 'grid-2-50'}">
+                  ${state.investments.map(inv => {
+                    const curUpk = ((inv.upkeepTier / 5) * inv.maxUpkeep).toFixed(1);
+                    return `<div style="background:#0C1018;border:1px solid #252D3F;padding:10px;display:flex;flex-direction:column;gap:7px">
+                      <div class="row-between">
+                        <div>
+                          <div class="disp" style="font-size:17px;font-weight:700;color:#FFFFFF">${esc(inv.name)}</div>
+                          <div class="muted" style="font-size:11px">${esc(inv.effect)}</div>
+                        </div>
+                        <span class="espn-bug blue"><span>LV. ${inv.lvl} / 5</span></span>
+                      </div>
+                      <div class="row" style="gap:3px">
+                        ${[1,2,3,4,5].map(i => `<div style="flex:1;height:6px;background:${i<=inv.lvl ? '#D61F2C' : '#1E2534'}"></div>`).join('')}
+                      </div>
+                      <div class="row-between" style="font-size:11.5px">
+                        <span>Upkeep Tier: <strong class="num">${inv.upkeepTier}/5 ($${curUpk}M/yr)</strong></span>
+                        <div class="row" style="gap:4px">
+                          <button class="btn btn-xs" data-inv-upkeep="${inv.id}" data-delta="-1" ${inv.upkeepTier<=1?'disabled':''}>−Upkeep</button>
+                          <button class="btn btn-xs" data-inv-upkeep="${inv.id}" data-delta="1" ${inv.upkeepTier>=inv.lvl?'disabled':''}>+Upkeep</button>
+                          <button class="btn btn-xs btn-red" data-inv-upgrade="${inv.id}" ${inv.lvl>=5 || state.franchise.cash < inv.upgradeCost?'disabled':''}>
+                            ${inv.lvl>=5 ? 'MAX' : `Up ($${inv.upgradeCost}M)`}
+                          </button>
+                        </div>
+                      </div>
+                    </div>`;
+                  }).join('')}
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <section class="white-plate">
+            <div style="padding:10px 12px;border-bottom:1px solid #CBD5E1;display:flex;justify-content:space-between;align-items:center">
+              <span class="disp" style="font-size:18px;font-weight:700;color:#090B10">4 TRANSPARENT REVENUE LINES</span>
+              <span class="espn-bug"><span>$${revSum.toFixed(1)}M EST.</span></span>
+            </div>
+            <table class="b-tbl light">
+              <thead><tr><th>Revenue Source</th><th class="r">Annual</th></tr></thead>
+              <tbody>
+                ${state.revenues.map(r => `<tr>
+                  <td><strong>${esc(r.label)}</strong><div style="font-size:11px;color:#64748B">${esc(r.note)}</div></td>
+                  <td class="r num" style="font-weight:800;color:#15803D">$${r.amt.toFixed(1)}M</td>
+                </tr>`).join('')}
+                <tr style="background:#F8FAFC">
+                  <td><strong>Est. Payroll + Tax + Upkeep</strong><div style="font-size:11px;color:#64748B">Reserve Squad ($4.2M) Cap-exempt, Cash-paid</div></td>
+                  <td class="r num" style="font-weight:800;color:#C41E2A">−$${(payroll + tax + upkeep + 4.2).toFixed(1)}M</td>
+                </tr>
+              </tbody>
+            </table>
+            <div style="padding:10px 12px;background:#0D1018;color:#DCE4F2;font-size:11.5px;border-top:2px solid #2563EB">
+              <strong>Debt Austerity Guardrail:</strong> No forced macro recessions. Rough eras arise strictly from Manager decisions. Below <strong style="color:#F87171">$0M Cash</strong> freezes FA above Minimum &amp; investment upgrades; below <strong style="color:#F87171">−$40M</strong> forces Offseason cap shedding.
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderTradeSub() {
+      const tr = state.trade;
+      const partner = state.tradePartners[tr.partner];
+      const seaOut = state.players.filter(p => tr.outPlayers.includes(p.id));
+      const seaOutSal = +seaOut.reduce((s, p) => s + p.salary, 0).toFixed(1);
+      const seaIn = partner.players.filter(p => tr.inPlayers.includes(p.id));
+      const seaInSal = +seaIn.reduce((s, p) => s + p.salary, 0).toFixed(1);
+      const maxAllowed = +(seaOutSal * 1.25 + 2.0).toFixed(1);
+      const curPayroll = computeActivePayroll();
+      const postPayroll = +(curPayroll - seaOutSal + seaInSal).toFixed(1);
+      const matchOk = (postPayroll <= state.franchise.cap) || (seaInSal <= maxAllowed && postPayroll <= state.franchise.hardCeiling);
+      const seaPicks = ['2027 R1 (SEA)', '2028 R1 (SEA)', '2029 R2 (SEA)', '2030 R1 (SEA)'];
+
+      return `
+        <div class="panel" style="margin-bottom:12px">
+          <div class="panel-head">
+            <h2 class="panel-title disp">2-Franchise Trade Machine</h2>
+            <div class="row">
+              <span class="kicker">Partner:</span>
+              <select class="b-sel" data-trade-partner="1">
+                ${Object.entries(state.tradePartners).map(([k, v]) => `<option value="${k}" ${k===tr.partner?'selected':''}>${v.name} (${v.window})</option>`).join('')}
+              </select>
+              <span class="espn-bug dark"><span>${state.franchise.tradeDeadlineDays}d TO DEADLINE</span></span>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="grid-3-tm">
+              <div style="background:#0B0E16;border:1px solid #252D3F;padding:10px">
+                <div class="row-between" style="margin-bottom:8px">
+                  <div class="row">${crest('SEA',22)} <strong class="disp" style="font-size:16px">SEATTLE CASCADE SENDS</strong></div>
+                  <span class="num" style="color:#FF4D5A;font-weight:800">$${seaOutSal.toFixed(1)}M</span>
+                </div>
+                <div class="kicker" style="margin-bottom:4px">Contracted Players</div>
+                <div class="stack" style="gap:4px;margin-bottom:8px">
+                  ${state.players.filter(p => p.squad==='roster').slice(0,7).map(p => {
+                    const sel = tr.outPlayers.includes(p.id);
+                    return `<button class="btn btn-sm" style="justify-content:space-between;text-transform:none;${sel?'background:#38161D;border-color:#D61F2C':''}" data-tr-out="${p.id}">
+                      <span>${sel?'✓ ':''}${esc(p.name)} <span class="muted">(${p.pos} · ${p.ovr})</span></span>
+                      <span class="num">$${p.salary.toFixed(1)}M</span>
+                    </button>`;
+                  }).join('')}
+                </div>
+                <div class="kicker" style="margin-bottom:4px">Unprotected Future Draft Picks (≤4 Seasons)</div>
+                <div class="row" style="gap:4px;margin-bottom:8px">
+                  ${seaPicks.map(pk => {
+                    const sel = tr.outPicks.includes(pk);
+                    return `<button class="btn btn-xs ${sel?'btn-red':''}" data-tr-opick="${esc(pk)}">${sel?'✓ ':''}${esc(pk)}</button>`;
+                  }).join('')}
+                </div>
+                <div class="row-between" style="font-size:11.5px">
+                  <span>Cash Considerations (max $10M):</span>
+                  <strong class="num">$${tr.outCash.toFixed(1)}M</strong>
+                </div>
+                <input type="range" class="b-range" min="0" max="10" step="0.5" value="${tr.outCash}" data-tr-cash="1" style="width:100%;margin-top:4px" />
+              </div>
+
+              <div class="white-plate" style="padding:12px;display:flex;flex-direction:column;gap:8px;justify-content:space-between">
+                <div>
+                  <div class="kicker">Salary Matching Check</div>
+                  <div class="disp" style="font-size:20px;font-weight:700;color:${matchOk ? '#15803D' : '#C41E2A'}">${matchOk ? 'LEGAL DEAL' : 'INVALID MATCH'}</div>
+                  <div style="font-size:11.5px;margin-top:4px">
+                    Post-trade Payroll: <strong class="num">$${postPayroll.toFixed(1)}M</strong><br/>
+                    Max Allowed (125%+$2M): <strong class="num">$${maxAllowed.toFixed(1)}M</strong><br/>
+                    Hard Ceiling: <strong class="num">$175.0M</strong>
+                  </div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:5px">
+                  <button class="btn btn-red" data-tr-submit="1" ${!matchOk || (!tr.outPlayers.length && !tr.outPicks.length) ? 'disabled' : ''}>Propose Trade</button>
+                  <button class="btn btn-sm" style="background:#EEF2F7;color:#090B10;border-color:#CBD5E1" data-tr-clear="1">Clear Deal</button>
+                </div>
+                ${tr.lastResult ? `<div style="padding:8px;background:${tr.lastResult.ok ? '#DCFCE7' : '#FEE2E2'};border-left:3px solid ${tr.lastResult.ok ? '#15803D' : '#C41E2A'};font-size:11.5px;color:#090B10">
+                  <strong>${tr.lastResult.ok ? 'AI ACCEPTED' : 'AI REJECTED'}:</strong> ${esc(tr.lastResult.msg)}
+                </div>` : ''}
+              </div>
+
+              <div style="background:#0B0E16;border:1px solid #252D3F;padding:10px">
+                <div class="row-between" style="margin-bottom:8px">
+                  <div class="row">${crest(tr.partner,22)} <strong class="disp" style="font-size:16px">${esc(partner.name.toUpperCase())} SENDS</strong></div>
+                  <span class="num" style="color:#60A5FA;font-weight:800">$${seaInSal.toFixed(1)}M</span>
+                </div>
+                <div class="kicker" style="margin-bottom:4px">Available Players</div>
+                <div class="stack" style="gap:4px;margin-bottom:8px">
+                  ${partner.players.map(p => {
+                    const sel = tr.inPlayers.includes(p.id);
+                    return `<button class="btn btn-sm" style="justify-content:space-between;text-transform:none;${sel?'background:#112240;border-color:#2563EB':''}" data-tr-in="${p.id}">
+                      <span>${sel?'✓ ':''}${esc(p.name)} <span class="muted">(${p.pos} · ${p.ovr} · ${p.age}y)</span></span>
+                      <span class="num">$${p.salary.toFixed(1)}M</span>
+                    </button>`;
+                  }).join('')}
+                </div>
+                <div class="kicker" style="margin-bottom:4px">Partner Picks</div>
+                <div class="row" style="gap:4px">
+                  ${partner.picks.map(pk => {
+                    const sel = tr.inPicks.includes(pk);
+                    return `<button class="btn btn-xs ${sel?'btn-blue-active':''}" data-tr-ipick="${esc(pk)}">${sel?'✓ ':''}${esc(pk)}</button>`;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderFreeAgencySub() {
+      const selFa = state.faMarket.find(f => f.id === state.faBidDraft.playerId) || state.faMarket[0];
+      return `
+        <div class="grid-2-62">
+          <section class="panel">
+            <div class="panel-head">
+              <h2 class="panel-title disp">Free Agency Bidding Market</h2>
+              <div class="row">
+                <span class="espn-bug"><span>DAY ${state.faDay} OF 6</span></span>
+                <button class="btn btn-xs btn-blue" data-fa-advance="1">Advance FA Day</button>
+              </div>
+            </div>
+            <div class="tbl-wrap">
+              <table class="b-tbl">
+                <thead><tr><th>Player</th><th>Pos</th><th class="r">Age</th><th class="r">OVR</th><th class="r">Ask</th><th>Top Competing Offer</th><th>Your Bid</th></tr></thead>
+                <tbody>
+                  ${state.faMarket.map(f => `<tr class="clickable ${f.id===selFa.id?'selected':''}" data-fa-sel="${f.id}">
+                    <td><strong>${esc(f.name)}</strong><div class="muted" style="font-size:11px">${esc(f.role)}</div></td>
+                    <td><span class="pos-pill">${f.pos}</span></td>
+                    <td class="r num">${f.age}</td>
+                    <td class="r"><span class="rt ${rtClass(f.ovr)}">${f.ovr}</span></td>
+                    <td class="r num">$${f.ask.toFixed(1)}M</td>
+                    <td><span class="espn-bug dark"><span>${esc(f.bestBid)}</span></span></td>
+                    <td class="num" style="color:${f.myBid?'#4ADE80':'#8E9CB3'}">${f.myBid ? `$${f.myBid.sal.toFixed(1)}M / ${f.myBid.yrs}y` : '—'}</td>
+                  </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="white-plate" style="padding:12px">
+            <div class="kicker">Submit Flat Guaranteed Offer (1–4 Seasons)</div>
+            <div class="disp" style="font-size:22px;font-weight:700;color:#090B10;margin-top:2px">${esc(selFa.name)} (${selFa.pos} · ${selFa.ovr} OVR)</div>
+            <div style="font-size:11.5px;color:#475569;margin-bottom:10px">Agent Feedback: <em>"${esc(selFa.feedback)}"</em></div>
+            <div class="row-between" style="font-size:12px"><strong>Annual Salary</strong><span class="num">$${state.faBidDraft.salary.toFixed(1)}M/yr</span></div>
+            <input type="range" class="b-range" min="2" max="42" step="0.5" value="${state.faBidDraft.salary}" data-fa-sal="1" style="width:100%;margin:4px 0 10px"/>
+            <div class="row-between" style="font-size:12px;margin-bottom:10px">
+              <strong>Contract Length</strong>
+              <div class="seg on-light">
+                ${[1,2,3,4].map(y => `<button class="${state.faBidDraft.yrs===y?'active':''}" data-fa-yrs="${y}">${y} yr</button>`).join('')}
+              </div>
+            </div>
+            <button class="btn btn-red" style="width:100%" data-fa-submit="${selFa.id}">Submit $${state.faBidDraft.salary.toFixed(1)}M / ${state.faBidDraft.yrs}y Offer</button>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderDraftSub() {
+      return `
+        <section class="panel">
+          <div class="panel-head blue">
+            <h2 class="panel-title disp">Draft Room &amp; Pre-Draft Workouts</h2>
+            <div class="row">
+              <span class="espn-bug blue"><span>WORKOUT SLOTS: ${state.franchise.workoutSlots}</span></span>
+              <span class="espn-bug dark"><span>CASH: $${state.franchise.cash.toFixed(1)}M</span></span>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="grid-2-50">
+              ${state.draftProspects.map(d => {
+                const band = ([lo,hi]) => `
+                  <div style="display:flex;align-items:center;gap:8px;font-size:11px;margin-bottom:4px">
+                    <div style="flex:1;height:10px;background:#0A0D14;border:1px solid #252D3F;position:relative">
+                      <div style="position:absolute;top:0;bottom:0;left:${lo}%;width:${Math.max(4, hi-lo)}%;background:${d.worked ? '#4ADE80' : '#2563EB'}"></div>
+                    </div>
+                    <span class="num" style="min-width:48px;text-align:right">${lo}–${hi}</span>
+                  </div>`;
+                return `<div style="background:#0C1018;border:1px solid #252D3F;padding:10px">
+                  <div class="row-between" style="margin-bottom:6px">
+                    <div>
+                      <div class="disp" style="font-size:18px;font-weight:700;color:#FFFFFF">${esc(d.name)}</div>
+                      <div class="row" style="gap:5px;margin-top:2px">
+                        <span class="pos-pill">${d.pos}</span>
+                        <span class="espn-bug dark"><span>${esc(d.style)}</span></span>
+                        <span class="muted num">Age ${d.age} · Proj ${d.proj}</span>
+                      </div>
+                    </div>
+                    <button class="btn btn-sm ${d.worked ? 'btn-active' : 'btn-blue'}" data-workout="${d.id}" ${d.worked ? 'disabled' : ''}>
+                      ${d.worked ? 'Worked Out' : state.franchise.workoutSlots > 0 ? 'Run Workout (1 Slot)' : 'Run Workout ($1.5M)'}
+                    </button>
+                  </div>
+                  <div class="kicker">Potential Fog</div>${band(d.potRange)}
+                  <div class="kicker">Three-Point</div>${band(d.tpRange)}
+                  <div class="kicker">Defense</div>${band(d.defRange)}
+                  <div class="kicker">Athleticism</div>${band(d.athRange)}
+                  <div class="row-between" style="margin-top:6px;padding-top:6px;border-top:1px solid #1E2534;font-size:11.5px">
+                    <span>Innate Trait Check:</span>
+                    <strong style="color:${d.worked ? '#60A5FA' : '#8E9CB3'}">${esc(d.innateTrait)}</strong>
+                  </div>
+                </div>`;
+              }).join('')}
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderFrontOffice() {
+      return `
+        <div class="sub-tabs" style="margin-bottom:14px">
+          ${[['finances','Finances & Investments'],['trade','Trade Machine'],['fa','Free Agency'],['draft','Draft Room']].map(([k,l]) => `
+            <button class="sub-tab ${state.foTab===k?'active':''}" data-fo-tab="${k}">${l}</button>
+          `).join('')}
+        </div>
+        ${state.foTab === 'finances' ? renderFinancesSub() : state.foTab === 'trade' ? renderTradeSub() : state.foTab === 'fa' ? renderFreeAgencySub() : renderDraftSub()}
+      `;
+    }
+
+    /* =====================================================================
+       LIVE 2D COURT SVG & CHOREOGRAPHY ANIMATION ENGINE
+       ===================================================================== */
+    function buildCourtSvgMarkup() {
+      const sc = SCENARIOS[state.match.scenarioIdx];
+      const beat = sc.beats[state.match.beatIdx];
+      const showTactical = state.match.overlays === 'tactical';
+      return `
+        <svg id="live-court-svg" viewBox="0 0 940 500" style="width:100%;height:auto;display:block" role="img" aria-label="Clean Broadcast Tactical 2D Basketball Court">
+          <defs>
+            <marker id="arr-gold" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0,0 L10,5 L0,10 z" fill="#FBBF24"/>
+            </marker>
+            <marker id="arr-red" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0,0 L10,5 L0,10 z" fill="#FF4D5A"/>
+            </marker>
+          </defs>
+          <!-- Hardwood Floor -->
+          <rect x="0" y="0" width="940" height="500" fill="#B6834D"/>
+          ${[0,1,2,3,4,5,6,7,8,9].map(i => `<rect x="0" y="${i*50}" width="940" height="25" fill="#A97743" opacity="0.34"/>`).join('')}
+          <!-- Arena outer border -->
+          <rect x="6" y="6" width="928" height="488" fill="none" stroke="#0B0E16" stroke-width="12"/>
+          <rect x="14" y="14" width="912" height="472" fill="none" stroke="#FFFFFF" stroke-width="2.5"/>
+          <!-- Painted Keys (Royal Navy Studio Contrast) -->
+          <rect x="14" y="170" width="190" height="160" fill="#101B33" stroke="#FFFFFF" stroke-width="2.5"/>
+          <rect x="736" y="170" width="190" height="160" fill="#101B33" stroke="#FFFFFF" stroke-width="2.5"/>
+          <!-- Half-Court Line & Center Crest -->
+          <line x1="470" y1="14" x2="470" y2="486" stroke="#FFFFFF" stroke-width="2.5"/>
+          <circle cx="470" cy="250" r="60" fill="#101B33" stroke="#FFFFFF" stroke-width="2.5"/>
+          <text x="470" y="258" text-anchor="middle" fill="#FFFFFF" font-family="DIN Condensed, Arial Narrow, sans-serif" font-size="28" font-weight="800" opacity="0.9">SEA</text>
+          <!-- Free throw circles -->
+          <circle cx="204" cy="250" r="60" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-dasharray="6,5"/>
+          <circle cx="736" cy="250" r="60" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-dasharray="6,5"/>
+          <!-- Left 3PT Arc -->
+          <path d="M 14 44 L 154 44 A 237 237 0 0 1 154 456 L 14 456" fill="none" stroke="#FFFFFF" stroke-width="2.5"/>
+          <!-- Right 3PT Arc -->
+          <path d="M 926 44 L 786 44 A 237 237 0 0 0 786 456 L 926 456" fill="none" stroke="#FFFFFF" stroke-width="2.5"/>
+          <!-- Hoops & Backboards -->
+          <line x1="54" y1="220" x2="54" y2="280" stroke="#FFFFFF" stroke-width="4"/>
+          <circle cx="64" cy="250" r="9" fill="none" stroke="#D61F2C" stroke-width="3"/>
+          <line x1="886" y1="220" x2="886" y2="280" stroke="#FFFFFF" stroke-width="4"/>
+          <circle cx="876" cy="250" r="9" fill="none" stroke="#D61F2C" stroke-width="3"/>
+
+          <!-- Dynamic Tactical Overlay Layer -->
+          <g id="court-overlay-layer" opacity="${showTactical ? '1' : '0'}"></g>
+
+          <!-- Player Token Layer (5 Away + 5 Home updated via RAF) -->
+          <g id="court-away-layer"></g>
+          <g id="court-home-layer"></g>
+
+          <!-- Basketball -->
+          <g id="court-ball">
+            <circle r="8.5" fill="#EA580C" stroke="#090B10" stroke-width="2"/>
+            <path d="M-8,0 L8,0 M0,-8 L0,8" stroke="#090B10" stroke-width="1"/>
+          </g>
+        </svg>
+      `;
+    }
+
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+
+    function updateCourtVisuals() {
+      const svg = document.getElementById('live-court-svg');
+      if (!svg) return;
+      const sc = SCENARIOS[state.match.scenarioIdx];
+      const bi = state.match.beatIdx;
+      const b0 = sc.beats[bi];
+      const b1 = sc.beats[Math.min(bi + 1, sc.beats.length - 1)];
+      const t = easeOutCubic(Math.min(1, Math.max(0, state.match.beatProg)));
+      const showTactical = state.match.overlays === 'tactical';
+
+      const homeLayer = document.getElementById('court-home-layer');
+      const awayLayer = document.getElementById('court-away-layer');
+      const ovLayer = document.getElementById('court-overlay-layer');
+      const ballEl = document.getElementById('court-ball');
+      if (!homeLayer || !awayLayer || !ovLayer || !ballEl) return;
+
+      // Overlay vectors
+      ovLayer.setAttribute('opacity', showTactical ? '1' : '0');
+      let ov = '';
+      if (b0.screen) {
+        const [sx, sy] = b0.screen;
+        ov += `<rect x="${sx-22}" y="${sy-30}" width="44" height="6" fill="#FBBF24" stroke="#090B10" stroke-width="1.2" transform="rotate(-24 ${sx} ${sy})"/>
+               <text x="${sx}" y="${sy-34}" text-anchor="middle" fill="#090B10" font-size="11" font-weight="800" font-family="DIN Condensed, Arial Narrow, sans-serif">SCREEN</text>`;
+      }
+      if (b0.passLine) {
+        const { from, to, style } = b0.passLine;
+        const col = style === 'steal' ? '#FF4D5A' : '#FBBF24';
+        ov += `<line x1="${from[0]}" y1="${from[1]}" x2="${to[0]}" y2="${to[1]}" stroke="${col}" stroke-width="3.2" stroke-dasharray="8,5" marker-end="url(#${style==='steal'?'arr-red':'arr-gold'})"/>`;
+      }
+      if (b0.contest) {
+        const { def, off, tier } = b0.contest;
+        ov += `<line x1="${def[0]}" y1="${def[1]}" x2="${off[0]}" y2="${off[1]}" stroke="#D61F2C" stroke-width="2.5" stroke-dasharray="4,4"/>
+               <circle cx="${off[0]}" cy="${off[1]}" r="29" fill="rgba(214,31,44,0.16)" stroke="#FF4D5A" stroke-width="2"/>
+               <rect x="${off[0]-46}" y="${off[1]-48}" width="92" height="17" fill="#090B10" stroke="#D61F2C" stroke-width="1.2"/>
+               <text x="${off[0]}" y="${off[1]-36}" text-anchor="middle" fill="#FFFFFF" font-size="10.5" font-weight="800" font-family="DIN Condensed, Arial Narrow, sans-serif">${esc(tier)}</text>`;
+      }
+      if (b0.shotArc) {
+        const { from, to, peak } = b0.shotArc;
+        ov += `<path d="M ${from[0]} ${from[1]} Q ${peak[0]} ${peak[1]} ${to[0]} ${to[1]}" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-dasharray="6,4" opacity="0.9"/>`;
+      }
+      ovLayer.innerHTML = ov;
+
+      // Render Away 5 tokens
+      let awayHtml = '';
+      for (let i = 0; i < 5; i++) {
+        const p = OPP_STARTERS[i];
+        const x = lerp(b0.away[i][0], b1.away[i][0], t);
+        const y = lerp(b0.away[i][1], b1.away[i][1], t);
+        const isBall = b0.ballOwner === p.id;
+        awayHtml += `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})">
+          <circle r="19" fill="#0B1324" stroke="${isBall ? '#FBBF24' : '#2563EB'}" stroke-width="${isBall ? 3.5 : 2.5}"/>
+          <circle r="15" fill="#1D4ED8"/>
+          <text y="5" text-anchor="middle" fill="#FFFFFF" font-family="DIN Condensed, Arial Narrow, sans-serif" font-size="14" font-weight="800">${p.num}</text>
+          <text y="31" text-anchor="middle" fill="#090B10" font-size="10.5" font-weight="800" style="paint-order:stroke;stroke:#F4F6FA;stroke-width:2.5px">${p.pos}</text>
+        </g>`;
+      }
+      awayLayer.innerHTML = awayHtml;
+
+      // Render Home 5 tokens with stamina ring arcs
+      let homeHtml = '';
+      for (let i = 0; i < 5; i++) {
+        const pid = state.match.onCourtIds[i];
+        const p = state.players.find(pl => pl.id === pid) || state.players[i];
+        const x = lerp(b0.home[i][0], b1.home[i][0], t);
+        const y = lerp(b0.home[i][1], b1.home[i][1], t);
+        const isBall = b0.ballOwner === p.id || (b0.ballOwner === 'p' + (i + 1) && i < 5);
+        const sta = state.match.stamina[p.id] ?? 80;
+        const circ = 2 * Math.PI * 20;
+        const dash = (sta / 100) * circ;
+        homeHtml += `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})">
+          <circle r="20" fill="none" stroke="rgba(9,11,16,0.55)" stroke-width="3.2"/>
+          <circle r="20" fill="none" stroke="${sta < 75 ? '#FBBF24' : '#4ADE80'}" stroke-width="3" stroke-dasharray="${dash.toFixed(1)} ${circ.toFixed(1)}" transform="rotate(-90)"/>
+          <circle r="16" fill="${isBall ? '#D61F2C' : '#B91C1C'}" stroke="${isBall ? '#FBBF24' : '#FFFFFF'}" stroke-width="${isBall ? 3 : 1.8}"/>
+          <text y="5" text-anchor="middle" fill="#FFFFFF" font-family="DIN Condensed, Arial Narrow, sans-serif" font-size="14" font-weight="800">${p.num}</text>
+          <text y="32" text-anchor="middle" fill="#090B10" font-size="10.5" font-weight="800" style="paint-order:stroke;stroke:#FFFFFF;stroke-width:2.5px">${p.name.split(' ')[1]}</text>
+        </g>`;
+      }
+      homeLayer.innerHTML = homeHtml;
+
+      // Ball position (supports quadratic shot arc!)
+      let bx = lerp(b0.ballPos[0], b1.ballPos[0], t);
+      let by = lerp(b0.ballPos[1], b1.ballPos[1], t);
+      if (b0.shotArc) {
+        const { from, to, peak } = b0.shotArc;
+        const u = 1 - t;
+        bx = u*u*from[0] + 2*u*t*peak[0] + t*t*to[0];
+        by = u*u*from[1] + 2*u*t*peak[1] + t*t*to[1];
+      } else if (b0.passLine) {
+        bx = lerp(b0.passLine.from[0], b0.passLine.to[0], t);
+        by = lerp(b0.passLine.from[1], b0.passLine.to[1], t);
+      }
+      ballEl.setAttribute('transform', `translate(${bx.toFixed(1)},${by.toFixed(1)})`);
+
+      // Update small live HUD texts without full DOM rebuild
+      const beatLbl = document.getElementById('hud-beat-label');
+      if (beatLbl) beatLbl.textContent = `${BEAT_NAMES[bi].toUpperCase()} — ${b0.label}`;
+      const beatNote = document.getElementById('hud-beat-note');
+      if (beatNote) beatNote.textContent = b0.note;
+      const clkEl = document.getElementById('hud-game-clock');
+      if (clkEl) clkEl.textContent = b0.clock;
+      const scEl = document.getElementById('hud-shot-clock');
+      if (scEl) scEl.textContent = b0.sc;
+    }
+
+    let rafId = null;
+    let lastTs = 0;
+    function tickChoreography(ts) {
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.1, (ts - lastTs) / 1000);
+      lastTs = ts;
+      if (state.screen === 'match' && state.match.playing && !state.match.timeoutActive) {
+        const beatDur = 1.65 / state.match.speed;
+        state.match.beatProg += dt / beatDur;
+        if (state.match.beatProg >= 1) {
+          state.match.beatProg = 0;
+          const sc = SCENARIOS[state.match.scenarioIdx];
+          if (state.match.beatIdx < sc.beats.length - 1) {
+            state.match.beatIdx++;
+            // Highlight beat stepper in DOM if present
+            document.querySelectorAll('[data-beat-idx]').forEach(el => {
+              const i = Number(el.getAttribute('data-beat-idx'));
+              el.className = 'beat-step ' + (i < state.match.beatIdx ? 'done' : i === state.match.beatIdx ? 'active' : '');
+            });
+          } else {
+            // End of possession: execute queued sub if any, bump score log once on loop, loop smoothly
+            if (state.match.queuedSub) applyQueuedSub();
+            state.match.beatIdx = 0;
+            render();
+            return;
+          }
+        }
+        updateCourtVisuals();
+      }
+      rafId = requestAnimationFrame(tickChoreography);
+    }
+
+    function applyQueuedSub() {
+      const q = state.match.queuedSub;
+      if (!q) return;
+      const idx = state.match.onCourtIds.indexOf(q.outId);
+      if (idx >= 0) {
+        const outP = state.players.find(p => p.id === q.outId);
+        const inP = state.players.find(p => p.id === q.inId);
+        state.match.onCourtIds[idx] = q.inId;
+        state.match.pbp.unshift({ t: SCENARIOS[state.match.scenarioIdx].beats[state.match.beatIdx].clock, q: 'Q4', team: 'SEA', txt: `SUB (Dead Ball): ${inP.name} replaces ${outP.name} [Manual Lock ~3m].` });
+        showToast(`Sub executed: ${inP.name} in for ${outP.name}`);
+      }
+      state.match.queuedSub = null;
+    }
+
+    function renderScorebug() {
+      const sc = SCENARIOS[state.match.scenarioIdx];
+      const beat = sc.beats[state.match.beatIdx];
+      return `
+        <div class="scorebug">
+          <div class="sb-side away">
+            ${crest('DEN', 30)}
+            <div>
+              <div class="kicker" style="color:#93C5FD">DENVER</div>
+              <div class="disp" style="font-size:16px;font-weight:700;line-height:1">PEAKS</div>
+            </div>
+            <div class="disp sb-score num" style="margin-left:auto">${state.match.awayScore}</div>
+          </div>
+          <div class="sb-center">
+            <div class="sb-clock num">
+              <span style="color:#D61F2C">${state.match.quarter}</span>
+              <span id="hud-game-clock">${beat.clock}</span>
+              <span style="font-size:12px;color:#475569">:<span id="hud-shot-clock">${beat.sc}</span></span>
+            </div>
+            <div class="row" style="gap:5px">
+              <span class="espn-bug blue"><span>DEN TO: ${state.match.awayTimeouts}</span></span>
+              <span class="espn-bug"><span>SEA TO: ${state.match.timeoutsLeft} (L3: ${state.match.timeoutsLast3})</span></span>
+            </div>
+          </div>
+          <div class="sb-side home">
+            <div class="disp sb-score num" style="margin-right:auto">${state.match.homeScore}</div>
+            <div style="text-align:right">
+              <div class="kicker" style="color:#FF8B94">SEATTLE</div>
+              <div class="disp" style="font-size:16px;font-weight:700;line-height:1">CASCADE</div>
+            </div>
+            ${crest('SEA', 30)}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCourtContainer() {
+      const sc = SCENARIOS[state.match.scenarioIdx];
+      const beat = sc.beats[state.match.beatIdx];
+      return `
+        <div class="court-frame">
+          <div class="court-callout">
+            <span class="espn-bug white"><span>${esc(sc.shotQuality)}</span></span>
+            ${sc.traits.map(t => `<span class="espn-bug blue"><span>${esc(t)}</span></span>`).join('')}
+          </div>
+          ${buildCourtSvgMarkup()}
+          ${state.match.timeoutActive ? `
+            <div class="to-banner">
+              <span class="espn-bug"><span>TIMEOUT — SEATTLE CASCADE</span></span>
+              <div class="disp" style="font-size:26px;font-weight:700;color:#FFFFFF">STREAK RESET · +7% STAMINA · HALF-COURT ADVANCE · ATO +0.08</div>
+              <div class="muted">Remaining: ${state.match.timeoutsLeft} total (max 2 in final 3:00). Queued substitutions applied.</div>
+              <button class="btn btn-red" data-to-resume="1">Run Drawn-Up ATO Play</button>
+            </div>
+          ` : ''}
+        </div>
+        <div style="background:#0B0E16;border:1px solid #252D3F;border-top:none;padding:7px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <div style="min-width:0">
+            <div id="hud-beat-label" class="disp" style="font-size:15px;font-weight:700;color:#FFFFFF">${BEAT_NAMES[state.match.beatIdx].toUpperCase()} — ${esc(beat.label)}</div>
+            <div id="hud-beat-note" class="muted" style="font-size:11.5px">${esc(beat.note)}</div>
+          </div>
+          <span class="espn-bug green"><span>${esc(sc.outcome)}</span></span>
+        </div>
+      `;
+    }
+
+    function renderPlaybackBar() {
+      return `
+        <div class="panel" style="padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <div class="row" style="gap:5px">
+            <button class="btn btn-sm ${state.match.playing ? 'btn-red' : 'btn-blue'}" data-m-play="1">${icon(state.match.playing?'pause':'play',12)} ${state.match.playing?'Pause':'Play'}</button>
+            <button class="btn btn-sm" data-m-step="1">${icon('step',12)} Step Beat</button>
+            <div class="seg">
+              ${[1,2,4,8].map(sp => `<button class="${state.match.speed===sp?'active':''}" data-m-speed="${sp}">${sp}×</button>`).join('')}
+            </div>
+            <div class="seg">
+              <button class="${state.match.overlays==='clean'?'active-blue':''}" data-m-ov="clean">Clean</button>
+              <button class="${state.match.overlays==='tactical'?'active-blue':''}" data-m-ov="tactical">Tactical</button>
+            </div>
+          </div>
+          <div class="row" style="gap:5px">
+            <button class="btn btn-sm btn-red" data-m-timeout="1" ${state.match.timeoutsLeft<=0?'disabled':''}>Call Timeout</button>
+            <button class="btn btn-sm" data-stub="Sim to Clutch jumped to Q4 3:00 (within 12 pts) — CoachCommand parity preserved">Sim to Clutch</button>
+            <button class="btn btn-sm" data-stub="Jump In connected directly to live MatchSimulator state">Jump In</button>
+            <button class="btn btn-sm" data-stub="Sim to End completes remaining possessions via AutoCoach (zero watched-match bonus)">Sim to End</button>
+          </div>
+        </div>
+        <div class="row" style="gap:4px;margin-top:6px">
+          <span class="kicker" style="margin-right:4px">Choreography Scenario:</span>
+          ${SCENARIOS.map((s, idx) => `<button class="btn btn-xs ${idx===state.match.scenarioIdx?'btn-active':''}" data-m-sc="${idx}">${idx+1}. ${esc(s.title)}</button>`).join('')}
+        </div>
+      `;
+    }
+
+    function renderCoachControls() {
+      const eg = state.match.endgame;
+      const cycleBtn = (k, label) => `<button class="btn btn-xs ${eg[k]==='On'?'btn-red':eg[k]==='Off'?'':'btn-blue-active'}" data-eg-cycle="${k}">${label}: ${eg[k]}</button>`;
+      return `
+        <div class="panel">
+          <div class="panel-head">
+            <h3 class="panel-title disp">Live Coaching Commands</h3>
+            <span class="kicker">Applies Next Possession</span>
+          </div>
+          <div class="panel-body stack" style="gap:8px">
+            <div class="grid-2-50" style="gap:8px">
+              <label style="display:flex;flex-direction:column;gap:3px;font-size:11px"><span class="kicker">Offensive Scheme</span>
+                <select class="b-sel" data-tac-off="1">${OFF_SCHEMES.map(o => `<option value="${o.id}" ${o.id===state.tactics.offScheme?'selected':''}>${o.name}</option>`).join('')}</select>
+              </label>
+              <label style="display:flex;flex-direction:column;gap:3px;font-size:11px"><span class="kicker">Defensive Scheme</span>
+                <select class="b-sel" data-tac-def="1">${DEF_SCHEMES.map(d => `<option value="${d.id}" ${d.id===state.tactics.defScheme?'selected':''}>${d.name}</option>`).join('')}</select>
+              </label>
+            </div>
+            <div class="row-between">
+              <div class="row" style="gap:5px">
+                <span class="kicker">Pace:</span>
+                <div class="seg">${['Slow','Normal','Fast'].map(x => `<button class="${state.tactics.pace===x?'active':''}" data-tac-dial="pace" data-val="${x}">${x}</button>`).join('')}</div>
+              </div>
+              <button class="btn btn-xs ${state.match.autoSubs?'btn-blue-active':''}" data-m-autosub="1">Auto-Subs: ${state.match.autoSubs?'On':'Off'}</button>
+            </div>
+            <div>
+              <div class="kicker" style="margin-bottom:4px">4 Endgame Toggles (Final 2:00 Close Margin)</div>
+              <div class="row" style="gap:4px">
+                ${cycleBtn('bleed','Bleed Clock')}
+                ${cycleBtn('hurry','Hurry Up')}
+                ${cycleBtn('foul','Intentional Foul')}
+                ${cycleBtn('foul3','Foul Up 3')}
+              </div>
+            </div>
+            ${state.match.queuedSub ? `<div style="background:#332610;border:1px solid #D99B26;padding:6px 8px;font-size:11.5px;color:#FBBF24;font-weight:700">
+              QUEUED — NEXT DEAD BALL: Swap #${state.players.find(p=>p.id===state.match.queuedSub.inId).num} in for #${state.players.find(p=>p.id===state.match.queuedSub.outId).num}
+            </div>` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMatchRightPanel(tab) {
+      const bench = state.players.filter(p => p.squad==='roster' && !state.match.onCourtIds.includes(p.id) && p.status !== 'Out').slice(0,5);
+      return `
+        <div class="panel">
+          <div class="sub-tabs">
+            ${[['pbp','Play-by-Play'],['box','Box Score'],['subs','Bench Subs']].map(([k,l]) => `<button class="sub-tab ${tab===k?'active':''}" data-m-rtab="${k}">${l}</button>`).join('')}
+          </div>
+          ${tab === 'pbp' ? `
+            <div class="panel-body stack" style="gap:6px;max-height:360px;overflow-y:auto">
+              ${state.match.pbp.map(ev => `<div style="padding:6px 8px;background:#0C1018;border-left:3px solid ${ev.team==='SEA'?'#D61F2C':'#2563EB'};font-size:11.5px">
+                <strong class="num" style="color:${ev.team==='SEA'?'#FF4D5A':'#60A5FA'}">${ev.q} ${ev.t}</strong> — ${esc(ev.txt)}
+              </div>`).join('')}
+            </div>
+          ` : tab === 'box' ? `
+            <div class="white-plate">
+              <table class="b-tbl light">
+                <thead><tr><th>Player</th><th class="r">PTS</th><th class="r">REB</th><th class="r">AST</th><th class="r">FG</th></tr></thead>
+                <tbody>
+                  ${state.match.onCourtIds.map(id => {
+                    const p = state.players.find(x => x.id === id);
+                    const st = state.match.stats[id] || {pts:0,reb:0,ast:0,fg:'0/0'};
+                    return `<tr><td><strong>#${p.num} ${esc(p.name)}</strong></td><td class="r num">${st.pts}</td><td class="r num">${st.reb}</td><td class="r num">${st.ast}</td><td class="r num">${st.fg}</td></tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          ` : `
+            <div class="panel-body stack" style="gap:6px">
+              <div class="muted" style="font-size:11px">Click a bench player to queue a dead-ball swap for the lowest-stamina starter (#${state.players.find(p=>p.id===state.match.onCourtIds[4]).num}):</div>
+              ${bench.map(b => `<div class="row-between" style="background:#0C1018;border:1px solid #252D3F;padding:6px 8px">
+                <div><strong>#${b.num} ${esc(b.name)}</strong> <span class="muted">(${b.pos} · ${b.ovr} OVR · ${state.match.stamina[b.id] ?? 95}% STA)</span></div>
+                <button class="btn btn-xs btn-red" data-queue-sub="${b.id}">Queue Sub</button>
+              </div>`).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderBeatStepper() {
+      return `
+        <div class="beat-stepper" style="margin-top:6px">
+          ${BEAT_NAMES.map((n, i) => `<div class="beat-step ${i < state.match.beatIdx ? 'done' : i === state.match.beatIdx ? 'active' : ''}" data-beat-idx="${i}">${i+1}. ${n}</div>`).join('')}
+        </div>
+      `;
+    }
+
+    /* =====================================================================
+       TACTICS & ROTATION SHARED PIECES
+       ===================================================================== */
+    function renderSchemeCards(list, currentId, attr) {
+      return `<div class="grid-3" style="gap:8px">
+        ${list.map(s => {
+          const active = s.id === currentId;
+          return `<button style="text-align:left;padding:9px;background:${active ? (attr==='off'?'#261318':'#101B33') : '#0C1018'};border:1px solid ${active ? (attr==='off'?'#D61F2C':'#2563EB') : '#252D3F'};display:flex;flex-direction:column;gap:4px" data-tac-scheme="${attr}" data-val="${s.id}">
+            <div class="row-between"><strong class="disp" style="font-size:15px;color:#FFFFFF">${esc(s.name)}</strong>${active ? `<span class="espn-bug ${attr==='off'?'':'blue'}"><span>ACTIVE</span></span>` : ''}</div>
+            <div style="font-size:11px;color:#DCE4F2"><strong>Hooks:</strong> ${esc(s.hook)}</div>
+            <div style="font-size:11px;color:#9AA7BC"><strong>Trade-off:</strong> ${esc(s.trade)}</div>
+          </button>`;
+        }).join('')}
+      </div>`;
+    }
+
+    function renderRotationTable() {
+      const tot = totalTargetMinutes();
+      const rot = state.players.filter(p => p.squad === 'roster').slice(0, 10);
+      return `
+        <div class="panel">
+          <div class="panel-head blue">
+            <h3 class="panel-title disp">Rotation, Target Minutes &amp; Closing Lineup</h3>
+            <span class="espn-bug ${tot === 240 ? 'green' : ''}"><span>${tot} / 240 MIN</span></span>
+          </div>
+          <div class="tbl-wrap">
+            <table class="b-tbl">
+              <thead><tr><th>Player</th><th>Pos</th><th class="c">Role</th><th class="c">Target Min</th><th class="c">Closing 5</th></tr></thead>
+              <tbody>
+                ${rot.map(p => `<tr>
+                  <td><strong>#${p.num} ${esc(p.name)}</strong> <span class="muted">(${p.ovr})</span></td>
+                  <td><span class="pos-pill">${p.pos}</span></td>
+                  <td class="c">${p.starter ? '<span class="espn-bug"><span>START</span></span>' : '<span class="pos-sec">BENCH</span>'}</td>
+                  <td class="c">
+                    <div style="display:inline-flex;align-items:center;gap:5px">
+                      <button class="btn btn-xs" data-min-delta="${p.id}" data-delta="-1">−</button>
+                      <strong class="num" style="min-width:24px;display:inline-block;text-align:center">${p.targetMin}</strong>
+                      <button class="btn btn-xs" data-min-delta="${p.id}" data-delta="1">+</button>
+                    </div>
+                  </td>
+                  <td class="c"><input type="checkbox" ${p.closing?'checked':''} data-closing-toggle="${p.id}" aria-label="Closing lineup ${esc(p.name)}"/></td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDialsAndMatchups() {
+      const t = state.tactics;
+      return `
+        <div class="panel">
+          <div class="panel-head"><h3 class="panel-title disp">4 Tactical Dials &amp; Matchup Overrides</h3></div>
+          <div class="panel-body stack" style="gap:10px">
+            <div class="row-between"><span class="kicker">Pace</span><div class="seg">${['Slow','Normal','Fast'].map(x => `<button class="${t.pace===x?'active':''}" data-tac-dial="pace" data-val="${x}">${x}</button>`).join('')}</div></div>
+            <div class="row-between"><span class="kicker">Offensive Glass</span><div class="seg">${['Get Back','Balanced','Crash Glass'].map(x => `<button class="${t.offGlass===x?'active':''}" data-tac-dial="offGlass" data-val="${x}">${x}</button>`).join('')}</div></div>
+            <div class="row-between"><span class="kicker">Defensive Pressure</span><div class="seg">${['Conservative','Normal','Aggressive'].map(x => `<button class="${t.defPressure===x?'active':''}" data-tac-dial="defPressure" data-val="${x}">${x}</button>`).join('')}</div></div>
+            <div class="row-between"><span class="kicker">Go-To Scorer</span>
+              <select class="b-sel" data-tac-goto="1">
+                ${['Auto','Jalen Brooks (#1)','Tariq Mercer (#1)','Andre Silva (#2)'].map(x => `<option ${t.goTo===x?'selected':''}>${x}</option>`).join('')}
+              </select>
+            </div>
+            <hr class="sep" style="margin:2px 0"/>
+            <div class="row-between"><span class="kicker">Foul-Trouble Guardrail</span><div class="seg">${['Standard','Protect Stars','Play Through'].map(x => `<button class="${t.foulPreset===x?'active-blue':''}" data-tac-dial="foulPreset" data-val="${x}">${x}</button>`).join('')}</div></div>
+            <div class="row-between"><span class="kicker">Star Double-Team</span><div class="seg">${['Off','Auto on Hot Star','Always'].map(x => `<button class="${t.doubleTeam===x?'active-blue':''}" data-tac-dial="doubleTeam" data-val="${x}">${x}</button>`).join('')}</div></div>
+            <div class="grid-2-50" style="gap:8px">
+              <label style="display:flex;flex-direction:column;gap:3px"><span class="kicker">Key Matchup Override #1</span>
+                <select class="b-sel" data-tac-m1="1">${['Devon Cole → K. Thorne','Jalen Brooks → D. Alvarez','Default (Positional)'].map(x => `<option ${t.matchup1===x?'selected':''}>${x}</option>`).join('')}</select>
+              </label>
+              <label style="display:flex;flex-direction:column;gap:3px"><span class="kicker">Key Matchup Override #2</span>
+                <select class="b-sel" data-tac-m2="1">${['Default (Positional)','Marcus Vance → J. Boone','Andre Silva → L. Novak'].map(x => `<option ${t.matchup2===x?'selected':''}>${x}</option>`).join('')}</select>
+              </label>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /* =====================================================================
+       HUB SHARED PIECES
+       ===================================================================== */
+    function renderStandingsPanel() {
+      return `
+        <section class="panel">
+          <div class="panel-head blue"><h2 class="panel-title disp">Western Conference</h2><span class="kicker">Top 7 · Play-In Line</span></div>
+          <div class="tbl-wrap">
+            <table class="b-tbl">
+              <thead><tr><th>#</th><th>Franchise</th><th class="r">W–L</th><th class="r">GB</th><th class="c">STRK</th></tr></thead>
+              <tbody>
+                ${STANDINGS.map(s => `<tr class="${s.us?'us':''}">
+                  <td class="num">${s.rank}</td>
+                  <td><div class="row" style="gap:6px;flex-wrap:nowrap">${crest(s.key,20)} <span>${esc(s.name)}</span></div></td>
+                  <td class="r num">${s.w}–${s.l}</td>
+                  <td class="r num" style="color:${s.us?'#FF8B94':'#8E9CB3'}">${s.gb}</td>
+                  <td class="c"><span class="${s.streak.startsWith('W')?'pip-w':'pip-l'}" style="width:auto;padding:0 5px">${s.streak}</span></td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderPulsePanel() {
+      const payroll = computeActivePayroll();
+      const tax = computeLuxuryTax(payroll);
+      return `
+        <section class="white-plate">
+          <div style="padding:9px 12px;border-bottom:1px solid #CBD5E1;display:flex;justify-content:space-between;align-items:center">
+            <span class="disp" style="font-size:17px;font-weight:700">FRANCHISE PULSE</span>
+            <span class="espn-bug"><span>${esc(state.franchise.window.toUpperCase())}</span></span>
+          </div>
+          <div class="grid-2-50" style="gap:1px;background:#CBD5E1">
+            <div style="background:#FFF;padding:9px 12px"><div class="kicker">Payroll / Cap</div><div class="disp num" style="font-size:21px;color:#C41E2A">$${payroll.toFixed(1)}M <span style="font-size:12px;color:#475569">/ $140M</span></div></div>
+            <div style="background:#FFF;padding:9px 12px"><div class="kicker">Franchise Cash</div><div class="disp num" style="font-size:21px;color:#1D4ED8">$${state.franchise.cash.toFixed(1)}M <span style="font-size:12px;color:#475569">Tax $${tax.toFixed(1)}M</span></div></div>
+            <div style="background:#FFF;padding:9px 12px"><div class="kicker">Trade Deadline</div><div class="disp num" style="font-size:21px;color:#090B10">${state.franchise.tradeDeadlineDays} DAYS</div></div>
+            <div style="background:#FFF;padding:9px 12px"><div class="kicker">Reserve Squad</div><div class="disp num" style="font-size:21px;color:#15803D">3 / 4 <span style="font-size:12px;color:#475569">~82% growth</span></div></div>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderMatchupHero() {
+      return `
+        <section class="panel">
+          <div class="panel-head"><h2 class="panel-title disp">Tonight's Matchup — Regular Season #53</h2><span class="espn-bug"><span>HOME · FEB 14</span></span></div>
+          <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:#0F1420">
+            <div style="padding:14px 16px;display:flex;align-items:center;gap:12px;border-bottom:3px solid #D61F2C">
+              ${crest('SEA', 46)}
+              <div>
+                <div class="kicker" style="color:#FF8B94">HOME · #2 WEST</div>
+                <div class="disp" style="font-size:25px;font-weight:700;line-height:1">SEATTLE CASCADE</div>
+                <div class="row" style="margin-top:5px;gap:6px"><strong class="num">34–18</strong><div class="form-pips"><span class="pip-w">W</span><span class="pip-w">W</span><span class="pip-l">L</span><span class="pip-w">W</span><span class="pip-w">W</span></div></div>
+              </div>
+            </div>
+            <div style="padding:0 12px;text-align:center"><div class="espn-bug white"><span>VS</span></div><div class="muted num" style="font-size:11px;margin-top:4px">7:30 PM</div></div>
+            <div style="padding:14px 16px;display:flex;align-items:center;justify-content:flex-end;gap:12px;text-align:right;background:#101B33;border-bottom:3px solid #2563EB">
+              <div>
+                <div class="kicker" style="color:#93C5FD">AWAY · #3 WEST</div>
+                <div class="disp" style="font-size:25px;font-weight:700;line-height:1">DENVER PEAKS</div>
+                <div class="row" style="margin-top:5px;gap:6px;justify-content:flex-end"><div class="form-pips"><span class="pip-l">L</span><span class="pip-w">W</span><span class="pip-w">W</span><span class="pip-l">L</span><span class="pip-w">W</span></div><strong class="num">33–19</strong></div>
+              </div>
+              ${crest('DEN', 46)}
+            </div>
+          </div>
+          <div style="padding:10px 14px;background:#0A0D14;border-top:1px solid #252D3F;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <div style="font-size:12px"><strong style="color:#FBBF24">Medical Alert:</strong> Tariq Mercer (DTD, 4d) — Plan: <strong style="color:#FF4D5A">${state.dayToDayDecision==='rest'?'Rest':'Play Hurt (−13%)'}</strong></div>
+            <div class="row" style="gap:6px">
+              <button class="btn btn-sm btn-red" data-go-screen="match">Play Live 2D</button>
+              <button class="btn btn-sm btn-ghost" data-stub="Quick Sim resolved via single MatchSimulator engine (bit-for-bit parity)">Quick Sim</button>
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderSortedPlayers() {
+      const { col, dir } = state.rosterSort;
+      return [...state.players].sort((a, b) => {
+        const av = a[col] ?? 0, bv = b[col] ?? 0;
+        return typeof av === 'string' ? av.localeCompare(bv) * dir : (av - bv) * dir;
+      });
+    }
+
+    /* =====================================================================
+       SCREEN RENDERERS PER VARIANT (Structurally Distinct!)
+       ===================================================================== */
+    function renderScreenContent() {
+      const v = state.variant, s = state.screen;
+      if (s === 'frontoffice') return renderFrontOffice();
+
+      /* -------- HUB & CALENDAR -------- */
+      if (s === 'hub') {
+        if (v === 'A') {
+          return `<div class="grid-2-62">
+            <div class="stack">
+              ${renderMatchupHero()}
+              <section class="panel">
+                <div class="panel-head blue"><h2 class="panel-title disp">Upcoming 7-Day Schedule</h2><span class="kicker">Day-by-Day Calendar</span></div>
+                <div class="grid-4" style="padding:10px;gap:8px">
+                  ${[['Feb 14','vs DEN','HOME','today'],['Feb 16','@ PHX','AWAY',''],['Feb 18','vs OKC','HOME',''],['Feb 23','DEADLINE','TRADE LOCK','dl']].map(([d,o,t,cls]) => `
+                    <div style="background:${cls==='today'?'#231419':cls==='dl'?'#101B33':'#0C1018'};border:1px solid ${cls==='today'?'#D61F2C':cls==='dl'?'#2563EB':'#252D3F'};padding:9px">
+                      <div class="kicker">${d}</div>
+                      <div class="disp" style="font-size:18px;font-weight:700;color:#FFFFFF;margin:3px 0">${o}</div>
+                      <span class="espn-bug ${cls==='today'?'':cls==='dl'?'blue':'dark'}"><span>${t}</span></span>
+                    </div>
+                  `).join('')}
+                </div>
+              </section>
+            </div>
+            <div class="stack">
+              ${renderStandingsPanel()}
+              ${renderPulsePanel()}
+            </div>
+          </div>`;
+        }
+        if (v === 'B') {
+          const days = [
+            [10,'@ DAL','W 110–103'],[11,'OFF',''],[12,'vs LAL','W 116–109'],[13,'OFF',''],[14,'vs DEN','TONIGHT'],[15,'OFF',''],[16,'@ PHX',''],
+            [17,'OFF',''],[18,'vs OKC',''],[19,'ALL-STAR','BREAK'],[20,'ALL-STAR','BREAK'],[21,'OFF',''],[22,'@ MIN',''],[23,'DEADLINE','TRADE LOCK']
+          ];
+          return `<div class="stack">
+            <section class="panel">
+              <div class="panel-head">
+                <h2 class="panel-title disp">February Schedule &amp; Calendar Control</h2>
+                <div class="row">
+                  <span class="espn-bug"><span>SELECTED: FEB ${state.calSelectedDay}</span></span>
+                  <button class="btn btn-sm btn-red" data-stub="Simulating day-by-day to Feb ${state.calSelectedDay}...">Sim to Selected Date</button>
+                  <button class="btn btn-sm btn-blue" data-go-screen="match">Jump to Live 2D</button>
+                </div>
+              </div>
+              <div class="cal-grid">
+                ${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => `<div class="cal-head">${d}</div>`).join('')}
+                ${days.map(([num, title, sub]) => `
+                  <button class="cal-day ${num===14?'today':''} ${num===state.calSelectedDay?'selected':''} ${title==='OFF'?'off':''}" data-cal-day="${num}">
+                    <div class="row-between"><strong class="num">${num}</strong>${num===14?'<span class="espn-bug"><span>LIVE</span></span>':''}</div>
+                    <div><div class="disp" style="font-size:15px;font-weight:700;color:${title==='DEADLINE'?'#60A5FA':'#FFFFFF'}">${title}</div><div style="font-size:10.5px;color:${sub.startsWith('W')?'#4ADE80':'#8E9CB3'}">${sub}</div></div>
+                  </button>
+                `).join('')}
+              </div>
+            </section>
+            <div class="grid-2-50">${renderStandingsPanel()}${renderPulsePanel()}</div>
+          </div>`;
+        }
+        // Variant C Hub: Hero + 3-col executive desk
+        return `<div class="stack">
+          ${renderMatchupHero()}
+          <div class="grid-3">
+            ${renderStandingsPanel()}
+            ${renderPulsePanel()}
+            <section class="panel">
+              <div class="panel-head"><h2 class="panel-title disp">Studio Desk Briefing</h2></div>
+              <div class="panel-body stack" style="gap:8px;font-size:12px">
+                <div style="border-left:3px solid #D99B26;padding-left:8px"><strong>Tariq Mercer (DTD, 4d):</strong> Minor soreness. Choose Rest or Play Hurt (−13% rating + aggravation risk).</div>
+                <div style="border-left:3px solid #D61F2C;padding-left:8px"><strong>Trade Deadline (9d):</strong> Chicago Surge open to moving Damon Reyes for expiring salary + Draft Pick.</div>
+                <div style="border-left:3px solid #2563EB;padding-left:8px"><strong>Reserve Squad:</strong> Luka Petrovic (20) earning ~82% background growth with zero injury risk.</div>
+              </div>
+            </section>
+          </div>
+        </div>`;
+      }
+
+      /* -------- ROSTER & TRAINING CAMP -------- */
+      if (s === 'roster') {
+        const rows = renderSortedPlayers();
+        const selP = getSelectedPlayer();
+        if (v === 'A') {
+          return `<div class="grid-2-58">
+            <section class="panel">
+              <div class="panel-head">
+                <h2 class="panel-title disp">Roster (12/15) &amp; Reserve Squad (3/4)</h2>
+                <span class="kicker">Click row to inspect / spend Training Points</span>
+              </div>
+              <div class="tbl-wrap">
+                <table class="b-tbl">
+                  <thead><tr>
+                    <th class="sortable" data-sort="name">Player</th>
+                    <th>Pos</th>
+                    <th class="r sortable" data-sort="age">Age</th>
+                    <th class="r sortable" data-sort="ovr">OVR</th>
+                    <th class="r sortable" data-sort="salary">Sal</th>
+                    <th class="c sortable" data-sort="tp">TP</th>
+                    <th>Status</th>
+                  </tr></thead>
+                  <tbody>
+                    ${rows.map(p => `<tr class="clickable ${p.id===selP.id?'selected':''}" data-sel-pid="${p.id}">
+                      <td><strong>#${p.num} ${esc(p.name)}</strong><div class="muted" style="font-size:11px">${esc(p.style)}${p.squad==='reserve'?' · <span style="color:#60A5FA">Reserve</span>':''}</div></td>
+                      <td><span class="pos-pill">${p.pos}</span> ${p.sec.map(x=>`<span class="pos-sec">${x}</span>`).join('')}</td>
+                      <td class="r num">${p.age}</td>
+                      <td class="r"><span class="rt ${rtClass(p.ovr)}">${p.ovr}</span></td>
+                      <td class="r num">$${p.salary.toFixed(1)}M</td>
+                      <td class="c"><span class="espn-bug ${p.tp>0?'blue':'dark'}"><span>${p.tp}</span></span></td>
+                      <td>${injBadge(p)}</td>
+                    </tr>`).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            <section class="panel">
+              <div class="panel-head blue"><h2 class="panel-title disp">Player Dossier &amp; Training Camp</h2><span class="kicker">16 Core Attributes · Binary Traits</span></div>
+              <div class="panel-body">${renderDossierBody(selP)}</div>
+            </section>
+          </div>`;
+        }
+        if (v === 'B') {
+          const catAttrs = state.rosterCat === 'all' ? ALL_ATTRS.slice(0, 8) : ATTR_GROUPS[state.rosterCat] || ALL_ATTRS.slice(0, 8);
+          return `<div class="stack">
+            <section class="panel">
+              <div class="sub-tabs">
+                ${[['all','Overview'],['scoring','Scoring (4)'],['playmaking','Playmaking (3)'],['defense','Defense (4)'],['physical','Physical (5)']].map(([k,l]) => `<button class="sub-tab ${state.rosterCat===k?'active':''}" data-rcat="${k}">${l}</button>`).join('')}
+              </div>
+              <div class="tbl-wrap">
+                <table class="b-tbl">
+                  <thead><tr><th>Player</th><th>Pos</th><th class="r">OVR</th><th class="r">Pot</th><th class="c">TP</th>${catAttrs.map(a=>`<th class="r">${a.l.split(' ')[0]}</th>`).join('')}</tr></thead>
+                  <tbody>
+                    ${rows.map(p => `<tr class="clickable ${p.id===selP.id?'selected':''}" data-sel-pid="${p.id}">
+                      <td><strong>#${p.num} ${esc(p.name)}</strong> ${p.squad==='reserve'?'<span class="espn-bug blue" style="margin-left:4px"><span>RES</span></span>':''}</td>
+                      <td><span class="pos-pill">${p.pos}</span></td>
+                      <td class="r"><span class="rt ${rtClass(p.ovr)}">${p.ovr}</span></td>
+                      <td class="r num" style="color:#60A5FA">${p.pot}</td>
+                      <td class="c num"><strong>${p.tp}</strong></td>
+                      ${catAttrs.map(a=>`<td class="r"><span class="rt ${rtClass(p.attrs[a.k])}">${p.attrs[a.k]}</span></td>`).join('')}
+                    </tr>`).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            <section class="panel" style="border-top:3px solid #D61F2C">
+              <div class="panel-head"><h2 class="panel-title disp">Bottom Dossier Drawer — ${esc(selP.name)}</h2><span class="kicker">Click any row above to switch</span></div>
+              <div class="panel-body">${renderDossierBody(selP)}</div>
+            </section>
+          </div>`;
+        }
+        // Variant C Roster: 5-Column Positional Depth-Chart Board + Reserve Strip + Modal Dossier
+        const posList = ['PG','SG','SF','PF','C'];
+        return `<div class="stack">
+          <div class="panel-head" style="background:#11151F;border:1px solid #252D3F">
+            <h2 class="panel-title disp">5-Column Positional Depth-Chart Board</h2>
+            <span class="kicker">Click any player card to open Training Camp Dossier modal</span>
+          </div>
+          <div class="grid-5">
+            ${posList.map(pos => `
+              <div class="panel">
+                <div class="panel-head ${pos==='PG'||pos==='C'?'':'blue'}"><span class="panel-title disp">${pos}</span><span class="kicker">${state.players.filter(p=>p.squad==='roster'&&p.pos===pos).length}</span></div>
+                <div class="panel-body stack" style="gap:7px">
+                  ${state.players.filter(p=>p.squad==='roster'&&p.pos===pos).map(p => `
+                    <button class="p-mini-card" data-open-modal="${p.id}">
+                      <div class="row-between"><strong>#${p.num} ${esc(p.name)}</strong><span class="rt ${rtClass(p.ovr)}">${p.ovr}</span></div>
+                      <div class="muted" style="font-size:11px;margin:2px 0">${esc(p.style)} · Age ${p.age}</div>
+                      <div class="row-between" style="font-size:11px"><span class="num">$${p.salary.toFixed(1)}M</span><span style="color:#60A5FA;font-weight:700">${p.tp} TP</span></div>
+                      <div style="margin-top:4px;display:flex;gap:3px;flex-wrap:wrap">${injBadge(p)}</div>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          <section class="panel">
+            <div class="panel-head blue"><h3 class="panel-title disp">Reserve Squad Strip (Cap-Exempt · Age ≤ 23 · Max 4)</h3><span class="kicker">~80–85% safe background growth</span></div>
+            <div class="panel-body grid-3" style="gap:10px">
+              ${state.players.filter(p=>p.squad==='reserve').map(p => `
+                <button class="p-mini-card away" data-open-modal="${p.id}">
+                  <div class="row-between"><strong>#${p.num} ${esc(p.name)} (${p.pos})</strong><span class="rt ${rtClass(p.ovr)}">${p.ovr}</span></div>
+                  <div class="muted" style="font-size:11px">${esc(p.style)} · Age ${p.age} · Pot ${p.pot}</div>
+                  <div class="row-between" style="font-size:11px;margin-top:4px"><span class="num">$${p.salary.toFixed(1)}M (Cap-exempt)</span><strong style="color:#4ADE80">${p.tp} TP</strong></div>
+                </button>
+              `).join('')}
+            </div>
+          </section>
+        </div>`;
+      }
+
+      /* -------- TACTICS & ROTATION -------- */
+      if (s === 'tactics') {
+        if (v === 'B') {
+          const rot = state.players.filter(p=>p.squad==='roster').slice(0,8);
+          return `<div class="stack">
+            <div class="grid-2-50">
+              <div class="stack">
+                <section class="panel">
+                  <div class="panel-head"><h2 class="panel-title disp">Half-Court Matchup Canvas</h2><span class="espn-bug blue"><span>PURE ATTRIBUTE EMERGENCE</span></span></div>
+                  <div class="panel-body">
+                    <svg viewBox="0 0 470 280" style="width:100%;height:auto;background:#101B33;border:1px solid #252D3F">
+                      <rect x="8" y="8" width="454" height="264" fill="#A97743" stroke="#FFF" stroke-width="2"/>
+                      <rect x="155" y="130" width="160" height="142" fill="#101B33" stroke="#FFF" stroke-width="2"/>
+                      <path d="M 35 272 L 35 190 A 200 200 0 0 1 435 190 L 435 272" fill="none" stroke="#FFF" stroke-width="2"/>
+                      <circle cx="235" cy="242" r="8" fill="none" stroke="#D61F2C" stroke-width="3"/>
+                      ${[[235,88,'PG','SEA'],[78,215,'SG','SEA'],[392,215,'SF','SEA'],[138,145,'PF','SEA'],[235,195,'C','SEA']].map(([x,y,pos])=>`<g transform="translate(${x},${y})"><circle r="16" fill="#D61F2C" stroke="#FFF" stroke-width="2"/><text y="4" text-anchor="middle" fill="#FFF" font-size="11" font-weight="800">${pos}</text></g>`).join('')}
+                      ${[[235,126,'PG'],[118,220,'SG'],[356,210,'SF'],[172,175,'PF'],[235,222,'C']].map(([x,y,pos])=>`<g transform="translate(${x},${y})"><circle r="13" fill="#1D4ED8" stroke="#FFF" stroke-width="1.5"/><text y="4" text-anchor="middle" fill="#FFF" font-size="9.5" font-weight="800">${pos}</text></g>`).join('')}
+                    </svg>
+                    <div class="muted" style="font-size:11px;margin-top:6px">Active: <strong style="color:#FFF">${OFF_SCHEMES.find(o=>o.id===state.tactics.offScheme).name}</strong> / <strong style="color:#60A5FA">${DEF_SCHEMES.find(d=>d.id===state.tactics.defScheme).name}</strong></div>
+                  </div>
+                </section>
+                ${renderDialsAndMatchups()}
+              </div>
+              <section class="panel">
+                <div class="panel-head blue"><h2 class="panel-title disp">48-Minute Stint Timeline (Q1–Q4)</h2><span class="espn-bug ${totalTargetMinutes()===240?'green':''}"><span>${totalTargetMinutes()} / 240 MIN</span></span></div>
+                <div class="panel-body">
+                  <div class="stint-row" style="font-size:10.5px;color:#8E9CB3;font-weight:700"><span>PLAYER</span><div style="display:grid;grid-template-columns:repeat(4,1fr);text-align:center"><span>Q1</span><span>Q2</span><span>Q3</span><span>Q4</span></div><span style="text-align:right">MIN</span></div>
+                  ${rot.map(p => {
+                    const left = p.starter ? 0 : 21;
+                    const w = Math.min(100 - left, Math.round((p.targetMin / 48) * 100));
+                    return `<div class="stint-row">
+                      <span style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><strong>#${p.num}</strong> ${p.name.split(' ')[1]}</span>
+                      <div class="stint-track"><div></div><div></div><div></div><div></div><div class="stint-bar ${p.starter?'':'bench'}" style="left:${left}%;width:${Math.max(12,w)}%">${p.targetMin}m</div></div>
+                      <span class="num" style="text-align:right;font-weight:700">${p.targetMin}</span>
+                    </div>`;
+                  }).join('')}
+                  <hr class="sep"/>
+                  <div class="kicker" style="margin-bottom:6px">Switch Offensive / Defensive Scheme</div>
+                  <div class="grid-2-50" style="gap:8px">
+                    <select class="b-sel" data-tac-off="1">${OFF_SCHEMES.map(o=>`<option value="${o.id}" ${o.id===state.tactics.offScheme?'selected':''}>${o.name}</option>`).join('')}</select>
+                    <select class="b-sel" data-tac-def="1">${DEF_SCHEMES.map(d=>`<option value="${d.id}" ${d.id===state.tactics.defScheme?'selected':''}>${d.name}</option>`).join('')}</select>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>`;
+        }
+        // Variant A & C Tactics (C puts schemes in prominent 3-pane Playbook cards)
+        return `<div class="stack">
+          <section class="panel">
+            <div class="panel-head"><h2 class="panel-title disp">6 Offensive Schemes (Engine Hooks &amp; Trade-Offs)</h2><span class="kicker">Zero hidden practice/familiarity bars</span></div>
+            <div class="panel-body">${renderSchemeCards(OFF_SCHEMES, state.tactics.offScheme, 'off')}</div>
+          </section>
+          <section class="panel">
+            <div class="panel-head blue"><h2 class="panel-title disp">6 Defensive Schemes (Engine Hooks &amp; Trade-Offs)</h2><span class="kicker">Bounded ±0.06–0.14 log-odds tilts</span></div>
+            <div class="panel-body">${renderSchemeCards(DEF_SCHEMES, state.tactics.defScheme, 'def')}</div>
+          </section>
+          <div class="grid-2-50">
+            ${renderDialsAndMatchups()}
+            ${renderRotationTable()}
+          </div>
+        </div>`;
+      }
+
+      /* -------- LIVE 2D MATCH VIEWER -------- */
+      if (s === 'match') {
+        if (v === 'A') {
+          return `<div class="stack">
+            ${renderScorebug()}
+            <div class="grid-2-68">
+              <div class="stack" style="gap:8px">
+                ${renderCourtContainer()}
+                ${renderPlaybackBar()}
+                <div class="white-plate">
+                  <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:#CBD5E1">
+                    ${state.match.onCourtIds.map(id => {
+                      const p = state.players.find(x=>x.id===id);
+                      const sta = state.match.stamina[id] ?? 80;
+                      return `<div style="background:#FFF;padding:6px 8px;font-size:11px">
+                        <div class="row-between"><strong style="color:#090B10">#${p.num} ${p.name.split(' ')[1]}</strong><span class="pos-pill" style="min-width:22px;font-size:9.5px">${p.pos}</span></div>
+                        <div class="num muted" style="font-size:10.5px">STA ${sta}% · FLS ${state.match.fouls[id]||0}</div>
+                        <div class="bar-track" style="height:4px;margin-top:3px;background:#E2E8F0;border:none"><div class="bar-fill ${sta<75?'amber':'green'}" style="width:${sta}%"></div></div>
+                      </div>`;
+                    }).join('')}
+                  </div>
+                </div>
+              </div>
+              <div class="stack" style="gap:10px">
+                ${renderCoachControls()}
+                ${renderMatchRightPanel(state.match.rightTab)}
+              </div>
+            </div>
+          </div>`;
+        }
+        if (v === 'B') {
+          // Variant B: Maximized Cinema Court flanked by Away 5 / Home 5 vertical cards + Bottom Command Dock
+          return `<div class="stack" style="gap:10px">
+            ${renderScorebug()}
+            <div class="grid-cinema">
+              <div class="cinema-flank stack" style="gap:6px">
+                <div class="kicker" style="color:#93C5FD;padding:2px 4px">AWAY — DENVER 5</div>
+                ${OPP_STARTERS.map(p => `<div class="p-mini-card away">
+                  <div class="row-between"><strong>#${p.num} ${p.name}</strong><span class="num">${p.pts}p</span></div>
+                  <div class="muted num" style="font-size:10.5px">${p.pos} · ${p.fg} · ${p.fouls}F · ${p.sta}%</div>
+                </div>`).join('')}
+              </div>
+              <div class="stack" style="gap:6px">
+                ${renderCourtContainer()}
+                ${renderBeatStepper()}
+              </div>
+              <div class="cinema-flank stack" style="gap:6px">
+                <div class="kicker" style="color:#FF8B94;padding:2px 4px">HOME — SEATTLE 5</div>
+                ${state.match.onCourtIds.map(id => {
+                  const p = state.players.find(x=>x.id===id);
+                  const st = state.match.stats[id] || {pts:0,fg:'0/0'};
+                  const sta = state.match.stamina[id] ?? 80;
+                  return `<button class="p-mini-card" data-m-rtab="subs" data-stub="Tip: Queue bench swap in Bench Subs tab below">
+                    <div class="row-between"><strong>#${p.num} ${p.name.split(' ')[1]}</strong><span class="num">${st.pts}p</span></div>
+                    <div class="muted num" style="font-size:10.5px">${p.pos} · ${st.fg} · ${state.match.fouls[id]||0}F · ${sta}%</div>
+                    <div class="bar-track" style="height:3px;margin-top:3px"><div class="bar-fill ${sta<75?'amber':'green'}" style="width:${sta}%"></div></div>
+                  </button>`;
+                }).join('')}
+              </div>
+            </div>
+            ${renderPlaybackBar()}
+            <div class="grid-2-50">${renderCoachControls()}${renderMatchRightPanel(state.match.rightTab)}</div>
+          </div>`;
+        }
+        // Variant C: Left Court + Beat Progress Stepper & Shot Quality HUD | Right Stacked Command Deck + White-Plate Box/PBP
+        const sc = SCENARIOS[state.match.scenarioIdx];
+        return `<div class="stack" style="gap:10px">
+          ${renderScorebug()}
+          <div class="grid-2-62">
+            <div class="stack" style="gap:8px">
+              ${renderCourtContainer()}
+              ${renderBeatStepper()}
+              <div class="white-plate blue-top" style="padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                <div>
+                  <div class="kicker">ChoreographyBuilder Beat Pipeline</div>
+                  <div class="disp" style="font-size:18px;font-weight:700">${esc(sc.scheme)}</div>
+                </div>
+                <div class="row" style="gap:5px">
+                  ${sc.traits.map(t => `<span class="trait-chip on-light">${icon('bolt',11)} ${esc(t)}</span>`).join('')}
+                </div>
+              </div>
+              ${renderPlaybackBar()}
+            </div>
+            <div class="stack" style="gap:10px">
+              ${renderCoachControls()}
+              ${renderMatchRightPanel(state.match.rightTab)}
+            </div>
+          </div>
+        </div>`;
+      }
+      return '';
+    }
+
+    /* =====================================================================
+       SHELL WRAPPERS (A / B / C)
+       ===================================================================== */
+    function renderShellA() {
+      return `
+        <div class="va-ticker">
+          <div class="va-ticker-brand disp">NONAME LIVE</div>
+          ${TICKER_ITEMS.map(t => `<div class="va-tick-item"><span>${t.a}</span><span class="va-tick-score">${t.as}</span><span class="muted">@</span><span>${t.h}</span><span class="va-tick-score">${t.hs}</span><span class="muted" style="font-size:10px">${t.tag}</span></div>`).join('')}
+        </div>
+        <header class="va-mast">
+          <div class="va-brand">
+            ${crest('SEA', 36)}
+            <div>
+              <div class="disp" style="font-size:21px;font-weight:700;line-height:1;color:#FFFFFF">SEATTLE CASCADE</div>
+              <div style="font-size:11px;display:flex;gap:7px;margin-top:2px"><strong style="color:#FF4D5A">34–18</strong><span style="color:#60A5FA;font-weight:700">#2 WEST</span><span class="muted">CONTENDING</span></div>
+            </div>
+          </div>
+          <nav class="va-nav" aria-label="Main navigation">
+            ${SCREENS.map(sc => `<button class="va-nav-btn ${state.screen===sc.key?'active':''}" data-go-screen="${sc.key}">${icon(sc.icon,14)} ${sc.label}</button>`).join('')}
+          </nav>
+          <div class="va-cta-row">
+            <button class="btn btn-sm btn-red" data-go-screen="match">Play Live 2D</button>
+            <button class="btn btn-sm btn-ghost" data-stub="Quick Sim resolved via single headless engine">Quick Sim</button>
+          </div>
+        </header>
+        <main class="va-main">${renderScreenContent()}</main>
+      `;
+    }
+
+    function renderShellB() {
+      const curScr = SCREENS.find(x => x.key === state.screen);
+      return `
+        <div class="vb-wrap">
+          <aside class="vb-rail" aria-label="Primary icon navigation">
+            <div style="margin-bottom:6px">${crest('SEA', 34)}</div>
+            ${SCREENS.map(sc => `<button class="vb-rail-btn ${state.screen===sc.key?'active':''}" data-go-screen="${sc.key}" title="${sc.full}">${icon(sc.icon,18)}<span>${sc.label}</span></button>`).join('')}
+          </aside>
+          <div class="vb-content">
+            <header class="vb-topbar">
+              <div class="row" style="gap:10px">
+                <span class="espn-bug"><span>WAR ROOM</span></span>
+                <span class="disp" style="font-size:20px;font-weight:700">${curScr.full.toUpperCase()}</span>
+                <span class="muted num">SEA 34–18 · #2 West · Cash $${state.franchise.cash.toFixed(1)}M · Payroll $${computeActivePayroll().toFixed(1)}M</span>
+              </div>
+              <div class="row" style="gap:6px">
+                <button class="btn btn-xs btn-red" data-go-screen="match">Live 2D</button>
+                <button class="btn btn-xs" data-stub="Quick Sim completed via AutoCoach">Quick Sim</button>
+              </div>
+            </header>
+            <main class="vb-main">${renderScreenContent()}</main>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderShellC() {
+      return `
+        <header class="vc-mast">
+          <div class="row" style="gap:11px">
+            ${crest('SEA', 34)}
+            <div>
+              <div class="disp" style="font-size:21px;font-weight:700;line-height:1">SEATTLE CASCADE · <span style="color:#FF4D5A">34–18</span></div>
+              <div class="kicker">Noname Basketball Manager · Broadcast Desk Prototype</div>
+            </div>
+          </div>
+          <div class="row" style="gap:7px">
+            <span class="espn-bug blue"><span>DEADLINE ${state.franchise.tradeDeadlineDays}D</span></span>
+            <button class="btn btn-sm btn-red" data-go-screen="match">Play Live 2D</button>
+          </div>
+        </header>
+        <div class="vc-ribbon">
+          <nav class="vc-rnav" aria-label="Broadcast sub-ribbon navigation">
+            ${SCREENS.map(sc => `<button class="vc-rnav-btn ${state.screen===sc.key?'active':''}" data-go-screen="${sc.key}">${icon(sc.icon,14)} ${sc.full}</button>`).join('')}
+          </nav>
+          <div class="vc-rkpis num">
+            <span>Payroll <strong style="color:#C41E2A">$${computeActivePayroll().toFixed(1)}M</strong>/$140M</span>
+            <span>Cash <strong style="color:#1D4ED8">$${state.franchise.cash.toFixed(1)}M</strong></span>
+            <span>Window <strong>${state.franchise.window}</strong></span>
+          </div>
+        </div>
+        <main class="vc-main">${renderScreenContent()}</main>
+      `;
+    }
+
+    function renderModalIfOpen() {
+      if (!state.dossierModalOpen || state.variant !== 'C' || state.screen !== 'roster') return '';
+      const p = getSelectedPlayer();
+      return `<div class="modal-backdrop" data-close-modal="1">
+        <div class="modal-box" onclick="event.stopPropagation()">
+          <div class="panel-head"><h2 class="panel-title disp">Player Dossier &amp; Training Camp</h2><button class="btn btn-xs btn-red" data-close-modal="1">Close ✕</button></div>
+          <div class="panel-body">${renderDossierBody(p)}</div>
+        </div>
+      </div>`;
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      if (state.variant === 'A') app.innerHTML = renderShellA();
+      else if (state.variant === 'B') app.innerHTML = renderShellB();
+      else app.innerHTML = renderShellC();
+      const modalHtml = renderModalIfOpen();
+      if (modalHtml) app.insertAdjacentHTML('beforeend', modalHtml);
+
+      const meta = VARIANTS.find(x => x.key === state.variant);
+      document.getElementById('sw-label').textContent = `${meta.key} · ${meta.name}`;
+      if (state.screen === 'match') updateCourtVisuals();
+      syncUrl();
+    }
+
+    /* =====================================================================
+       EVENT DELEGATION
+       ===================================================================== */
+    function switchVariant(delta) {
+      const idx = VARIANTS.findIndex(x => x.key === state.variant);
+      const next = VARIANTS[(idx + delta + VARIANTS.length) % VARIANTS.length];
+      state.variant = next.key;
+      state.dossierModalOpen = false;
+      render();
+      showToast(`Variant ${next.key} · ${next.name}`);
+    }
+
+    document.getElementById('sw-prev').addEventListener('click', () => switchVariant(-1));
+    document.getElementById('sw-next').addEventListener('click', () => switchVariant(1));
+
+    document.addEventListener('keydown', e => {
+      const tag = (e.target && e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); switchVariant(-1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); switchVariant(1); }
+    });
+
+    const app = document.getElementById('app');
+    app.addEventListener('click', e => {
+      const go = e.target.closest('[data-go-screen]');
+      if (go) { state.screen = go.getAttribute('data-go-screen'); state.dossierModalOpen = false; render(); return; }
+
+      const stub = e.target.closest('[data-stub]');
+      if (stub) { showToast(stub.getAttribute('data-stub')); }
+
+      const fo = e.target.closest('[data-fo-tab]');
+      if (fo) { state.foTab = fo.getAttribute('data-fo-tab'); render(); return; }
+
+      const rcat = e.target.closest('[data-rcat]');
+      if (rcat) { state.rosterCat = rcat.getAttribute('data-rcat'); render(); return; }
+
+      const sort = e.target.closest('[data-sort]');
+      if (sort) {
+        const col = sort.getAttribute('data-sort');
+        state.rosterSort = { col, dir: state.rosterSort.col === col ? -state.rosterSort.dir : -1 };
+        render(); return;
+      }
+
+      const selPid = e.target.closest('[data-sel-pid]');
+      if (selPid) { state.selectedPlayerId = selPid.getAttribute('data-sel-pid'); render(); return; }
+
+      const openMod = e.target.closest('[data-open-modal]');
+      if (openMod) { state.selectedPlayerId = openMod.getAttribute('data-open-modal'); state.dossierModalOpen = true; render(); return; }
+
+      const closeMod = e.target.closest('[data-close-modal]');
+      if (closeMod) { state.dossierModalOpen = false; render(); return; }
+
+      const dtd = e.target.closest('[data-dtd]');
+      if (dtd) { state.dayToDayDecision = dtd.getAttribute('data-dtd'); render(); showToast(state.dayToDayDecision==='rest'?'Day-to-Day plan: Rest':'Day-to-Day plan: Play Hurt (−13% rating)'); return; }
+
+      const calDay = e.target.closest('[data-cal-day]');
+      if (calDay) { state.calSelectedDay = Number(calDay.getAttribute('data-cal-day')); render(); return; }
+
+      const spAttr = e.target.closest('[data-spend-attr]');
+      if (spAttr) {
+        const p = state.players.find(x => x.id === spAttr.getAttribute('data-pid'));
+        const k = spAttr.getAttribute('data-spend-attr');
+        const cost = p.attrs[k] >= 85 ? 2 : 1;
+        if (p && p.tp >= cost && p.attrs[k] < 99) {
+          p.attrs[k]++;
+          p.tp -= cost;
+          p.ovr = Math.min(99, p.ovr + (p.attrs[k] % 4 === 0 ? 1 : 0));
+          render(); showToast(`${p.name}: +1 Attribute (${cost} pt spent)`);
+        }
+        return;
+      }
+
+      const progG = e.target.closest('[data-prog-goal]');
+      if (progG) {
+        const p = state.players.find(x => x.id === progG.getAttribute('data-prog-goal'));
+        if (p && p.tp > 0 && p.trainProg < p.trainCost) {
+          p.tp--; p.trainProg++;
+          render(); showToast(p.trainProg >= p.trainCost ? `${p.name} unlocked ${p.trainGoalTarget}!` : `${p.name}: +1 partial progress (${p.trainProg}/${p.trainCost})`);
+        }
+        return;
+      }
+
+      const autoA = e.target.closest('[data-auto-alloc]');
+      if (autoA) {
+        const p = state.players.find(x => x.id === autoA.getAttribute('data-auto-alloc'));
+        if (p && p.tp > 0) {
+          const spent = p.tp;
+          p.attrs.tp = Math.min(99, p.attrs.tp + Math.ceil(spent / 2));
+          p.attrs.oiq = Math.min(99, p.attrs.oiq + Math.floor(spent / 2));
+          p.tp = 0;
+          render(); showToast(`Auto-Allocated ${spent} TP by Playstyle (${p.style})`);
+        }
+        return;
+      }
+
+      // Finances
+      const stretch = e.target.closest('[data-toggle-stretch]');
+      if (stretch) { state.franchise.deadCapStretched = !state.franchise.deadCapStretched; render(); showToast(state.franchise.deadCapStretched ? 'Dead Cap stretched across 2× seasons' : 'Restored original Dead Cap schedule'); return; }
+
+      const invUpk = e.target.closest('[data-inv-upkeep]');
+      if (invUpk) {
+        const inv = state.investments.find(x => x.id === invUpk.getAttribute('data-inv-upkeep'));
+        const d = Number(invUpk.getAttribute('data-delta'));
+        inv.upkeepTier = Math.max(1, Math.min(inv.lvl, inv.upkeepTier + d));
+        render(); return;
+      }
+      const invUpg = e.target.closest('[data-inv-upgrade]');
+      if (invUpg) {
+        const inv = state.investments.find(x => x.id === invUpg.getAttribute('data-inv-upgrade'));
+        if (inv && inv.lvl < 5 && state.franchise.cash >= inv.upgradeCost) {
+          state.franchise.cash = +(state.franchise.cash - inv.upgradeCost).toFixed(1);
+          inv.lvl++; inv.upkeepTier = inv.lvl; inv.upgradeCost = +(inv.upgradeCost * 1.4).toFixed(1);
+          render(); showToast(`${inv.name} upgraded to Lv. ${inv.lvl}!`);
+        }
+        return;
+      }
+
+      // Trade Machine
+      const trOut = e.target.closest('[data-tr-out]');
+      if (trOut) {
+        const id = trOut.getAttribute('data-tr-out');
+        state.trade.outPlayers = state.trade.outPlayers.includes(id) ? state.trade.outPlayers.filter(x=>x!==id) : [...state.trade.outPlayers, id];
+        state.trade.lastResult = null; render(); return;
+      }
+      const trIn = e.target.closest('[data-tr-in]');
+      if (trIn) {
+        const id = trIn.getAttribute('data-tr-in');
+        state.trade.inPlayers = state.trade.inPlayers.includes(id) ? state.trade.inPlayers.filter(x=>x!==id) : [...state.trade.inPlayers, id];
+        state.trade.lastResult = null; render(); return;
+      }
+      const trOp = e.target.closest('[data-tr-opick]');
+      if (trOp) {
+        const pk = trOp.getAttribute('data-tr-opick');
+        state.trade.outPicks = state.trade.outPicks.includes(pk) ? state.trade.outPicks.filter(x=>x!==pk) : [...state.trade.outPicks, pk];
+        state.trade.lastResult = null; render(); return;
+      }
+      const trIp = e.target.closest('[data-tr-ipick]');
+      if (trIp) {
+        const pk = trIp.getAttribute('data-tr-ipick');
+        state.trade.inPicks = state.trade.inPicks.includes(pk) ? state.trade.inPicks.filter(x=>x!==pk) : [...state.trade.inPicks, pk];
+        state.trade.lastResult = null; render(); return;
+      }
+      if (e.target.closest('[data-tr-clear]')) {
+        state.trade.outPlayers = []; state.trade.inPlayers = []; state.trade.outPicks = []; state.trade.inPicks = []; state.trade.outCash = 0; state.trade.lastResult = null;
+        render(); return;
+      }
+      if (e.target.closest('[data-tr-submit]')) {
+        const valOut = state.trade.outPlayers.length * 10 + state.trade.outPicks.length * 9 + state.trade.outCash;
+        const valIn = state.trade.inPlayers.length * 12 + state.trade.inPicks.length * 9;
+        const ok = valOut >= valIn * 1.06;
+        state.trade.lastResult = ok
+          ? { ok: true, msg: 'Value clears our +6% AI margin and fits our Competitive Window.' }
+          : { ok: false, msg: 'Not enough future value for our rebuilding window — add a protected-free Draft Pick or Cash.' };
+        render(); return;
+      }
+
+      // Free Agency
+      const faSel = e.target.closest('[data-fa-sel]');
+      if (faSel) { state.faBidDraft.playerId = faSel.getAttribute('data-fa-sel'); const f = state.faMarket.find(x=>x.id===state.faBidDraft.playerId); state.faBidDraft.salary = f.ask; render(); return; }
+      const faYrs = e.target.closest('[data-fa-yrs]');
+      if (faYrs) { state.faBidDraft.yrs = Number(faYrs.getAttribute('data-fa-yrs')); render(); return; }
+      const faSub = e.target.closest('[data-fa-submit]');
+      if (faSub) {
+        const f = state.faMarket.find(x => x.id === faSub.getAttribute('data-fa-submit'));
+        f.myBid = { sal: state.faBidDraft.salary, yrs: state.faBidDraft.yrs };
+        f.feedback = state.faBidDraft.salary >= f.ask ? 'Strong offer — leaning toward Seattle!' : 'Slightly below market — consider raising salary or length.';
+        render(); showToast(`Submitted bid to ${f.name}`); return;
+      }
+      if (e.target.closest('[data-fa-advance]')) {
+        state.faDay = state.faDay < 6 ? state.faDay + 1 : 1;
+        render(); showToast(`Free Agency advanced to Day ${state.faDay} of 6`); return;
+      }
+
+      // Draft Workouts
+      const wk = e.target.closest('[data-workout]');
+      if (wk) {
+        const d = state.draftProspects.find(x => x.id === wk.getAttribute('data-workout'));
+        if (d && !d.worked) {
+          if (state.franchise.workoutSlots > 0) state.franchise.workoutSlots--;
+          else if (state.franchise.cash >= 1.5) state.franchise.cash = +(state.franchise.cash - 1.5).toFixed(1);
+          else { showToast('Not enough Cash for extra Pre-Draft Workout'); return; }
+          d.worked = true;
+          d.potRange = [d.potRange[0]+3, d.potRange[1]-2];
+          d.tpRange = [d.tpRange[0]+4, d.tpRange[1]-4];
+          d.defRange = [d.defRange[0]+4, d.defRange[1]-4];
+          d.athRange = [d.athRange[0]+4, d.athRange[1]-3];
+          d.innateTrait = d.id === 'd1' ? 'Rare Innate Trait: Lockdown Defender' : 'No Innate Trait';
+          render(); showToast(`Pre-Draft Workout complete: ${d.name} fog narrowed`);
+        }
+        return;
+      }
+
+      // Tactics
+      const tacSch = e.target.closest('[data-tac-scheme]');
+      if (tacSch) {
+        if (tacSch.getAttribute('data-tac-scheme') === 'off') state.tactics.offScheme = tacSch.getAttribute('data-val');
+        else state.tactics.defScheme = tacSch.getAttribute('data-val');
+        render(); showToast('Scheme updated (emerges purely from roster Attributes)'); return;
+      }
+      const tacDial = e.target.closest('[data-tac-dial]');
+      if (tacDial) { state.tactics[tacDial.getAttribute('data-tac-dial')] = tacDial.getAttribute('data-val'); render(); return; }
+      const minD = e.target.closest('[data-min-delta]');
+      if (minD) {
+        const p = state.players.find(x => x.id === minD.getAttribute('data-min-delta'));
+        p.targetMin = Math.max(0, Math.min(42, p.targetMin + Number(minD.getAttribute('data-delta'))));
+        render(); return;
+      }
+
+      // Match Viewer Controls
+      if (e.target.closest('[data-m-play]')) { state.match.playing = !state.match.playing; render(); return; }
+      if (e.target.closest('[data-m-step]')) {
+        state.match.playing = false; state.match.beatProg = 0;
+        const sc = SCENARIOS[state.match.scenarioIdx];
+        state.match.beatIdx = (state.match.beatIdx + 1) % sc.beats.length;
+        render(); return;
+      }
+      const spBtn = e.target.closest('[data-m-speed]');
+      if (spBtn) { state.match.speed = Number(spBtn.getAttribute('data-m-speed')); render(); return; }
+      const ovBtn = e.target.closest('[data-m-ov]');
+      if (ovBtn) { state.match.overlays = ovBtn.getAttribute('data-m-ov'); render(); return; }
+      const scBtn = e.target.closest('[data-m-sc]');
+      if (scBtn) { state.match.scenarioIdx = Number(scBtn.getAttribute('data-m-sc')); state.match.beatIdx = 0; state.match.beatProg = 0; state.match.timeoutActive = false; render(); return; }
+      const bStep = e.target.closest('[data-beat-idx]');
+      if (bStep) { state.match.playing = false; state.match.beatIdx = Number(bStep.getAttribute('data-beat-idx')); state.match.beatProg = 0; render(); return; }
+      if (e.target.closest('[data-m-timeout]')) {
+        if (state.match.timeoutsLeft > 0) {
+          state.match.timeoutsLeft--;
+          state.match.timeoutsLast3 = Math.max(0, state.match.timeoutsLast3 - 1);
+          state.match.timeoutActive = true;
+          state.match.playing = false;
+          state.match.onCourtIds.forEach(id => { state.match.stamina[id] = Math.min(100, (state.match.stamina[id] ?? 80) + 7); });
+          if (state.match.queuedSub) applyQueuedSub();
+          state.match.pbp.unshift({ t: '0:24', q: 'Q4', team: 'SEA', txt: 'TIMEOUT Cascade: Streak reset, +7% stamina, half-court advance, +0.08 ATO queued.' });
+          render();
+        }
+        return;
+      }
+      if (e.target.closest('[data-to-resume]')) {
+        state.match.timeoutActive = false;
+        state.match.scenarioIdx = 4; // Clutch Timeout ATO
+        state.match.beatIdx = 0;
+        state.match.beatProg = 0;
+        state.match.playing = true;
+        render(); showToast('Running Clutch Timeout ATO (+0.08 log-odds)'); return;
+      }
+      if (e.target.closest('[data-m-autosub]')) { state.match.autoSubs = !state.match.autoSubs; render(); return; }
+      const egC = e.target.closest('[data-eg-cycle]');
+      if (egC) {
+        const k = egC.getAttribute('data-eg-cycle');
+        const order = ['Auto', 'On', 'Off'];
+        state.match.endgame[k] = order[(order.indexOf(state.match.endgame[k]) + 1) % 3];
+        render(); return;
+      }
+      const rTab = e.target.closest('[data-m-rtab]');
+      if (rTab) { state.match.rightTab = rTab.getAttribute('data-m-rtab'); render(); return; }
+      const qSub = e.target.closest('[data-queue-sub]');
+      if (qSub) {
+        state.match.queuedSub = { outId: state.match.onCourtIds[4], inId: qSub.getAttribute('data-queue-sub') };
+        render(); showToast('Sub queued — executes on next dead ball / Timeout'); return;
+      }
+    });
+
+    app.addEventListener('change', e => {
+      if (e.target.matches('[data-trade-partner]')) {
+        state.trade.partner = e.target.value; state.trade.inPlayers = []; state.trade.inPicks = []; state.trade.lastResult = null; render();
+      } else if (e.target.matches('[data-tac-off]')) {
+        state.tactics.offScheme = e.target.value; showToast('Offensive Scheme queued for next Possession');
+      } else if (e.target.matches('[data-tac-def]')) {
+        state.tactics.defScheme = e.target.value; showToast('Defensive Scheme queued for next Possession');
+      } else if (e.target.matches('[data-tac-goto]')) {
+        state.tactics.goTo = e.target.value;
+      } else if (e.target.matches('[data-tac-m1]')) {
+        state.tactics.matchup1 = e.target.value;
+      } else if (e.target.matches('[data-tac-m2]')) {
+        state.tactics.matchup2 = e.target.value;
+      } else if (e.target.matches('[data-closing-toggle]')) {
+        const p = state.players.find(x => x.id === e.target.getAttribute('data-closing-toggle'));
+        if (p) p.closing = e.target.checked;
+      }
+    });
+
+    app.addEventListener('input', e => {
+      if (e.target.matches('[data-tr-cash]')) {
+        state.trade.outCash = Number(e.target.value); render();
+      } else if (e.target.matches('[data-fa-sal]')) {
+        state.faBidDraft.salary = Number(e.target.value); render();
+      }
+    });
+
+    render();
+    rafId = requestAnimationFrame(tickChoreography);
+  })();
+  </script>
+</body>
+</html>
