@@ -189,3 +189,21 @@ _Avoid_: Bird Window, Retention Period
 **Pre-Draft Workout**:
 A limited pre-Draft evaluation slot used to narrow a Draft Class prospect's Attribute and Potential ranges and reveal innate Traits.
 _Avoid_: Scout Visit, Combine Session
+
+### Match Simulation
+
+**Possession**:
+A single offensive turn by one Franchise ending in a made shot, a missed shot recovered by the defense, a turnover, or a free-throw trip.
+_Avoid_: Play, Turn, Sequence
+
+**Shot Quality**:
+The contextual difficulty of a shot attempt determined by court zone, defender openness, shot-clock pressure, and whether it is assisted or self-created.
+_Avoid_: Openness Score, Shot Difficulty, ESQ
+
+**Usage**:
+The share of a Franchise's offensive Possessions finished by a player through field-goal attempts, free-throw trips, or turnovers.
+_Avoid_: Touch Share, Ball Dominance, Shot Volume
+
+**Shot-Clock Phase**:
+The urgency window of a Possession (`Transition`, `Half-Court`, `Late Clock`, or `Desperation`) that governs tempo and late-clock shooting pressure.
+_Avoid_: Clock Bucket, Tempo State
