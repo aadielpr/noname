@@ -237,3 +237,13 @@ _Avoid_: Defensive Coverage, Defensive System
 **Timeout**:
 A limited mid-Match coaching stoppage that enables immediate substitutions and tactical adjustments, resets hot/cold shooting streaks, restores a burst of stamina, and advances the ball late in a Match.
 _Avoid_: Break, Pause
+
+### Persistence & Custom Content
+
+**League Pack**:
+An importable and exportable custom league definition file containing Franchises, Players, Contracts, and optional Draft Pick or rule configurations used to start a new League.
+_Avoid_: Roster File, Mod Pack, Custom Save
+
+**Snapshot**:
+A forked point-in-time backup copy of a League preserved so a Manager can revisit or branch from an earlier date without altering the original career.
+_Avoid_: Save Slot, Backup Save, Checkpoint
