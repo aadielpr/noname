@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/LiveMatchScene.unity
+    guid: e546a42eb5b5840a7a7f23aff03eb0a2
+  - enabled: 1
     path: Assets/Scenes/SmokeScene.unity
     guid: 29863db97074949e69afa3a80b578076
   m_configObjects:

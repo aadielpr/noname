@@ -1,0 +1,680 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using Frontcourt.Core.Domain;
+using Frontcourt.Core.Simulation;
+
+namespace Frontcourt.Core.Choreography
+{
+    public sealed class LiveScorebugSnapshot
+    {
+        public int Period { get; }
+        public int RegulationPeriods { get; }
+        public int ClockSecondsRemaining { get; }
+        public int ShotClockSecondsRemaining { get; }
+        public int HomeScore { get; }
+        public int AwayScore { get; }
+        public int HomePeriodFouls { get; }
+        public int AwayPeriodFouls { get; }
+        public int QuarterBonusFoulThreshold { get; }
+        public TimeoutBudget HomeTimeouts { get; }
+        public TimeoutBudget AwayTimeouts { get; }
+        public FranchiseSide OffenseSide { get; }
+        public bool IsComplete { get; }
+
+        public string PeriodLabel => Period <= RegulationPeriods
+            ? $"Q{Period}"
+            : (Period - RegulationPeriods == 1 ? "OT" : $"{Period - RegulationPeriods}OT");
+
+        public string ClockText => $"{ClockSecondsRemaining / 60}:{ClockSecondsRemaining % 60:D2}";
+        public string ShotClockText => $":{ShotClockSecondsRemaining:D2}";
+        public bool HomeInBonus => AwayPeriodFouls >= QuarterBonusFoulThreshold;
+        public bool AwayInBonus => HomePeriodFouls >= QuarterBonusFoulThreshold;
+
+        public LiveScorebugSnapshot(
+            int period,
+            int regulationPeriods,
+            int clockSecondsRemaining,
+            int shotClockSecondsRemaining,
+            int homeScore,
+            int awayScore,
+            int homePeriodFouls,
+            int awayPeriodFouls,
+            int quarterBonusFoulThreshold,
+            TimeoutBudget homeTimeouts,
+            TimeoutBudget awayTimeouts,
+            FranchiseSide offenseSide,
+            bool isComplete)
+        {
+            Period = period;
+            RegulationPeriods = regulationPeriods;
+            ClockSecondsRemaining = Math.Max(0, clockSecondsRemaining);
+            ShotClockSecondsRemaining = Math.Max(0, shotClockSecondsRemaining);
+            HomeScore = homeScore;
+            AwayScore = awayScore;
+            HomePeriodFouls = homePeriodFouls;
+            AwayPeriodFouls = awayPeriodFouls;
+            QuarterBonusFoulThreshold = quarterBonusFoulThreshold;
+            HomeTimeouts = homeTimeouts;
+            AwayTimeouts = awayTimeouts;
+            OffenseSide = offenseSide;
+            IsComplete = isComplete;
+        }
+
+        public LiveScorebugSnapshot WithClocks(int clockSecondsRemaining, int shotClockSecondsRemaining)
+        {
+            return new LiveScorebugSnapshot(
+                Period,
+                RegulationPeriods,
+                clockSecondsRemaining,
+                shotClockSecondsRemaining,
+                HomeScore,
+                AwayScore,
+                HomePeriodFouls,
+                AwayPeriodFouls,
+                QuarterBonusFoulThreshold,
+                HomeTimeouts,
+                AwayTimeouts,
+                OffenseSide,
+                IsComplete);
+        }
+    }
+
+    public sealed class PlayByPlayEntry
+    {
+        public int PossessionNumber { get; }
+        public FranchiseSide OffenseSide { get; }
+        public string Text { get; }
+        public int HomeScore { get; }
+        public int AwayScore { get; }
+        public int PointsScored { get; }
+        public string ScoreText { get; }
+
+        public PlayByPlayEntry(
+            int possessionNumber,
+            FranchiseSide offenseSide,
+            string text,
+            int homeScore,
+            int awayScore,
+            int pointsScored,
+            string scoreText)
+        {
+            PossessionNumber = possessionNumber;
+            OffenseSide = offenseSide;
+            Text = text ?? throw new ArgumentNullException(nameof(text));
+            HomeScore = homeScore;
+            AwayScore = awayScore;
+            PointsScored = pointsScored;
+            ScoreText = scoreText ?? throw new ArgumentNullException(nameof(scoreText));
+        }
+    }
+
+    public readonly struct LivePlayerFrame : IEquatable<LivePlayerFrame>
+    {
+        public string PlayerId { get; }
+        public FranchiseSide Side { get; }
+        public int JerseyNumber { get; }
+        public string PlayerName { get; }
+        public CourtPoint Position { get; }
+        public bool HasBall { get; }
+
+        public LivePlayerFrame(
+            string playerId,
+            FranchiseSide side,
+            int jerseyNumber,
+            string playerName,
+            CourtPoint position,
+            bool hasBall)
+        {
+            PlayerId = playerId ?? throw new ArgumentNullException(nameof(playerId));
+            Side = side;
+            JerseyNumber = jerseyNumber;
+            PlayerName = playerName ?? throw new ArgumentNullException(nameof(playerName));
+            Position = position;
+            HasBall = hasBall;
+        }
+
+        public bool Equals(LivePlayerFrame other)
+        {
+            return string.Equals(PlayerId, other.PlayerId, StringComparison.Ordinal)
+                && Side == other.Side
+                && JerseyNumber == other.JerseyNumber
+                && string.Equals(PlayerName, other.PlayerName, StringComparison.Ordinal)
+                && Position.Equals(other.Position)
+                && HasBall == other.HasBall;
+        }
+
+        public override bool Equals(object? obj)
+        {
+            return obj is LivePlayerFrame other && Equals(other);
+        }
+
+        public override int GetHashCode()
+        {
+            return HashCode.Combine(PlayerId, Side, JerseyNumber, PlayerName, Position, HasBall);
+        }
+    }
+
+    public sealed class LiveMatchFrame
+    {
+        public LiveScorebugSnapshot Scorebug { get; }
+        public IReadOnlyList<LivePlayerFrame> Players { get; }
+        public CourtPoint BallPosition { get; }
+        public double BallArcHeight { get; }
+        public string? BallCarrierPlayerId { get; }
+        public int PossessionNumber { get; }
+        public int BeatIndex { get; }
+        public ChoreographyBeatType BeatType { get; }
+        public double BeatProgress { get; }
+        public bool IsPaused { get; }
+        public double SpeedMultiplier { get; }
+
+        public LiveMatchFrame(
+            LiveScorebugSnapshot scorebug,
+            IEnumerable<LivePlayerFrame> players,
+            CourtPoint ballPosition,
+            double ballArcHeight,
+            string? ballCarrierPlayerId,
+            int possessionNumber,
+            int beatIndex,
+            ChoreographyBeatType beatType,
+            double beatProgress,
+            bool isPaused,
+            double speedMultiplier)
+        {
+            Scorebug = scorebug ?? throw new ArgumentNullException(nameof(scorebug));
+            if (players == null)
+            {
+                throw new ArgumentNullException(nameof(players));
+            }
+
+            Players = new ReadOnlyCollection<LivePlayerFrame>(new List<LivePlayerFrame>(players));
+            BallPosition = ballPosition;
+            BallArcHeight = ballArcHeight;
+            BallCarrierPlayerId = ballCarrierPlayerId;
+            PossessionNumber = possessionNumber;
+            BeatIndex = beatIndex;
+            BeatType = beatType;
+            BeatProgress = beatProgress;
+            IsPaused = isPaused;
+            SpeedMultiplier = speedMultiplier;
+        }
+    }
+
+    public sealed class LiveMatchAdvanceResult
+    {
+        public static readonly IReadOnlyList<PlayByPlayEntry> EmptyEntries =
+            new ReadOnlyCollection<PlayByPlayEntry>(Array.Empty<PlayByPlayEntry>());
+
+        public LiveMatchFrame Frame { get; }
+        public IReadOnlyList<PlayByPlayEntry> NewlyCompletedEntries { get; }
+
+        public LiveMatchAdvanceResult(LiveMatchFrame frame, IReadOnlyList<PlayByPlayEntry> newlyCompletedEntries)
+        {
+            Frame = frame ?? throw new ArgumentNullException(nameof(frame));
+            NewlyCompletedEntries = newlyCompletedEntries ?? throw new ArgumentNullException(nameof(newlyCompletedEntries));
+        }
+    }
+
+    public sealed class LiveMatchPlayback
+    {
+        private static readonly CourtPoint CenterCourt = new CourtPoint(0.50, 0.50);
+
+        private static readonly CourtPoint[] HomeTipOffSlots =
+        {
+            new CourtPoint(0.46, 0.50),
+            new CourtPoint(0.36, 0.30),
+            new CourtPoint(0.36, 0.70),
+            new CourtPoint(0.24, 0.38),
+            new CourtPoint(0.24, 0.62)
+        };
+
+        private static readonly CourtPoint[] AwayTipOffSlots =
+        {
+            new CourtPoint(0.54, 0.50),
+            new CourtPoint(0.64, 0.30),
+            new CourtPoint(0.64, 0.70),
+            new CourtPoint(0.76, 0.38),
+            new CourtPoint(0.76, 0.62)
+        };
+
+        private readonly MatchSimulator _simulator;
+        private readonly ChoreographyBuilder _choreographyBuilder;
+        private readonly ulong _cosmeticSeed;
+        private readonly Dictionary<string, Player> _playersById;
+        private readonly List<PlayByPlayEntry> _playByPlayLog = new List<PlayByPlayEntry>();
+        private readonly ReadOnlyCollection<PlayByPlayEntry> _readOnlyPlayByPlayLog;
+        private readonly Dictionary<string, CourtPoint> _previousPositionsByPlayerId =
+            new Dictionary<string, CourtPoint>(StringComparer.Ordinal);
+
+        private bool _isPaused;
+        private double _speedMultiplier = 1.0;
+        private bool _isComplete;
+
+        private LiveScorebugSnapshot _committedScorebug;
+        private LiveScorebugSnapshot? _prePossessionScorebug;
+        private LiveScorebugSnapshot? _postPossessionScorebug;
+        private PossessionResult? _activePossession;
+        private PossessionChoreography? _activeChoreography;
+        private int _activeBeatIndex;
+        private double _beatElapsedSeconds;
+        private double _possessionElapsedSeconds;
+        private double _totalPossessionDurationSeconds;
+        private CourtPoint _previousBallPosition = CenterCourt;
+        private LiveMatchFrame _currentFrame;
+
+        public MatchSimulator Simulator => _simulator;
+        public bool IsPaused => _isPaused;
+        public double SpeedMultiplier => _speedMultiplier;
+        public bool IsComplete => _isComplete;
+        public LiveMatchFrame CurrentFrame => _currentFrame;
+        public IReadOnlyList<PlayByPlayEntry> PlayByPlayLog => _readOnlyPlayByPlayLog;
+
+        public LiveMatchPlayback(
+            MatchSimulator simulator,
+            ChoreographyBuilder choreographyBuilder,
+            ulong cosmeticSeed)
+        {
+            _simulator = simulator ?? throw new ArgumentNullException(nameof(simulator));
+            _choreographyBuilder = choreographyBuilder ?? throw new ArgumentNullException(nameof(choreographyBuilder));
+            _cosmeticSeed = cosmeticSeed;
+            _readOnlyPlayByPlayLog = new ReadOnlyCollection<PlayByPlayEntry>(_playByPlayLog);
+            _playersById = IndexPlayers(_simulator.CurrentMatch.HomeFranchise, _simulator.CurrentMatch.AwayFranchise);
+
+            _committedScorebug = CaptureScorebug(_simulator.CurrentMatch);
+            _isComplete = _committedScorebug.IsComplete;
+            _currentFrame = BuildInitialFrame(_simulator.CurrentMatch, _committedScorebug);
+            SnapshotFramePositions(_currentFrame);
+        }
+
+        public void SetPaused(bool paused)
+        {
+            _isPaused = paused;
+            _currentFrame = WithPlaybackFlags(_currentFrame);
+        }
+
+        public bool TogglePause()
+        {
+            SetPaused(!_isPaused);
+            return _isPaused;
+        }
+
+        public void SetSpeed(double speedMultiplier)
+        {
+            if (double.IsNaN(speedMultiplier) || double.IsInfinity(speedMultiplier) || speedMultiplier <= 0.0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(speedMultiplier), "Playback speed must be positive and finite.");
+            }
+
+            _speedMultiplier = speedMultiplier;
+            _currentFrame = WithPlaybackFlags(_currentFrame);
+        }
+
+        public LiveMatchAdvanceResult Advance(double deltaSeconds)
+        {
+            if (double.IsNaN(deltaSeconds) || double.IsInfinity(deltaSeconds) || deltaSeconds < 0.0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(deltaSeconds), "Delta time must be non-negative and finite.");
+            }
+
+            if (_isPaused || _isComplete || deltaSeconds == 0.0)
+            {
+                _currentFrame = WithPlaybackFlags(_currentFrame);
+                return new LiveMatchAdvanceResult(_currentFrame, LiveMatchAdvanceResult.EmptyEntries);
+            }
+
+            var remaining = deltaSeconds * _speedMultiplier;
+            List<PlayByPlayEntry>? newlyCompleted = null;
+
+            while (remaining > 0.0)
+            {
+                if (_activeChoreography == null)
+                {
+                    if (_simulator.CurrentMatch.IsComplete)
+                    {
+                        _committedScorebug = CaptureScorebug(_simulator.CurrentMatch);
+                        _isComplete = true;
+                        break;
+                    }
+
+                    StartNextPossession();
+                }
+
+                var beats = _activeChoreography!.Beats;
+                var beat = beats[_activeBeatIndex];
+                var timeLeftInBeat = Math.Max(0.0, beat.DurationSeconds - _beatElapsedSeconds);
+
+                if (remaining >= timeLeftInBeat)
+                {
+                    remaining -= timeLeftInBeat;
+                    _possessionElapsedSeconds += timeLeftInBeat;
+                    SnapshotBeatPositions(beat);
+                    _activeBeatIndex++;
+                    _beatElapsedSeconds = 0.0;
+
+                    if (_activeBeatIndex >= beats.Count)
+                    {
+                        var completedEntry = CompleteActivePossession(beat);
+                        newlyCompleted ??= new List<PlayByPlayEntry>();
+                        newlyCompleted.Add(completedEntry);
+
+                        if (_isComplete)
+                        {
+                            break;
+                        }
+                    }
+                }
+                else
+                {
+                    _beatElapsedSeconds += remaining;
+                    _possessionElapsedSeconds += remaining;
+                    remaining = 0.0;
+                }
+            }
+
+            if (_activeChoreography != null && _activePossession != null && _prePossessionScorebug != null)
+            {
+                _currentFrame = BuildActiveFrame();
+            }
+            else
+            {
+                _currentFrame = new LiveMatchFrame(
+                    _committedScorebug,
+                    _currentFrame.Players,
+                    _currentFrame.BallPosition,
+                    0.0,
+                    _currentFrame.BallCarrierPlayerId,
+                    _currentFrame.PossessionNumber,
+                    _currentFrame.BeatIndex,
+                    _currentFrame.BeatType,
+                    1.0,
+                    _isPaused,
+                    _speedMultiplier);
+            }
+
+            IReadOnlyList<PlayByPlayEntry> completed = newlyCompleted != null
+                ? new ReadOnlyCollection<PlayByPlayEntry>(newlyCompleted)
+                : LiveMatchAdvanceResult.EmptyEntries;
+
+            return new LiveMatchAdvanceResult(_currentFrame, completed);
+        }
+
+        private void StartNextPossession()
+        {
+            SnapshotFramePositions(_currentFrame);
+            _prePossessionScorebug = CaptureScorebug(_simulator.CurrentMatch);
+            _activePossession = _simulator.StepPossession();
+            _postPossessionScorebug = CaptureScorebug(_simulator.CurrentMatch);
+            _activeChoreography = _choreographyBuilder.Build(_activePossession, _cosmeticSeed);
+            _activeBeatIndex = 0;
+            _beatElapsedSeconds = 0.0;
+            _possessionElapsedSeconds = 0.0;
+
+            var total = 0.0;
+            for (var i = 0; i < _activeChoreography.Beats.Count; i++)
+            {
+                total += _activeChoreography.Beats[i].DurationSeconds;
+            }
+
+            _totalPossessionDurationSeconds = total > 0.0 ? total : 1.0;
+        }
+
+        private PlayByPlayEntry CompleteActivePossession(ChoreographyBeat finalBeat)
+        {
+            var possession = _activePossession!;
+            var postScorebug = _postPossessionScorebug!;
+            var match = _simulator.CurrentMatch;
+
+            _committedScorebug = postScorebug;
+            var scoreText = $"{match.HomeFranchise.Abbreviation} {possession.HomeScore} - {possession.AwayScore} {match.AwayFranchise.Abbreviation}";
+            var entry = new PlayByPlayEntry(
+                possession.PossessionNumber,
+                possession.OffenseSide,
+                possession.PlayByPlayText,
+                possession.HomeScore,
+                possession.AwayScore,
+                possession.PointsScored,
+                scoreText);
+            _playByPlayLog.Add(entry);
+
+            var finalPlayers = BuildPlayerFrames(finalBeat.Players, finalBeat.BallCarrierPlayerId, 1.0);
+            _currentFrame = new LiveMatchFrame(
+                _committedScorebug,
+                finalPlayers,
+                finalBeat.BallPosition,
+                0.0,
+                finalBeat.BallCarrierPlayerId,
+                possession.PossessionNumber,
+                _activeChoreography!.Beats.Count - 1,
+                finalBeat.BeatType,
+                1.0,
+                _isPaused,
+                _speedMultiplier);
+
+            _isComplete = postScorebug.IsComplete;
+            _activePossession = null;
+            _activeChoreography = null;
+            _prePossessionScorebug = null;
+            _postPossessionScorebug = null;
+            _activeBeatIndex = 0;
+            _beatElapsedSeconds = 0.0;
+            _possessionElapsedSeconds = 0.0;
+
+            return entry;
+        }
+
+        private LiveMatchFrame BuildInitialFrame(Match match, LiveScorebugSnapshot scorebug)
+        {
+            var players = new List<LivePlayerFrame>(Lineup.RequiredSize * 2);
+
+            for (var i = 0; i < match.HomeLineup.PlayerIds.Count; i++)
+            {
+                var p = _playersById[match.HomeLineup.PlayerIds[i]];
+                players.Add(new LivePlayerFrame(p.Id, FranchiseSide.Home, p.JerseyNumber, p.Name, HomeTipOffSlots[i], hasBall: false));
+            }
+
+            for (var i = 0; i < match.AwayLineup.PlayerIds.Count; i++)
+            {
+                var p = _playersById[match.AwayLineup.PlayerIds[i]];
+                players.Add(new LivePlayerFrame(p.Id, FranchiseSide.Away, p.JerseyNumber, p.Name, AwayTipOffSlots[i], hasBall: false));
+            }
+
+            return new LiveMatchFrame(
+                scorebug,
+                players,
+                CenterCourt,
+                0.0,
+                null,
+                0,
+                0,
+                ChoreographyBeatType.Inbound,
+                0.0,
+                _isPaused,
+                _speedMultiplier);
+        }
+
+        private LiveMatchFrame BuildActiveFrame()
+        {
+            var beat = _activeChoreography!.Beats[_activeBeatIndex];
+            var rawT = Clamp01(_beatElapsedSeconds / beat.DurationSeconds);
+            var easedT = EaseOutCubic(rawT);
+
+            var players = BuildPlayerFrames(beat.Players, beat.BallCarrierPlayerId, easedT);
+            var ballT = IsAirborneBeat(beat.BeatType) ? rawT : easedT;
+            var ballPos = LerpPoint(_previousBallPosition, beat.BallPosition, ballT);
+            var ballArcHeight = ComputeBallArcHeight(beat.BeatType, rawT);
+
+            var possFraction = Clamp01(_possessionElapsedSeconds / _totalPossessionDurationSeconds);
+            var elapsedClock = (int)Math.Round(possFraction * _activePossession!.ClockElapsedSeconds);
+            var displayClock = Math.Max(_activePossession.ClockSecondsAfter, _activePossession.ClockSecondsBefore - elapsedClock);
+            var displayShotClock = Math.Max(0, _prePossessionScorebug!.ShotClockSecondsRemaining - elapsedClock);
+            var displayScorebug = _prePossessionScorebug.WithClocks(displayClock, displayShotClock);
+
+            return new LiveMatchFrame(
+                displayScorebug,
+                players,
+                ballPos,
+                ballArcHeight,
+                beat.BallCarrierPlayerId,
+                _activePossession.PossessionNumber,
+                _activeBeatIndex,
+                beat.BeatType,
+                rawT,
+                _isPaused,
+                _speedMultiplier);
+        }
+
+        private List<LivePlayerFrame> BuildPlayerFrames(
+            IReadOnlyList<PlayerCourtPosition> targetPlayers,
+            string? ballCarrierPlayerId,
+            double easedT)
+        {
+            var frames = new List<LivePlayerFrame>(targetPlayers.Count);
+            for (var i = 0; i < targetPlayers.Count; i++)
+            {
+                var target = targetPlayers[i];
+                var meta = _playersById[target.PlayerId];
+                var startPos = _previousPositionsByPlayerId.TryGetValue(target.PlayerId, out var prev)
+                    ? prev
+                    : new CourtPoint(target.Position.X, 0.04);
+                var pos = LerpPoint(startPos, target.Position, easedT);
+                var hasBall = ballCarrierPlayerId != null &&
+                    string.Equals(target.PlayerId, ballCarrierPlayerId, StringComparison.Ordinal);
+
+                frames.Add(new LivePlayerFrame(
+                    target.PlayerId,
+                    target.Side,
+                    meta.JerseyNumber,
+                    meta.Name,
+                    pos,
+                    hasBall));
+            }
+
+            return frames;
+        }
+
+        private LiveMatchFrame WithPlaybackFlags(LiveMatchFrame frame)
+        {
+            return new LiveMatchFrame(
+                frame.Scorebug,
+                frame.Players,
+                frame.BallPosition,
+                frame.BallArcHeight,
+                frame.BallCarrierPlayerId,
+                frame.PossessionNumber,
+                frame.BeatIndex,
+                frame.BeatType,
+                frame.BeatProgress,
+                _isPaused,
+                _speedMultiplier);
+        }
+
+        private void SnapshotFramePositions(LiveMatchFrame frame)
+        {
+            _previousPositionsByPlayerId.Clear();
+            for (var i = 0; i < frame.Players.Count; i++)
+            {
+                var p = frame.Players[i];
+                _previousPositionsByPlayerId[p.PlayerId] = p.Position;
+            }
+
+            _previousBallPosition = frame.BallPosition;
+        }
+
+        private void SnapshotBeatPositions(ChoreographyBeat beat)
+        {
+            _previousPositionsByPlayerId.Clear();
+            for (var i = 0; i < beat.Players.Count; i++)
+            {
+                var p = beat.Players[i];
+                _previousPositionsByPlayerId[p.PlayerId] = p.Position;
+            }
+
+            _previousBallPosition = beat.BallPosition;
+        }
+
+        private static LiveScorebugSnapshot CaptureScorebug(Match match)
+        {
+            return new LiveScorebugSnapshot(
+                match.Period,
+                match.Config.RegulationPeriods,
+                match.ClockSecondsRemaining,
+                match.ShotClockSecondsRemaining,
+                match.BoxScore.Home.Points,
+                match.BoxScore.Away.Points,
+                match.HomePeriodFouls,
+                match.AwayPeriodFouls,
+                match.Config.QuarterBonusFoulThreshold,
+                match.HomeTimeouts,
+                match.AwayTimeouts,
+                match.OffenseSide,
+                match.IsComplete);
+        }
+
+        private static Dictionary<string, Player> IndexPlayers(Franchise home, Franchise away)
+        {
+            var dict = new Dictionary<string, Player>(
+                home.Roster.Players.Count + away.Roster.Players.Count,
+                StringComparer.Ordinal);
+
+            for (var i = 0; i < home.Roster.Players.Count; i++)
+            {
+                var p = home.Roster.Players[i];
+                dict[p.Id] = p;
+            }
+
+            for (var i = 0; i < away.Roster.Players.Count; i++)
+            {
+                var p = away.Roster.Players[i];
+                dict[p.Id] = p;
+            }
+
+            return dict;
+        }
+
+        private static bool IsAirborneBeat(ChoreographyBeatType beatType)
+        {
+            return beatType == ChoreographyBeatType.Pass || beatType == ChoreographyBeatType.Shot;
+        }
+
+        private static double ComputeBallArcHeight(ChoreographyBeatType beatType, double rawT)
+        {
+            var parabola = 4.0 * rawT * (1.0 - rawT);
+            switch (beatType)
+            {
+                case ChoreographyBeatType.Shot:
+                    return parabola;
+                case ChoreographyBeatType.Pass:
+                    return 0.35 * parabola;
+                default:
+                    return 0.0;
+            }
+        }
+
+        private static CourtPoint LerpPoint(CourtPoint a, CourtPoint b, double t)
+        {
+            return new CourtPoint(a.X + ((b.X - a.X) * t), a.Y + ((b.Y - a.Y) * t));
+        }
+
+        private static double EaseOutCubic(double t)
+        {
+            var inv = 1.0 - t;
+            return 1.0 - (inv * inv * inv);
+        }
+
+        private static double Clamp01(double value)
+        {
+            if (value < 0.0)
+            {
+                return 0.0;
+            }
+
+            if (value > 1.0)
+            {
+                return 1.0;
+            }
+
+            return value;
+        }
+    }
+}

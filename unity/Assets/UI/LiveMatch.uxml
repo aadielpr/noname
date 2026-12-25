@@ -1,0 +1,96 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+  <Style src="LiveMatch.uss" />
+  <ui:VisualElement name="root" class="root">
+    <!-- Top ESPN Studio Desk Scorebug -->
+    <ui:VisualElement name="scorebug" class="scorebug">
+      <ui:VisualElement name="away-side" class="sb-side sb-side--away">
+        <ui:VisualElement name="away-badge" class="team-badge team-badge--away">
+          <ui:Label name="away-abbr-label" class="team-badge-text" text="RYL" />
+        </ui:VisualElement>
+        <ui:VisualElement class="sb-team-meta">
+          <ui:Label name="away-name-label" class="sb-team-name sb-team-name--away" text="ROYAL HARBOR" />
+          <ui:VisualElement class="sb-stat-row">
+            <ui:Label name="away-fouls-label" class="sb-stat-chip" text="PF 0" />
+            <ui:Label name="away-timeouts-label" class="sb-stat-chip" text="TO 7" />
+            <ui:Label name="away-bonus-label" class="bonus-chip bonus-chip--hidden" text="BONUS" />
+          </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:Label name="away-score-label" class="sb-score" text="0" />
+      </ui:VisualElement>
+
+      <ui:VisualElement name="scorebug-center" class="sb-center">
+        <ui:Label name="live-status-pill" class="status-pill status-pill--live" text="LIVE" />
+        <ui:VisualElement name="clock-plate" class="clock-plate">
+          <ui:Label name="period-label" class="clock-period" text="Q1" />
+          <ui:Label name="game-clock-label" class="clock-main" text="12:00" />
+          <ui:Label name="shot-clock-label" class="clock-shot" text=":24" />
+        </ui:VisualElement>
+        <ui:Label name="possession-pill" class="poss-pill" text="POSS CRM" />
+      </ui:VisualElement>
+
+      <ui:VisualElement name="home-side" class="sb-side sb-side--home">
+        <ui:Label name="home-score-label" class="sb-score sb-score--home" text="0" />
+        <ui:VisualElement class="sb-team-meta sb-team-meta--right">
+          <ui:Label name="home-name-label" class="sb-team-name sb-team-name--home" text="CRIMSON HAWKS" />
+          <ui:VisualElement class="sb-stat-row sb-stat-row--right">
+            <ui:Label name="home-bonus-label" class="bonus-chip bonus-chip--hidden" text="BONUS" />
+            <ui:Label name="home-timeouts-label" class="sb-stat-chip sb-stat-chip--home" text="TO 7" />
+            <ui:Label name="home-fouls-label" class="sb-stat-chip sb-stat-chip--home" text="PF 0" />
+          </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="home-badge" class="team-badge team-badge--home">
+          <ui:Label name="home-abbr-label" class="team-badge-text" text="CRM" />
+        </ui:VisualElement>
+      </ui:VisualElement>
+    </ui:VisualElement>
+
+    <!-- Variant A: Studio Desk Split Body -->
+    <ui:VisualElement name="studio-body" class="studio-body">
+      <!-- Left Column: Dedicated 2D Court Viewport + Beat Strip + Playback Controls -->
+      <ui:VisualElement name="left-column" class="left-column">
+        <ui:VisualElement name="court-top-gutter" class="court-gutter-h" />
+
+        <ui:VisualElement name="court-middle-row" class="court-middle-row">
+          <ui:VisualElement name="court-left-gutter" class="court-gutter-v" />
+          <ui:VisualElement name="court-viewport" class="court-viewport" />
+          <ui:VisualElement name="court-right-gutter" class="court-gutter-v" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="court-bottom-gutter" class="court-gutter-h" />
+
+        <ui:VisualElement name="beat-strip" class="beat-strip">
+          <ui:Label name="beat-0" class="beat-step beat-step--active" text="1 INBOUND" />
+          <ui:Label name="beat-1" class="beat-step" text="2 ADVANCE" />
+          <ui:Label name="beat-2" class="beat-step" text="3 SET" />
+          <ui:Label name="beat-3" class="beat-step" text="4 PASS" />
+          <ui:Label name="beat-4" class="beat-step" text="5 ACTION" />
+          <ui:Label name="beat-5" class="beat-step beat-step--last" text="6 RESULT" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="playback-bar" class="playback-bar">
+          <ui:VisualElement class="playback-left">
+            <ui:Button name="play-pause-btn" class="ctrl-btn ctrl-btn--primary" text="PAUSE" />
+            <ui:VisualElement class="speed-group">
+              <ui:Button name="speed-1x" class="speed-btn speed-btn--active" text="1×" />
+              <ui:Button name="speed-2x" class="speed-btn" text="2×" />
+              <ui:Button name="speed-4x" class="speed-btn" text="4×" />
+              <ui:Button name="speed-8x" class="speed-btn speed-btn--last" text="8×" />
+            </ui:VisualElement>
+          </ui:VisualElement>
+          <ui:Label name="playback-meta" class="playback-meta" text="POSS 0 · 1×" />
+        </ui:VisualElement>
+      </ui:VisualElement>
+
+      <!-- Right Column: Live Play-by-Play Feed -->
+      <ui:VisualElement name="right-column" class="right-column">
+        <ui:VisualElement name="pbp-panel" class="pbp-panel">
+          <ui:VisualElement class="pbp-header">
+            <ui:Label class="pbp-title" text="PLAY-BY-PLAY" />
+            <ui:Label name="pbp-count-badge" class="pbp-count-badge" text="0" />
+          </ui:VisualElement>
+          <ui:ScrollView name="pbp-scroll" class="pbp-scroll" />
+        </ui:VisualElement>
+      </ui:VisualElement>
+    </ui:VisualElement>
+  </ui:VisualElement>
+</ui:UXML>

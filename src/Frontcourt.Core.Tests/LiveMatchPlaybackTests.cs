@@ -1,0 +1,290 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Frontcourt.Core.Choreography;
+using Frontcourt.Core.Domain;
+using Frontcourt.Core.Simulation;
+using Xunit;
+
+namespace Frontcourt.Core.Tests
+{
+    public sealed class LiveMatchPlaybackTests
+    {
+        [Fact]
+        public void InitialFrame_ShowsTenStartersAtTipOffWithZeroScoreAndEmptyPlayByPlay()
+        {
+            var (home, away) = ExhibitionFactory.CreateMirror72Matchup();
+            var sim = new MatchSimulator(MatchConfig.Default, home, away, 20260001UL);
+            var playback = new LiveMatchPlayback(sim, new ChoreographyBuilder(), 9001UL);
+
+            var frame = playback.CurrentFrame;
+            Assert.False(playback.IsComplete);
+            Assert.False(playback.IsPaused);
+            Assert.Equal(1.0, playback.SpeedMultiplier);
+            Assert.Empty(playback.PlayByPlayLog);
+            Assert.Equal(0, frame.PossessionNumber);
+            Assert.Equal(0, frame.Scorebug.HomeScore);
+            Assert.Equal(0, frame.Scorebug.AwayScore);
+            Assert.Equal("Q1", frame.Scorebug.PeriodLabel);
+            Assert.Equal("12:00", frame.Scorebug.ClockText);
+            Assert.Equal(":24", frame.Scorebug.ShotClockText);
+            Assert.Equal(0, frame.Scorebug.HomePeriodFouls);
+            Assert.Equal(0, frame.Scorebug.AwayPeriodFouls);
+            Assert.Equal(7, frame.Scorebug.HomeTimeouts.Remaining);
+            Assert.Equal(7, frame.Scorebug.AwayTimeouts.Remaining);
+            Assert.Equal(0.50, frame.BallPosition.X, 4);
+            Assert.Equal(0.50, frame.BallPosition.Y, 4);
+            Assert.Equal(10, frame.Players.Count);
+
+            var homePlayers = frame.Players.Where(p => p.Side == FranchiseSide.Home).ToList();
+            var awayPlayers = frame.Players.Where(p => p.Side == FranchiseSide.Away).ToList();
+            Assert.Equal(5, homePlayers.Count);
+            Assert.Equal(5, awayPlayers.Count);
+
+            foreach (var p in homePlayers)
+            {
+                Assert.Contains(p.PlayerId, home.StartingLineup.PlayerIds);
+                Assert.InRange(p.JerseyNumber, 0, 99);
+                Assert.InRange(p.Position.X, 0.22, 0.46);
+                Assert.InRange(p.Position.Y, 0.0, 1.0);
+                Assert.False(p.HasBall);
+            }
+
+            foreach (var p in awayPlayers)
+            {
+                Assert.Contains(p.PlayerId, away.StartingLineup.PlayerIds);
+                Assert.InRange(p.JerseyNumber, 0, 99);
+                Assert.InRange(p.Position.X, 0.54, 0.78);
+                Assert.InRange(p.Position.Y, 0.0, 1.0);
+                Assert.False(p.HasBall);
+            }
+        }
+
+        [Fact]
+        public void Advance_ProgressesBeatsAndCommitsScoreAndPlayByPlayOnlyAfterFinalBeat()
+        {
+            var (home, away) = ExhibitionFactory.CreateMirror72Matchup();
+            var sim = new MatchSimulator(MatchConfig.Default, home, away, 20260001UL);
+            var builder = new ChoreographyBuilder();
+            var playback = new LiveMatchPlayback(sim, builder, 9001UL);
+
+            var expectedSim = new MatchSimulator(MatchConfig.Default, home, away, 20260001UL);
+            var expectedPossession = expectedSim.StepPossession();
+            var expectedChoreography = builder.Build(expectedPossession, 9001UL);
+
+            var totalDuration = expectedChoreography.Beats.Sum(b => b.DurationSeconds);
+            var seenBeats = new List<int>();
+            var sawAirborneArc = false;
+            var entriesDuringPossession = 0;
+
+            var elapsed = 0.0;
+            const double step = 0.1;
+            while (elapsed + step < totalDuration - 0.05)
+            {
+                var res = playback.Advance(step);
+                elapsed += step;
+                Assert.Empty(res.NewlyCompletedEntries);
+                Assert.Empty(playback.PlayByPlayLog);
+                Assert.Equal(0, res.Frame.Scorebug.HomeScore);
+                Assert.Equal(0, res.Frame.Scorebug.AwayScore);
+                Assert.Equal(1, res.Frame.PossessionNumber);
+                Assert.Equal(10, res.Frame.Players.Count);
+                AssertInBounds(res.Frame.BallPosition);
+                if (res.Frame.BallArcHeight > 0.01)
+                {
+                    sawAirborneArc = true;
+                }
+
+                foreach (var p in res.Frame.Players)
+                {
+                    AssertInBounds(p.Position);
+                }
+
+                if (seenBeats.Count == 0 || seenBeats[seenBeats.Count - 1] != res.Frame.BeatIndex)
+                {
+                    seenBeats.Add(res.Frame.BeatIndex);
+                }
+
+                entriesDuringPossession += res.NewlyCompletedEntries.Count;
+            }
+
+            Assert.Equal(0, entriesDuringPossession);
+            Assert.True(sawAirborneArc, "Expected Shot or Pass beat to produce positive BallArcHeight.");
+
+            // Finish remaining duration of possession 1.
+            var finalRes = playback.Advance(totalDuration - elapsed + 0.01);
+            Assert.Single(finalRes.NewlyCompletedEntries);
+            Assert.Single(playback.PlayByPlayLog);
+            Assert.Equal(expectedPossession.HomeScore, finalRes.Frame.Scorebug.HomeScore);
+            Assert.Equal(expectedPossession.AwayScore, finalRes.Frame.Scorebug.AwayScore);
+            Assert.Equal(expectedPossession.PlayByPlayText, finalRes.NewlyCompletedEntries[0].Text);
+            Assert.Contains($"{home.Abbreviation} {expectedPossession.HomeScore} - {expectedPossession.AwayScore} {away.Abbreviation}", finalRes.NewlyCompletedEntries[0].ScoreText);
+            Assert.Contains(0, seenBeats);
+            Assert.Contains(5, seenBeats);
+        }
+
+        [Fact]
+        public void PauseAndResume_FreezeAllPlaybackStateAndResumeFromExactPoint()
+        {
+            var (home, away) = ExhibitionFactory.CreateMirror72Matchup();
+            var sim = new MatchSimulator(MatchConfig.Default, home, away, 20260001UL);
+            var playback = new LiveMatchPlayback(sim, new ChoreographyBuilder(), 9001UL);
+
+            playback.Advance(1.2);
+            playback.SetPaused(true);
+            var frozen = playback.CurrentFrame;
+            Assert.True(frozen.IsPaused);
+            Assert.True(playback.IsPaused);
+
+            var pausedRes = playback.Advance(10.0);
+            Assert.Empty(pausedRes.NewlyCompletedEntries);
+            Assert.Equal(frozen.PossessionNumber, pausedRes.Frame.PossessionNumber);
+            Assert.Equal(frozen.BeatIndex, pausedRes.Frame.BeatIndex);
+            Assert.Equal(frozen.BeatProgress, pausedRes.Frame.BeatProgress, 6);
+            Assert.Equal(frozen.Scorebug.ClockSecondsRemaining, pausedRes.Frame.Scorebug.ClockSecondsRemaining);
+            Assert.Equal(frozen.BallPosition, pausedRes.Frame.BallPosition);
+            Assert.Equal(frozen.Players, pausedRes.Frame.Players);
+            Assert.Empty(playback.PlayByPlayLog);
+
+            var resumed = playback.TogglePause();
+            Assert.False(resumed);
+            var afterResume = playback.Advance(0.25);
+            Assert.False(afterResume.Frame.IsPaused);
+            Assert.True(
+                afterResume.Frame.BeatIndex > frozen.BeatIndex ||
+                afterResume.Frame.BeatProgress > frozen.BeatProgress);
+        }
+
+        [Fact]
+        public void SpeedMultiplier_ScalesAdvancementAndRejectsInvalidValues()
+        {
+            var (homeA, awayA) = ExhibitionFactory.CreateMirror72Matchup();
+            var (homeB, awayB) = ExhibitionFactory.CreateMirror72Matchup();
+            var (homeC, awayC) = ExhibitionFactory.CreateMirror72Matchup();
+
+            var p1x = new LiveMatchPlayback(new MatchSimulator(MatchConfig.Default, homeA, awayA, 77UL), new ChoreographyBuilder(), 55UL);
+            var p2x = new LiveMatchPlayback(new MatchSimulator(MatchConfig.Default, homeB, awayB, 77UL), new ChoreographyBuilder(), 55UL);
+            var p4x = new LiveMatchPlayback(new MatchSimulator(MatchConfig.Default, homeC, awayC, 77UL), new ChoreographyBuilder(), 55UL);
+
+            p2x.SetSpeed(2.0);
+            p4x.SetSpeed(4.0);
+
+            p1x.Advance(0.2);
+            p2x.Advance(0.1);
+            p4x.Advance(0.05);
+
+            Assert.Equal(p1x.CurrentFrame.BeatIndex, p2x.CurrentFrame.BeatIndex);
+            Assert.Equal(p1x.CurrentFrame.BeatIndex, p4x.CurrentFrame.BeatIndex);
+            Assert.Equal(p1x.CurrentFrame.BeatProgress, p2x.CurrentFrame.BeatProgress, 6);
+            Assert.Equal(p1x.CurrentFrame.BeatProgress, p4x.CurrentFrame.BeatProgress, 6);
+            Assert.Equal(p1x.CurrentFrame.BallPosition.X, p4x.CurrentFrame.BallPosition.X, 6);
+            Assert.Equal(p1x.CurrentFrame.BallPosition.Y, p4x.CurrentFrame.BallPosition.Y, 6);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => p1x.SetSpeed(0.0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => p1x.SetSpeed(-2.0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => p1x.SetSpeed(double.NaN));
+            Assert.Throws<ArgumentOutOfRangeException>(() => p1x.SetSpeed(double.PositiveInfinity));
+            Assert.Throws<ArgumentOutOfRangeException>(() => p1x.Advance(-0.1));
+        }
+
+        [Fact]
+        public void FullMatchPlayback_MatchesSimulateToEndBitForBitAndTracksAllPlayByPlayEntries()
+        {
+            const ulong seed = 42UL;
+            const ulong cosmeticSeed = 9001UL;
+
+            var (homeLive, awayLive) = ExhibitionFactory.CreateMirror72Matchup();
+            var (homeQuick, awayQuick) = ExhibitionFactory.CreateMirror72Matchup();
+
+            var liveSim = new MatchSimulator(MatchConfig.Default, homeLive, awayLive, seed);
+            var quickSim = new MatchSimulator(MatchConfig.Default, homeQuick, awayQuick, seed);
+            var playback = new LiveMatchPlayback(liveSim, new ChoreographyBuilder(), cosmeticSeed);
+
+            var speeds = new[] { 1.0, 4.0, 8.0, 2.0 };
+            var stepCount = 0;
+            while (!playback.IsComplete && stepCount < 20000)
+            {
+                if (stepCount == 25)
+                {
+                    playback.SetPaused(true);
+                    playback.Advance(0.5);
+                    playback.SetPaused(false);
+                }
+
+                playback.SetSpeed(speeds[(stepCount / 100) % speeds.Length]);
+                playback.Advance(0.1);
+                stepCount++;
+            }
+
+            var quickFinal = quickSim.SimulateToEnd();
+            var liveFinal = liveSim.CurrentMatch;
+
+            Assert.True(playback.IsComplete);
+            Assert.True(playback.CurrentFrame.Scorebug.IsComplete);
+            Assert.Equal(quickFinal.PossessionCount, playback.PlayByPlayLog.Count);
+            Assert.Equal(quickFinal.BoxScore.Home.Points, playback.CurrentFrame.Scorebug.HomeScore);
+            Assert.Equal(quickFinal.BoxScore.Away.Points, playback.CurrentFrame.Scorebug.AwayScore);
+            Assert.Equal(quickFinal.RngState, liveFinal.RngState);
+            Assert.Equal(quickFinal.BoxScore.Home.Points, liveFinal.BoxScore.Home.Points);
+            Assert.Equal(quickFinal.BoxScore.Away.Points, liveFinal.BoxScore.Away.Points);
+            Assert.Equal(quickFinal.HomeLineup.PlayerIds, liveFinal.HomeLineup.PlayerIds);
+            Assert.Equal(quickFinal.AwayLineup.PlayerIds, liveFinal.AwayLineup.PlayerIds);
+        }
+
+        [Fact]
+        public void ScorebugFormattingAndFoulOutReplacement_HandleOvertimeAndKeepTenValidPlayers()
+        {
+            var ot1 = new LiveScorebugSnapshot(5, 4, 300, 24, 100, 100, 2, 5, 5, TimeoutBudget.Create(2), TimeoutBudget.Create(2), FranchiseSide.Home, false);
+            var ot2 = new LiveScorebugSnapshot(6, 4, 65, 9, 112, 110, 5, 1, 5, TimeoutBudget.Create(1), TimeoutBudget.Create(0), FranchiseSide.Away, false);
+
+            Assert.Equal("OT", ot1.PeriodLabel);
+            Assert.Equal("5:00", ot1.ClockText);
+            Assert.Equal(":24", ot1.ShotClockText);
+            Assert.True(ot1.HomeInBonus);
+            Assert.False(ot1.AwayInBonus);
+
+            Assert.Equal("2OT", ot2.PeriodLabel);
+            Assert.Equal("1:05", ot2.ClockText);
+            Assert.Equal(":09", ot2.ShotClockText);
+            Assert.False(ot2.HomeInBonus);
+            Assert.True(ot2.AwayInBonus);
+
+            // Scan seeds until we observe a foul-out during live playback and verify 10 distinct valid players.
+            var sawFoulOut = false;
+            for (ulong seed = 1UL; seed <= 50UL && !sawFoulOut; seed++)
+            {
+                var (home, away) = ExhibitionFactory.CreateMirror72Matchup();
+                var sim = new MatchSimulator(MatchConfig.Default, home, away, seed);
+                var playback = new LiveMatchPlayback(sim, new ChoreographyBuilder(), 9001UL);
+                playback.SetSpeed(8.0);
+
+                while (!playback.IsComplete)
+                {
+                    var res = playback.Advance(0.25);
+                    Assert.Equal(10, res.Frame.Players.Count);
+                    var distinctIds = new HashSet<string>(res.Frame.Players.Select(p => p.PlayerId), StringComparer.Ordinal);
+                    Assert.Equal(10, distinctIds.Count);
+                    foreach (var p in res.Frame.Players)
+                    {
+                        AssertInBounds(p.Position);
+                    }
+
+                    if (res.NewlyCompletedEntries.Any(e => e.Text.Contains("FOUL OUT")))
+                    {
+                        sawFoulOut = true;
+                    }
+                }
+            }
+
+            Assert.True(sawFoulOut, "Expected at least one foul-out across 50 seeds.");
+        }
+
+        private static void AssertInBounds(CourtPoint point)
+        {
+            Assert.False(double.IsNaN(point.X) || double.IsInfinity(point.X));
+            Assert.False(double.IsNaN(point.Y) || double.IsInfinity(point.Y));
+            Assert.InRange(point.X, 0.0, 1.0);
+            Assert.InRange(point.Y, 0.0, 1.0);
+        }
+    }
+}
