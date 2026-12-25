@@ -51,6 +51,8 @@ namespace Noname.Core.Domain
         public int AwayPeriodFouls { get; }
         public TimeoutBudget HomeTimeouts { get; }
         public TimeoutBudget AwayTimeouts { get; }
+        public Lineup HomeLineupBefore { get; }
+        public Lineup AwayLineupBefore { get; }
         public Lineup HomeLineup { get; }
         public Lineup AwayLineup { get; }
         public string PlayByPlayText { get; }
@@ -91,6 +93,8 @@ namespace Noname.Core.Domain
             int awayPeriodFouls,
             TimeoutBudget homeTimeouts,
             TimeoutBudget awayTimeouts,
+            Lineup homeLineupBefore,
+            Lineup awayLineupBefore,
             Lineup homeLineup,
             Lineup awayLineup,
             string playByPlayText)
@@ -130,6 +134,8 @@ namespace Noname.Core.Domain
             AwayPeriodFouls = awayPeriodFouls;
             HomeTimeouts = homeTimeouts;
             AwayTimeouts = awayTimeouts;
+            HomeLineupBefore = homeLineupBefore ?? throw new ArgumentNullException(nameof(homeLineupBefore));
+            AwayLineupBefore = awayLineupBefore ?? throw new ArgumentNullException(nameof(awayLineupBefore));
             HomeLineup = homeLineup ?? throw new ArgumentNullException(nameof(homeLineup));
             AwayLineup = awayLineup ?? throw new ArgumentNullException(nameof(awayLineup));
             PlayByPlayText = playByPlayText ?? throw new ArgumentNullException(nameof(playByPlayText));

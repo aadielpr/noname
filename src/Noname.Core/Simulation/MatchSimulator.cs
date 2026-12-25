@@ -33,11 +33,13 @@ namespace Noname.Core.Simulation
         private readonly FranchiseState _homeState;
         private readonly FranchiseState _awayState;
         private readonly FranchiseSide _openingTipWinner;
+        private readonly List<Timeout> _timeouts = new List<Timeout>();
 
         private int _period;
         private int _clockSecondsRemaining;
         private int _shotClockSecondsRemaining;
         private bool _isComplete;
+        private bool _isDeadBall;
         private FranchiseSide _offenseSide;
         private int _possessionCount;
         private Match _currentMatch;
@@ -70,6 +72,29 @@ namespace Noname.Core.Simulation
             _currentMatch = BuildMatchState();
         }
 
+        public CoachCommandResult SubmitCommand(CoachCommand command)
+        {
+            if (command == null)
+            {
+                throw new ArgumentNullException(nameof(command));
+            }
+
+            if (_isComplete)
+            {
+                return CoachCommandResult.Reject("Cannot submit a CoachCommand after the Match is complete.");
+            }
+
+            switch (command.Type)
+            {
+                case CoachCommandType.CallTimeout:
+                    return HandleCallTimeout(command.Side);
+                case CoachCommandType.QueueSubstitution:
+                    return HandleQueueSubstitution(command.Side, command.OutgoingPlayerId, command.IncomingPlayerId);
+                default:
+                    return CoachCommandResult.Reject($"Unsupported CoachCommand type '{command.Type}'.");
+            }
+        }
+
         public PossessionResult StepPossession()
         {
             if (_isComplete)
@@ -77,7 +102,11 @@ namespace Noname.Core.Simulation
                 throw new InvalidOperationException("Cannot step a Match that is already complete.");
             }
 
+            _isComplete = false;
             _possessionCount++;
+
+            var homeLineupBefore = _homeState.Lineup;
+            var awayLineupBefore = _awayState.Lineup;
 
             var offenseSide = _offenseSide;
             var defenseSide = Opposite(offenseSide);
@@ -134,6 +163,14 @@ namespace Noname.Core.Simulation
                 }
             }
 
+            var endedOnDeadBall = resultDraft.EndedOnDeadBall || periodEnded;
+            _isDeadBall = endedOnDeadBall && !_isComplete;
+            if (_isDeadBall)
+            {
+                FlushPendingSubstitutions(_homeState);
+                FlushPendingSubstitutions(_awayState);
+            }
+
             _period = nextPeriod;
             _clockSecondsRemaining = nextClock;
             _shotClockSecondsRemaining = nextShotClock;
@@ -153,7 +190,7 @@ namespace Noname.Core.Simulation
                 periodEnded: periodEnded,
                 overtimeStarted: overtimeStarted,
                 matchEnded: matchEnded,
-                endedOnDeadBall: resultDraft.EndedOnDeadBall || periodEnded,
+                endedOnDeadBall: endedOnDeadBall,
                 offenseSide: offenseSide,
                 outcome: resultDraft.Outcome,
                 shooterPlayerId: resultDraft.ShooterPlayerId,
@@ -179,6 +216,8 @@ namespace Noname.Core.Simulation
                 awayPeriodFouls: _awayState.PeriodFouls,
                 homeTimeouts: _homeState.Timeouts,
                 awayTimeouts: _awayState.Timeouts,
+                homeLineupBefore: homeLineupBefore,
+                awayLineupBefore: awayLineupBefore,
                 homeLineup: _homeState.Lineup,
                 awayLineup: _awayState.Lineup,
                 playByPlayText: pbp);
@@ -192,6 +231,122 @@ namespace Noname.Core.Simulation
             }
 
             return _currentMatch;
+        }
+
+        private CoachCommandResult HandleCallTimeout(FranchiseSide side)
+        {
+            var state = GetState(side);
+            if (state.Timeouts.Remaining <= 0)
+            {
+                return CoachCommandResult.Reject($"Franchise '{state.Franchise.Abbreviation}' has no remaining Timeouts.");
+            }
+
+            state.Timeouts = state.Timeouts.Consume();
+            var timeout = new Timeout(side, _period, _clockSecondsRemaining);
+            _timeouts.Add(timeout);
+            _isDeadBall = true;
+
+            FlushPendingSubstitutions(_homeState);
+            FlushPendingSubstitutions(_awayState);
+
+            _currentMatch = BuildMatchState();
+            return CoachCommandResult.Accept(timeout, appliedImmediately: true);
+        }
+
+        private CoachCommandResult HandleQueueSubstitution(
+            FranchiseSide side,
+            string? outgoingPlayerId,
+            string? incomingPlayerId)
+        {
+            if (string.IsNullOrWhiteSpace(outgoingPlayerId))
+            {
+                return CoachCommandResult.Reject("Outgoing player id cannot be empty.");
+            }
+
+            if (string.IsNullOrWhiteSpace(incomingPlayerId))
+            {
+                return CoachCommandResult.Reject("Incoming player id cannot be empty.");
+            }
+
+            if (string.Equals(outgoingPlayerId, incomingPlayerId, StringComparison.Ordinal))
+            {
+                return CoachCommandResult.Reject("Outgoing and incoming players must be different.");
+            }
+
+            var state = GetState(side);
+            if (!state.Franchise.Roster.Contains(outgoingPlayerId!))
+            {
+                return CoachCommandResult.Reject($"Outgoing player '{outgoingPlayerId}' is not on Roster '{state.Franchise.Abbreviation}'.");
+            }
+
+            if (!state.Franchise.Roster.Contains(incomingPlayerId!))
+            {
+                return CoachCommandResult.Reject($"Incoming player '{incomingPlayerId}' is not on Roster '{state.Franchise.Abbreviation}'.");
+            }
+
+            var incomingStats = state.StatsByPlayerId[incomingPlayerId!];
+            if (incomingStats.PersonalFouls >= _config.FoulOutLimit)
+            {
+                return CoachCommandResult.Reject($"Incoming player '{incomingPlayerId}' has fouled out.");
+            }
+
+            for (var i = 0; i < state.PendingSubstitutions.Count; i++)
+            {
+                var queued = state.PendingSubstitutions[i];
+                if (string.Equals(queued.OutgoingId, outgoingPlayerId, StringComparison.Ordinal) ||
+                    string.Equals(queued.IncomingId, outgoingPlayerId, StringComparison.Ordinal) ||
+                    string.Equals(queued.OutgoingId, incomingPlayerId, StringComparison.Ordinal) ||
+                    string.Equals(queued.IncomingId, incomingPlayerId, StringComparison.Ordinal))
+                {
+                    return CoachCommandResult.Reject($"A pending substitution already involves '{outgoingPlayerId}' or '{incomingPlayerId}'.");
+                }
+            }
+
+            if (!state.Lineup.Contains(outgoingPlayerId!))
+            {
+                return CoachCommandResult.Reject($"Outgoing player '{outgoingPlayerId}' is not in the active Lineup.");
+            }
+
+            if (state.Lineup.Contains(incomingPlayerId!))
+            {
+                return CoachCommandResult.Reject($"Incoming player '{incomingPlayerId}' is already in the active Lineup.");
+            }
+
+            if (_isDeadBall)
+            {
+                state.Lineup = state.Lineup.Replace(outgoingPlayerId!, incomingPlayerId!);
+                _currentMatch = BuildMatchState();
+                return CoachCommandResult.Accept(appliedImmediately: true);
+            }
+
+            state.PendingSubstitutions.Add((outgoingPlayerId!, incomingPlayerId!));
+            return CoachCommandResult.Accept(appliedImmediately: false);
+        }
+
+        private void FlushPendingSubstitutions(FranchiseState state)
+        {
+            if (state.PendingSubstitutions.Count == 0)
+            {
+                return;
+            }
+
+            for (var i = 0; i < state.PendingSubstitutions.Count; i++)
+            {
+                var queued = state.PendingSubstitutions[i];
+                if (!state.Lineup.Contains(queued.OutgoingId) || state.Lineup.Contains(queued.IncomingId))
+                {
+                    continue;
+                }
+
+                if (state.StatsByPlayerId[queued.IncomingId].PersonalFouls >= _config.FoulOutLimit)
+                {
+                    continue;
+                }
+
+                state.Lineup = state.Lineup.Replace(queued.OutgoingId, queued.IncomingId);
+            }
+
+            state.PendingSubstitutions.Clear();
         }
 
         private PossessionDraft ResolvePossession(
@@ -525,7 +680,9 @@ namespace Noname.Core.Simulation
 
         private string FindEligibleReplacement(FranchiseState state, PrimaryPosition preferredPosition)
         {
+            string? preferredMatch = null;
             string? fallbackId = null;
+            string? queuedFallbackId = null;
 
             for (var i = 0; i < state.Franchise.Roster.Players.Count; i++)
             {
@@ -541,9 +698,19 @@ namespace Noname.Core.Simulation
                     continue;
                 }
 
-                if (candidate.PrimaryPosition == preferredPosition)
+                if (IsQueuedIncoming(state, candidate.Id))
                 {
-                    return candidate.Id;
+                    if (queuedFallbackId == null)
+                    {
+                        queuedFallbackId = candidate.Id;
+                    }
+
+                    continue;
+                }
+
+                if (candidate.PrimaryPosition == preferredPosition && preferredMatch == null)
+                {
+                    preferredMatch = candidate.Id;
                 }
 
                 if (fallbackId == null)
@@ -552,12 +719,35 @@ namespace Noname.Core.Simulation
                 }
             }
 
+            if (preferredMatch != null)
+            {
+                return preferredMatch;
+            }
+
             if (fallbackId != null)
             {
                 return fallbackId;
             }
 
+            if (queuedFallbackId != null)
+            {
+                return queuedFallbackId;
+            }
+
             throw new InvalidOperationException($"Franchise '{state.Franchise.Id}' has no eligible bench players left to replace a fouled-out player.");
+        }
+
+        private static bool IsQueuedIncoming(FranchiseState state, string playerId)
+        {
+            for (var i = 0; i < state.PendingSubstitutions.Count; i++)
+            {
+                if (string.Equals(state.PendingSubstitutions[i].IncomingId, playerId, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private int SamplePossessionSeconds(int shotClockRemaining, int clockRemaining)
@@ -663,7 +853,8 @@ namespace Noname.Core.Simulation
                 _awayState.Timeouts,
                 boxScore,
                 _possessionCount,
-                _rng.CaptureState());
+                _rng.CaptureState(),
+                _timeouts);
         }
 
         private string BuildPlayByPlayText(
@@ -711,6 +902,7 @@ namespace Noname.Core.Simulation
             public int Points { get; set; }
             public int MissedLiveShots { get; set; }
             public Dictionary<string, PlayerAccumulator> StatsByPlayerId { get; }
+            public List<(string OutgoingId, string IncomingId)> PendingSubstitutions { get; } = new List<(string OutgoingId, string IncomingId)>();
 
             public FranchiseState(Franchise franchise, TimeoutBudget timeouts)
             {

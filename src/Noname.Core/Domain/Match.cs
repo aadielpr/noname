@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using Noname.Core.Random;
 
 namespace Noname.Core.Domain
@@ -23,6 +25,7 @@ namespace Noname.Core.Domain
         public MatchBoxScore BoxScore { get; }
         public int PossessionCount { get; }
         public Xoshiro256PlusPlusState RngState { get; }
+        public IReadOnlyList<Timeout> Timeouts { get; }
 
         public Match(
             MatchConfig config,
@@ -42,7 +45,8 @@ namespace Noname.Core.Domain
             TimeoutBudget awayTimeouts,
             MatchBoxScore boxScore,
             int possessionCount,
-            Xoshiro256PlusPlusState rngState)
+            Xoshiro256PlusPlusState rngState,
+            IReadOnlyList<Timeout>? timeouts = null)
         {
             Config = config ?? throw new ArgumentNullException(nameof(config));
             HomeFranchise = homeFranchise ?? throw new ArgumentNullException(nameof(homeFranchise));
@@ -62,6 +66,9 @@ namespace Noname.Core.Domain
             BoxScore = boxScore ?? throw new ArgumentNullException(nameof(boxScore));
             PossessionCount = possessionCount;
             RngState = rngState;
+            Timeouts = timeouts != null
+                ? new ReadOnlyCollection<Timeout>(new List<Timeout>(timeouts))
+                : new ReadOnlyCollection<Timeout>(new List<Timeout>());
         }
     }
 }
