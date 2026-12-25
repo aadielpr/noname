@@ -4,6 +4,6 @@ A personal, offline, single-player, NBA-inspired basketball franchise manager si
 
 ## Status
 
-Currently in **Wayfinder planning**: charting decisions across tech stack, domain model, simulation & probability math, franchise economy, visual UI direction, and the v1 MVP build roadmap.
+**v1 Blueprint complete.** All Wayfinder planning decisions are settled and indexed in [docs/v1-blueprint.md](./docs/v1-blueprint.md) (with canonical domain terminology in [CONTEXT.md](./CONTEXT.md) and full decision history in [GitHub Issue #1](https://github.com/aadielpr/noname/issues/1)).
 
-See the repository's **GitHub Issues** for the Wayfinder Map (`wayfinder:map`) and its decision tickets.
+Next up: **Milestone 0 — Walking Skeleton (Playable 1-Match Vertical Slice)**.
