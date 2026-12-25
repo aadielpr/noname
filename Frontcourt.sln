@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Frontcourt.Core.Tests", "sr
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Frontcourt.Cli", "src\Frontcourt.Cli\Frontcourt.Cli.csproj", "{48C00C0C-9AEE-4C75-871D-F5A2F1DE96CE}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Frontcourt.Persistence", "src\Frontcourt.Persistence\Frontcourt.Persistence.csproj", "{FFCD3F7C-B704-4AEE-B4BE-512814C8D2F7}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -32,10 +34,15 @@ Global
 		{48C00C0C-9AEE-4C75-871D-F5A2F1DE96CE}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{48C00C0C-9AEE-4C75-871D-F5A2F1DE96CE}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{48C00C0C-9AEE-4C75-871D-F5A2F1DE96CE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FFCD3F7C-B704-4AEE-B4BE-512814C8D2F7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FFCD3F7C-B704-4AEE-B4BE-512814C8D2F7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FFCD3F7C-B704-4AEE-B4BE-512814C8D2F7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FFCD3F7C-B704-4AEE-B4BE-512814C8D2F7}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{C14F0257-4779-4DE0-80A6-130B688B17AD} = {87D44D0E-BC5B-40B1-983D-82C9C1DFD13B}
 		{2845EC78-BDA2-4373-92EC-2C7BAA28CBA9} = {87D44D0E-BC5B-40B1-983D-82C9C1DFD13B}
 		{48C00C0C-9AEE-4C75-871D-F5A2F1DE96CE} = {87D44D0E-BC5B-40B1-983D-82C9C1DFD13B}
+		{FFCD3F7C-B704-4AEE-B4BE-512814C8D2F7} = {87D44D0E-BC5B-40B1-983D-82C9C1DFD13B}
 	EndGlobalSection
 EndGlobal

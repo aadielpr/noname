@@ -18,5 +18,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Frontcourt.Core\Frontcourt.Core.csproj" />
+    <ProjectReference Include="..\Frontcourt.Persistence\Frontcourt.Persistence.csproj" />
   </ItemGroup>
 </Project>
