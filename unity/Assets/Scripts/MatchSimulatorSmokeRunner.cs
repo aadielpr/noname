@@ -10,6 +10,8 @@ namespace Frontcourt.Unity
 {
     public sealed class MatchSimulatorSmokeRunner : MonoBehaviour
     {
+        private const string SmokeLeagueId = "smoke-league";
+
         [SerializeField] private ulong seed = 20260001UL;
         [SerializeField] private bool runPersistenceSmokeCheck = true;
 
@@ -61,15 +63,15 @@ namespace Frontcourt.Unity
                     tags: new[] { "smoke", "unity6" });
 
                 var expected = new LeagueRecord(
-                    leagueId: "smoke-league",
+                    leagueId: SmokeLeagueId,
                     leagueName: "Frontcourt Smoke League",
                     seasonNumber: 1,
                     rngState: match.RngState,
                     payload: payload);
 
-                using var session = store.OpenLeague("smoke-league");
+                using var session = store.OpenLeague(SmokeLeagueId);
                 session.UpsertRecord(expected);
-                var actual = session.ReadRecord("smoke-league");
+                var actual = session.ReadRecord(SmokeLeagueId);
                 if (actual == null || !expected.Equals(actual))
                 {
                     throw new InvalidOperationException("Persistence smoke round-trip record mismatch.");
