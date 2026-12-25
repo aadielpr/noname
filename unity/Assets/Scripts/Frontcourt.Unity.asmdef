@@ -1,0 +1,17 @@
+{
+  "name": "Frontcourt.Unity",
+  "rootNamespace": "Frontcourt.Unity",
+  "references": [
+    "Frontcourt.Core",
+    "Frontcourt.Persistence"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

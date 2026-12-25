@@ -1,0 +1,17 @@
+{
+  "name": "Frontcourt.Persistence",
+  "rootNamespace": "Frontcourt.Persistence",
+  "references": [
+    "Frontcourt.Core",
+    "Gilzoide.SqliteNet"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
