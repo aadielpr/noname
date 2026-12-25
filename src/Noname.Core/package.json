@@ -1,0 +1,7 @@
+{
+  "name": "com.noname.core",
+  "version": "0.1.0",
+  "displayName": "Noname Core",
+  "description": "Pure .NET Standard 2.1 headless basketball simulation core for Noname.",
+  "unity": "6000.0"
+}
