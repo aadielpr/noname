@@ -1,4 +1,4 @@
-# noname — Offline Basketball Manager Simulator
+# Frontcourt: Basketball Manager
 
 A personal, offline, single-player, NBA-inspired basketball franchise manager simulator — macOS desktop-first, designed with a cross-platform path to mobile later.
 

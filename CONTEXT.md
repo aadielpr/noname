@@ -1,4 +1,4 @@
-# Noname Basketball Manager
+# Frontcourt: Basketball Manager
 
 An offline, single-player, NBA-inspired basketball franchise manager covering league structure, seasonal progression, roster management, and live 2D match simulation.
 

@@ -19,7 +19,7 @@ This keeps 30-season saves compact (~15–25 MB) and portable (copying, backing 
 
 ## Consequences
 
-- **Storage-agnostic core & fast tests**: `Noname.Core` depends only on repository/serializer interfaces (`ILeagueRepository`, `IHistoryRepository`, `ILeaguePackSerializer`); `Noname.Persistence` targets the shared `sqlite-net` API (`com.gilzoide.sqlite-net` in Unity, NuGet in `Noname.Core.Tests` / `Noname.Cli`), enabling 1–2s SQLite round-trip and migration tests via `dotnet test`.
+- **Storage-agnostic core & fast tests**: `Frontcourt.Core` depends only on repository/serializer interfaces (`ILeagueRepository`, `IHistoryRepository`, `ILeaguePackSerializer`); `Frontcourt.Persistence` targets the shared `sqlite-net` API (`com.gilzoide.sqlite-net` in Unity, NuGet in `Frontcourt.Core.Tests` / `Frontcourt.Cli`), enabling 1–2s SQLite round-trip and migration tests via `dotnet test`.
 - **Hot/Cold runtime split**: Loading a League hydrates the active Season into RAM (<10 MB, <50 ms); multi-season history, retired careers, awards, and archived Playoff box scores query SQLite on demand, while auto-saves write only dirty records inside a single transaction.
 - **WAL checkpoint discipline**: Any clean close, Snapshot copy, or backup must run `PRAGMA wal_checkpoint(TRUNCATE)` first so uncheckpointed `-wal` frames are never left behind.
 - **Pruning at Offseason rollover**: Prior-season Regular Season rows in `player_match_box_scores` are pruned after Season totals are finalized; Playoff/Finals box scores, Season-by-Season stats, Match scorelines, Awards, retired careers, and transactions remain forever.
