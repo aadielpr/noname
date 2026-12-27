@@ -6,7 +6,7 @@ using Frontcourt.Core.Simulation;
 
 namespace Frontcourt.Core.Choreography
 {
-    public sealed class LiveScorebugSnapshot
+    public sealed class LiveScorebugState
     {
         public int Period { get; }
         public int RegulationPeriods { get; }
@@ -28,10 +28,10 @@ namespace Frontcourt.Core.Choreography
 
         public string ClockText => $"{ClockSecondsRemaining / 60}:{ClockSecondsRemaining % 60:D2}";
         public string ShotClockText => $":{ShotClockSecondsRemaining:D2}";
-        public bool HomeInBonus => AwayPeriodFouls >= QuarterBonusFoulThreshold;
-        public bool AwayInBonus => HomePeriodFouls >= QuarterBonusFoulThreshold;
+        public bool HomeInBonus => AwayPeriodFouls >= QuarterBonusFoulThreshold - 1;
+        public bool AwayInBonus => HomePeriodFouls >= QuarterBonusFoulThreshold - 1;
 
-        public LiveScorebugSnapshot(
+        public LiveScorebugState(
             int period,
             int regulationPeriods,
             int clockSecondsRemaining,
@@ -49,7 +49,7 @@ namespace Frontcourt.Core.Choreography
             Period = period;
             RegulationPeriods = regulationPeriods;
             ClockSecondsRemaining = Math.Max(0, clockSecondsRemaining);
-            ShotClockSecondsRemaining = Math.Max(0, shotClockSecondsRemaining);
+            ShotClockSecondsRemaining = Math.Min(ClockSecondsRemaining, Math.Max(0, shotClockSecondsRemaining));
             HomeScore = homeScore;
             AwayScore = awayScore;
             HomePeriodFouls = homePeriodFouls;
@@ -61,9 +61,9 @@ namespace Frontcourt.Core.Choreography
             IsComplete = isComplete;
         }
 
-        public LiveScorebugSnapshot WithClocks(int clockSecondsRemaining, int shotClockSecondsRemaining)
+        public LiveScorebugState WithClocks(int clockSecondsRemaining, int shotClockSecondsRemaining)
         {
-            return new LiveScorebugSnapshot(
+            return new LiveScorebugState(
                 Period,
                 RegulationPeriods,
                 clockSecondsRemaining,
@@ -157,7 +157,7 @@ namespace Frontcourt.Core.Choreography
 
     public sealed class LiveMatchFrame
     {
-        public LiveScorebugSnapshot Scorebug { get; }
+        public LiveScorebugState Scorebug { get; }
         public IReadOnlyList<LivePlayerFrame> Players { get; }
         public CourtPoint BallPosition { get; }
         public double BallArcHeight { get; }
@@ -170,7 +170,7 @@ namespace Frontcourt.Core.Choreography
         public double SpeedMultiplier { get; }
 
         public LiveMatchFrame(
-            LiveScorebugSnapshot scorebug,
+            LiveScorebugState scorebug,
             IEnumerable<LivePlayerFrame> players,
             CourtPoint ballPosition,
             double ballArcHeight,
@@ -251,9 +251,9 @@ namespace Frontcourt.Core.Choreography
         private double _speedMultiplier = 1.0;
         private bool _isComplete;
 
-        private LiveScorebugSnapshot _committedScorebug;
-        private LiveScorebugSnapshot? _prePossessionScorebug;
-        private LiveScorebugSnapshot? _postPossessionScorebug;
+        private LiveScorebugState _committedScorebug;
+        private LiveScorebugState? _prePossessionScorebug;
+        private LiveScorebugState? _postPossessionScorebug;
         private PossessionResult? _activePossession;
         private PossessionChoreography? _activeChoreography;
         private int _activeBeatIndex;
@@ -261,6 +261,7 @@ namespace Frontcourt.Core.Choreography
         private double _possessionElapsedSeconds;
         private double _totalPossessionDurationSeconds;
         private CourtPoint _previousBallPosition = CenterCourt;
+        private string? _previousBallCarrierPlayerId;
         private LiveMatchFrame _currentFrame;
 
         public MatchSimulator Simulator => _simulator;
@@ -284,7 +285,7 @@ namespace Frontcourt.Core.Choreography
             _committedScorebug = CaptureScorebug(_simulator.CurrentMatch);
             _isComplete = _committedScorebug.IsComplete;
             _currentFrame = BuildInitialFrame(_simulator.CurrentMatch, _committedScorebug);
-            SnapshotFramePositions(_currentFrame);
+            CaptureFramePositions(_currentFrame);
         }
 
         public void SetPaused(bool paused)
@@ -348,7 +349,7 @@ namespace Frontcourt.Core.Choreography
                 {
                     remaining -= timeLeftInBeat;
                     _possessionElapsedSeconds += timeLeftInBeat;
-                    SnapshotBeatPositions(beat);
+                    CaptureBeatPositions(beat);
                     _activeBeatIndex++;
                     _beatElapsedSeconds = 0.0;
 
@@ -401,7 +402,7 @@ namespace Frontcourt.Core.Choreography
 
         private void StartNextPossession()
         {
-            SnapshotFramePositions(_currentFrame);
+            CaptureFramePositions(_currentFrame);
             _prePossessionScorebug = CaptureScorebug(_simulator.CurrentMatch);
             _activePossession = _simulator.StepPossession();
             _postPossessionScorebug = CaptureScorebug(_simulator.CurrentMatch);
@@ -426,7 +427,7 @@ namespace Frontcourt.Core.Choreography
             var match = _simulator.CurrentMatch;
 
             _committedScorebug = postScorebug;
-            var scoreText = $"{match.HomeFranchise.Abbreviation} {possession.HomeScore} - {possession.AwayScore} {match.AwayFranchise.Abbreviation}";
+            var scoreText = $"{match.AwayFranchise.Abbreviation} {possession.AwayScore} - {possession.HomeScore} {match.HomeFranchise.Abbreviation}";
             var entry = new PlayByPlayEntry(
                 possession.PossessionNumber,
                 possession.OffenseSide,
@@ -463,7 +464,7 @@ namespace Frontcourt.Core.Choreography
             return entry;
         }
 
-        private LiveMatchFrame BuildInitialFrame(Match match, LiveScorebugSnapshot scorebug)
+        private LiveMatchFrame BuildInitialFrame(Match match, LiveScorebugState scorebug)
         {
             var players = new List<LivePlayerFrame>(Lineup.RequiredSize * 2);
 
@@ -500,14 +501,43 @@ namespace Frontcourt.Core.Choreography
             var easedT = EaseOutCubic(rawT);
 
             var players = BuildPlayerFrames(beat.Players, beat.BallCarrierPlayerId, easedT);
-            var ballT = IsAirborneBeat(beat.BeatType) ? rawT : easedT;
-            var ballPos = LerpPoint(_previousBallPosition, beat.BallPosition, ballT);
-            var ballArcHeight = ComputeBallArcHeight(beat.BeatType, rawT);
+            var isActualPass = beat.BeatType == ChoreographyBeatType.Pass &&
+                _previousBallCarrierPlayerId != null &&
+                beat.BallCarrierPlayerId != null &&
+                !string.Equals(_previousBallCarrierPlayerId, beat.BallCarrierPlayerId, StringComparison.Ordinal);
+
+            CourtPoint ballPos;
+            double ballArcHeight;
+            var parabola = 4.0 * rawT * (1.0 - rawT);
+            if (beat.BeatType == ChoreographyBeatType.Shot)
+            {
+                ballPos = LerpPoint(_previousBallPosition, beat.BallPosition, rawT);
+                ballArcHeight = parabola;
+            }
+            else if (isActualPass)
+            {
+                var receiverPos = TryFindPlayerPosition(beat.Players, beat.BallCarrierPlayerId, out var targetPos)
+                    ? targetPos
+                    : beat.BallPosition;
+                ballPos = LerpPoint(_previousBallPosition, receiverPos, rawT);
+                ballArcHeight = 0.35 * parabola;
+            }
+            else if (beat.BallCarrierPlayerId != null &&
+                TryFindLivePlayerPosition(players, beat.BallCarrierPlayerId, out var carrierPos))
+            {
+                ballPos = carrierPos;
+                ballArcHeight = 0.0;
+            }
+            else
+            {
+                ballPos = LerpPoint(_previousBallPosition, beat.BallPosition, easedT);
+                ballArcHeight = 0.0;
+            }
 
             var possFraction = Clamp01(_possessionElapsedSeconds / _totalPossessionDurationSeconds);
             var elapsedClock = (int)Math.Round(possFraction * _activePossession!.ClockElapsedSeconds);
             var displayClock = Math.Max(_activePossession.ClockSecondsAfter, _activePossession.ClockSecondsBefore - elapsedClock);
-            var displayShotClock = Math.Max(0, _prePossessionScorebug!.ShotClockSecondsRemaining - elapsedClock);
+            var displayShotClock = Math.Min(displayClock, Math.Max(0, _prePossessionScorebug!.ShotClockSecondsRemaining - elapsedClock));
             var displayScorebug = _prePossessionScorebug.WithClocks(displayClock, displayShotClock);
 
             return new LiveMatchFrame(
@@ -569,7 +599,7 @@ namespace Frontcourt.Core.Choreography
                 _speedMultiplier);
         }
 
-        private void SnapshotFramePositions(LiveMatchFrame frame)
+        private void CaptureFramePositions(LiveMatchFrame frame)
         {
             _previousPositionsByPlayerId.Clear();
             for (var i = 0; i < frame.Players.Count; i++)
@@ -579,9 +609,10 @@ namespace Frontcourt.Core.Choreography
             }
 
             _previousBallPosition = frame.BallPosition;
+            _previousBallCarrierPlayerId = frame.BallCarrierPlayerId;
         }
 
-        private void SnapshotBeatPositions(ChoreographyBeat beat)
+        private void CaptureBeatPositions(ChoreographyBeat beat)
         {
             _previousPositionsByPlayerId.Clear();
             for (var i = 0; i < beat.Players.Count; i++)
@@ -590,12 +621,22 @@ namespace Frontcourt.Core.Choreography
                 _previousPositionsByPlayerId[p.PlayerId] = p.Position;
             }
 
-            _previousBallPosition = beat.BallPosition;
+            _previousBallCarrierPlayerId = beat.BallCarrierPlayerId;
+            if (beat.BeatType == ChoreographyBeatType.Pass &&
+                beat.BallCarrierPlayerId != null &&
+                TryFindPlayerPosition(beat.Players, beat.BallCarrierPlayerId, out var endCarrierPos))
+            {
+                _previousBallPosition = endCarrierPos;
+            }
+            else
+            {
+                _previousBallPosition = beat.BallPosition;
+            }
         }
 
-        private static LiveScorebugSnapshot CaptureScorebug(Match match)
+        private static LiveScorebugState CaptureScorebug(Match match)
         {
-            return new LiveScorebugSnapshot(
+            return new LiveScorebugState(
                 match.Period,
                 match.Config.RegulationPeriods,
                 match.ClockSecondsRemaining,
@@ -632,23 +673,46 @@ namespace Frontcourt.Core.Choreography
             return dict;
         }
 
-        private static bool IsAirborneBeat(ChoreographyBeatType beatType)
+        private static bool TryFindPlayerPosition(
+            IReadOnlyList<PlayerCourtPosition> players,
+            string? playerId,
+            out CourtPoint position)
         {
-            return beatType == ChoreographyBeatType.Pass || beatType == ChoreographyBeatType.Shot;
+            if (playerId != null)
+            {
+                for (var i = 0; i < players.Count; i++)
+                {
+                    if (string.Equals(players[i].PlayerId, playerId, StringComparison.Ordinal))
+                    {
+                        position = players[i].Position;
+                        return true;
+                    }
+                }
+            }
+
+            position = default;
+            return false;
         }
 
-        private static double ComputeBallArcHeight(ChoreographyBeatType beatType, double rawT)
+        private static bool TryFindLivePlayerPosition(
+            IReadOnlyList<LivePlayerFrame> players,
+            string? playerId,
+            out CourtPoint position)
         {
-            var parabola = 4.0 * rawT * (1.0 - rawT);
-            switch (beatType)
+            if (playerId != null)
             {
-                case ChoreographyBeatType.Shot:
-                    return parabola;
-                case ChoreographyBeatType.Pass:
-                    return 0.35 * parabola;
-                default:
-                    return 0.0;
+                for (var i = 0; i < players.Count; i++)
+                {
+                    if (string.Equals(players[i].PlayerId, playerId, StringComparison.Ordinal))
+                    {
+                        position = players[i].Position;
+                        return true;
+                    }
+                }
             }
+
+            position = default;
+            return false;
         }
 
         private static CourtPoint LerpPoint(CourtPoint a, CourtPoint b, double t)

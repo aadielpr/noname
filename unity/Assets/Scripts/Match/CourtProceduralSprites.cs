@@ -94,8 +94,8 @@ namespace Frontcourt.Unity.MatchViewer
             // Court geometry in pixel coordinates centered at (0, 0).
             const float borderOuterHalfW = 940f;
             const float borderOuterHalfH = 500f;
-            const float lineHalfW = 912f; // 4.56 * 200
-            const float lineHalfH = 472f; // 2.36 * 200
+            const float lineHalfW = CourtCoordinateMapper.PlayableHalfWidth * ppu;
+            const float lineHalfH = CourtCoordinateMapper.PlayableHalfHeight * ppu;
             const float lineThick = 5.0f;
             const float lineHalfT = lineThick * 0.5f;
 

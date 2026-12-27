@@ -118,7 +118,7 @@ namespace Frontcourt.Core.Tests
             Assert.Equal(expectedPossession.HomeScore, finalRes.Frame.Scorebug.HomeScore);
             Assert.Equal(expectedPossession.AwayScore, finalRes.Frame.Scorebug.AwayScore);
             Assert.Equal(expectedPossession.PlayByPlayText, finalRes.NewlyCompletedEntries[0].Text);
-            Assert.Contains($"{home.Abbreviation} {expectedPossession.HomeScore} - {expectedPossession.AwayScore} {away.Abbreviation}", finalRes.NewlyCompletedEntries[0].ScoreText);
+            Assert.Contains($"{away.Abbreviation} {expectedPossession.AwayScore} - {expectedPossession.HomeScore} {home.Abbreviation}", finalRes.NewlyCompletedEntries[0].ScoreText);
             Assert.Contains(0, seenBeats);
             Assert.Contains(5, seenBeats);
         }
@@ -234,8 +234,8 @@ namespace Frontcourt.Core.Tests
         [Fact]
         public void ScorebugFormattingAndFoulOutReplacement_HandleOvertimeAndKeepTenValidPlayers()
         {
-            var ot1 = new LiveScorebugSnapshot(5, 4, 300, 24, 100, 100, 2, 5, 5, TimeoutBudget.Create(2), TimeoutBudget.Create(2), FranchiseSide.Home, false);
-            var ot2 = new LiveScorebugSnapshot(6, 4, 65, 9, 112, 110, 5, 1, 5, TimeoutBudget.Create(1), TimeoutBudget.Create(0), FranchiseSide.Away, false);
+            var ot1 = new LiveScorebugState(5, 4, 300, 24, 100, 100, 2, 5, 5, TimeoutBudget.Create(2), TimeoutBudget.Create(2), FranchiseSide.Home, false);
+            var ot2 = new LiveScorebugState(6, 4, 65, 9, 112, 110, 5, 1, 5, TimeoutBudget.Create(1), TimeoutBudget.Create(0), FranchiseSide.Away, false);
 
             Assert.Equal("OT", ot1.PeriodLabel);
             Assert.Equal("5:00", ot1.ClockText);
@@ -277,6 +277,156 @@ namespace Frontcourt.Core.Tests
             }
 
             Assert.True(sawFoulOut, "Expected at least one foul-out across 50 seeds.");
+        }
+
+        [Fact]
+        public void ScorebugState_EntersBonusAtThresholdMinusOneAndCapsShotClockToMatchClock()
+        {
+            var threeFouls = new LiveScorebugState(1, 4, 180, 24, 20, 18, 3, 3, 5, TimeoutBudget.Create(7), TimeoutBudget.Create(7), FranchiseSide.Home, false);
+            Assert.False(threeFouls.HomeInBonus);
+            Assert.False(threeFouls.AwayInBonus);
+
+            var fourFouls = new LiveScorebugState(1, 4, 180, 24, 20, 18, 4, 4, 5, TimeoutBudget.Create(7), TimeoutBudget.Create(7), FranchiseSide.Home, false);
+            Assert.True(fourFouls.HomeInBonus);
+            Assert.True(fourFouls.AwayInBonus);
+
+            var lateQuarter = new LiveScorebugState(1, 4, 11, 24, 20, 18, 1, 1, 5, TimeoutBudget.Create(7), TimeoutBudget.Create(7), FranchiseSide.Home, false);
+            Assert.Equal(11, lateQuarter.ShotClockSecondsRemaining);
+            Assert.Equal(":11", lateQuarter.ShotClockText);
+
+            var clampedWithClocks = threeFouls.WithClocks(8, 24);
+            Assert.Equal(8, clampedWithClocks.ShotClockSecondsRemaining);
+            Assert.Equal(":08", clampedWithClocks.ShotClockText);
+
+            // Verify live playback never displays shot clock exceeding match clock in final 24 seconds.
+            var sawFinal24 = false;
+            var (home, away) = ExhibitionFactory.CreateMirror72Matchup();
+            var sim = new MatchSimulator(MatchConfig.Default, home, away, 20260001UL);
+            var playback = new LiveMatchPlayback(sim, new ChoreographyBuilder(), 9001UL);
+            playback.SetSpeed(8.0);
+            while (!playback.IsComplete)
+            {
+                var res = playback.Advance(0.1);
+                var sb = res.Frame.Scorebug;
+                Assert.True(
+                    sb.ShotClockSecondsRemaining <= sb.ClockSecondsRemaining,
+                    $"Shot clock {sb.ShotClockSecondsRemaining} exceeded match clock {sb.ClockSecondsRemaining}.");
+                if (sb.ClockSecondsRemaining > 0 && sb.ClockSecondsRemaining < 24)
+                {
+                    sawFinal24 = true;
+                }
+            }
+
+            Assert.True(sawFinal24, "Expected to observe final 24 seconds of at least one period.");
+        }
+
+        [Fact]
+        public void BallContinuity_StaysAttachedOnNonPassAndLaunchesShotFromShooterAfterAssistPass()
+        {
+            var builder = new ChoreographyBuilder();
+            PossessionResult? unassistedPoss = null;
+            ulong unassistedSeed = 0;
+            PossessionResult? assistedPoss = null;
+            ulong assistedSeed = 0;
+
+            for (ulong seed = 1UL; seed <= 50UL && (unassistedPoss == null || assistedPoss == null); seed++)
+            {
+                var (home, away) = ExhibitionFactory.CreateMirror72Matchup();
+                var sim = new MatchSimulator(MatchConfig.Default, home, away, seed);
+                var poss = sim.StepPossession();
+                var primaryId = poss.ShooterPlayerId ?? poss.FouledPlayerId ?? poss.TurnoverPlayerId;
+                var handlerId = poss.AssisterPlayerId ?? primaryId;
+
+                if (unassistedPoss == null && primaryId != null && string.Equals(handlerId, primaryId, StringComparison.Ordinal))
+                {
+                    unassistedPoss = poss;
+                    unassistedSeed = seed;
+                }
+
+                if (assistedPoss == null && poss.ShooterPlayerId != null && poss.AssisterPlayerId != null &&
+                    !string.Equals(poss.AssisterPlayerId, poss.ShooterPlayerId, StringComparison.Ordinal))
+                {
+                    assistedPoss = poss;
+                    assistedSeed = seed;
+                }
+            }
+
+            Assert.NotNull(unassistedPoss);
+            Assert.NotNull(assistedPoss);
+
+            // Unassisted: Beat 3 (Pass) must keep BallArcHeight == 0 and stay attached to the carrier.
+            {
+                var (home, away) = ExhibitionFactory.CreateMirror72Matchup();
+                var playback = new LiveMatchPlayback(new MatchSimulator(MatchConfig.Default, home, away, unassistedSeed), builder, 9001UL);
+                var sawUnassistedPassBeat = false;
+                while (playback.CurrentFrame.PossessionNumber <= 1 && playback.PlayByPlayLog.Count == 0)
+                {
+                    var res = playback.Advance(0.05);
+                    if (res.Frame.BeatType == ChoreographyBeatType.Pass)
+                    {
+                        sawUnassistedPassBeat = true;
+                        Assert.Equal(0.0, res.Frame.BallArcHeight, 6);
+                        Assert.NotNull(res.Frame.BallCarrierPlayerId);
+                        var carrier = res.Frame.Players.Single(p => p.PlayerId == res.Frame.BallCarrierPlayerId);
+                        Assert.Equal(carrier.Position.X, res.Frame.BallPosition.X, 6);
+                        Assert.Equal(carrier.Position.Y, res.Frame.BallPosition.Y, 6);
+                    }
+                }
+
+                Assert.True(sawUnassistedPassBeat, "Expected to observe Beat 3 on unassisted possession.");
+            }
+
+            // Assisted: Beat 3 (Pass) arcs ball to receiver, and Beat 4 (Shot) launches from shooter's position.
+            {
+                var (home, away) = ExhibitionFactory.CreateMirror72Matchup();
+                var playback = new LiveMatchPlayback(new MatchSimulator(MatchConfig.Default, home, away, assistedSeed), builder, 9001UL);
+                var sawAssistedPassArc = false;
+                CourtPoint? passEndShooterPos = null;
+                LiveMatchFrame? firstShotFrame = null;
+
+                var expectedChoreo = builder.Build(assistedPoss!, 9001UL);
+                var passBeat = expectedChoreo.Beats[3];
+                var passEndTargetShooter = passBeat.Players.Single(p => p.PlayerId == assistedPoss!.ShooterPlayerId).Position;
+
+                while (playback.CurrentFrame.PossessionNumber <= 1 && playback.PlayByPlayLog.Count == 0)
+                {
+                    var res = playback.Advance(0.02);
+                    if (res.Frame.BeatType == ChoreographyBeatType.Pass)
+                    {
+                        if (res.Frame.BallArcHeight > 0.05)
+                        {
+                            sawAssistedPassArc = true;
+                        }
+
+                        passEndShooterPos = res.Frame.Players.Single(p => p.PlayerId == assistedPoss!.ShooterPlayerId).Position;
+                    }
+                    else if (res.Frame.BeatType == ChoreographyBeatType.Shot && firstShotFrame == null)
+                    {
+                        firstShotFrame = res.Frame;
+                    }
+                }
+
+                Assert.True(sawAssistedPassArc, "Expected positive BallArcHeight during assisted Pass beat.");
+                Assert.NotNull(passEndShooterPos);
+                Assert.NotNull(firstShotFrame);
+
+                // Shot ball launch point should be right near shooter's pass-end position (not mid-court midpoint).
+                var passMidpoint = passBeat.BallPosition;
+                var shooterPos = passEndTargetShooter;
+                var shotStartBall = firstShotFrame!.BallPosition;
+                var distToShooter = Distance(shotStartBall, shooterPos);
+                var distToMidpoint = Distance(shotStartBall, passMidpoint);
+                Assert.True(
+                    distToShooter < distToMidpoint,
+                    $"Expected shot to launch near shooter {shooterPos.X:F3},{shooterPos.Y:F3} (d={distToShooter:F3}) rather than midpoint {passMidpoint.X:F3},{passMidpoint.Y:F3} (d={distToMidpoint:F3}). Ball at {shotStartBall.X:F3},{shotStartBall.Y:F3}.");
+            }
+        }
+
+        private static double Distance(CourtPoint a, CourtPoint b)
+        {
+            var dx = a.X - b.X;
+            var dy = a.Y - b.Y;
+            return Math.Sqrt((dx * dx) + (dy * dy));
         }
 
         private static void AssertInBounds(CourtPoint point)

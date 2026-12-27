@@ -1,5 +1,5 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
-  <Style src="LiveMatch.uss" />
+  <ui:Style src="LiveMatch.uss" />
   <ui:VisualElement name="root" class="root">
     <!-- Top ESPN Studio Desk Scorebug -->
     <ui:VisualElement name="scorebug" class="scorebug">
@@ -22,7 +22,7 @@
         <ui:Label name="live-status-pill" class="status-pill status-pill--live" text="LIVE" />
         <ui:VisualElement name="clock-plate" class="clock-plate">
           <ui:Label name="period-label" class="clock-period" text="Q1" />
-          <ui:Label name="game-clock-label" class="clock-main" text="12:00" />
+          <ui:Label name="match-clock-label" class="clock-main" text="12:00" />
           <ui:Label name="shot-clock-label" class="clock-shot" text=":24" />
         </ui:VisualElement>
         <ui:Label name="possession-pill" class="poss-pill" text="POSS CRM" />

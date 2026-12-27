@@ -12,6 +12,7 @@ namespace Frontcourt.Unity.MatchViewer
         public const float FitWidth = 9.80f;
         public const float FitHeight = 5.36f;
         public const float RimWorldX = 4.0128f;
+        public static readonly Rect DefaultCameraRect = new Rect(0.01f, 0.14f, 0.64f, 0.72f);
 
         public static Vector3 ToWorldPosition(CourtPoint point, float z = 0f)
         {
@@ -25,7 +26,7 @@ namespace Frontcourt.Unity.MatchViewer
             if (panelWorldBound.width <= 0.01f || panelWorldBound.height <= 0.01f ||
                 viewportWorldBound.width <= 0.01f || viewportWorldBound.height <= 0.01f)
             {
-                return new Rect(0.01f, 0.14f, 0.64f, 0.72f);
+                return DefaultCameraRect;
             }
 
             var x = Mathf.Clamp01((viewportWorldBound.xMin - panelWorldBound.xMin) / panelWorldBound.width);
@@ -38,7 +39,7 @@ namespace Frontcourt.Unity.MatchViewer
 
             if (width <= 0.001f || height <= 0.001f)
             {
-                return new Rect(0.01f, 0.14f, 0.64f, 0.72f);
+                return DefaultCameraRect;
             }
 
             return new Rect(x, y, width, height);

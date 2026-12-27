@@ -50,7 +50,7 @@ namespace Frontcourt.Unity.Editor
             courtCam.depth = 0f;
             courtCam.clearFlags = CameraClearFlags.SolidColor;
             courtCam.backgroundColor = new Color32(0x09, 0x0C, 0x12, 0xFF);
-            courtCam.rect = new Rect(0.01f, 0.14f, 0.64f, 0.72f);
+            courtCam.rect = CourtCoordinateMapper.DefaultCameraRect;
             courtCam.orthographicSize = CourtCoordinateMapper.ComputeOrthographicSize(courtCam.rect, 1440, 900);
             courtCam.allowHDR = false;
             courtCam.allowMSAA = true;
@@ -112,7 +112,13 @@ namespace Frontcourt.Unity.Editor
             AssetDatabase.CreateAsset(created, PanelSettingsPath);
             AssetDatabase.SaveAssets();
             AssetDatabase.ImportAsset(PanelSettingsPath);
-            return AssetDatabase.LoadAssetAtPath<PanelSettings>(PanelSettingsPath);
+            var loaded = AssetDatabase.LoadAssetAtPath<PanelSettings>(PanelSettingsPath);
+            if (loaded == null)
+            {
+                throw new System.InvalidOperationException($"Could not load created PanelSettings at '{PanelSettingsPath}'.");
+            }
+
+            return loaded;
         }
 
         private static void ConfigurePanelSettings(PanelSettings settings)

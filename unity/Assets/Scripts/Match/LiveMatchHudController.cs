@@ -18,23 +18,12 @@ namespace Frontcourt.Unity.MatchViewer
         private VisualElement? _root;
         private VisualElement? _courtViewport;
 
-        private Label? _awayAbbrLabel;
-        private Label? _awayNameLabel;
-        private Label? _awayFoulsLabel;
-        private Label? _awayTimeoutsLabel;
-        private Label? _awayBonusLabel;
-        private Label? _awayScoreLabel;
-
-        private Label? _homeAbbrLabel;
-        private Label? _homeNameLabel;
-        private Label? _homeFoulsLabel;
-        private Label? _homeTimeoutsLabel;
-        private Label? _homeBonusLabel;
-        private Label? _homeScoreLabel;
+        private ScorebugSideView? _awaySide;
+        private ScorebugSideView? _homeSide;
 
         private Label? _statusPill;
         private Label? _periodLabel;
-        private Label? _gameClockLabel;
+        private Label? _matchClockLabel;
         private Label? _shotClockLabel;
         private Label? _possessionPill;
         private Label? _playbackMeta;
@@ -91,28 +80,22 @@ namespace Frontcourt.Unity.MatchViewer
                 _courtViewport.RegisterCallback<GeometryChangedEvent>(OnViewportGeometryChanged);
             }
 
-            _awayAbbrLabel = _root.Q<Label>("away-abbr-label");
-            _awayNameLabel = _root.Q<Label>("away-name-label");
-            _awayFoulsLabel = _root.Q<Label>("away-fouls-label");
-            _awayTimeoutsLabel = _root.Q<Label>("away-timeouts-label");
-            _awayBonusLabel = _root.Q<Label>("away-bonus-label");
-            _awayScoreLabel = _root.Q<Label>("away-score-label");
-
-            _homeAbbrLabel = _root.Q<Label>("home-abbr-label");
-            _homeNameLabel = _root.Q<Label>("home-name-label");
-            _homeFoulsLabel = _root.Q<Label>("home-fouls-label");
-            _homeTimeoutsLabel = _root.Q<Label>("home-timeouts-label");
-            _homeBonusLabel = _root.Q<Label>("home-bonus-label");
-            _homeScoreLabel = _root.Q<Label>("home-score-label");
+            _awaySide = new ScorebugSideView(_root, "away");
+            _homeSide = new ScorebugSideView(_root, "home");
 
             _statusPill = _root.Q<Label>("live-status-pill");
             _periodLabel = _root.Q<Label>("period-label");
-            _gameClockLabel = _root.Q<Label>("game-clock-label");
+            _matchClockLabel = _root.Q<Label>("match-clock-label");
             _shotClockLabel = _root.Q<Label>("shot-clock-label");
             _possessionPill = _root.Q<Label>("possession-pill");
             _playbackMeta = _root.Q<Label>("playback-meta");
             _pbpCountBadge = _root.Q<Label>("pbp-count-badge");
             _pbpScroll = _root.Q<ScrollView>("pbp-scroll");
+
+            EnableRichText(_matchClockLabel);
+            EnableRichText(_shotClockLabel);
+            EnableRichText(_playbackMeta);
+            EnableRichText(_pbpCountBadge);
 
             _playPauseButton = _root.Q<Button>("play-pause-btn");
             if (_playPauseButton != null)
@@ -182,25 +165,8 @@ namespace Frontcourt.Unity.MatchViewer
             _awayAbbr = away.Abbreviation.ToUpperInvariant();
             _pbpCount = 0;
 
-            if (_homeAbbrLabel != null)
-            {
-                _homeAbbrLabel.text = _homeAbbr;
-            }
-
-            if (_homeNameLabel != null)
-            {
-                _homeNameLabel.text = home.Name.ToUpperInvariant();
-            }
-
-            if (_awayAbbrLabel != null)
-            {
-                _awayAbbrLabel.text = _awayAbbr;
-            }
-
-            if (_awayNameLabel != null)
-            {
-                _awayNameLabel.text = away.Name.ToUpperInvariant();
-            }
+            _homeSide?.Bind(_homeAbbr, home.Name.ToUpperInvariant());
+            _awaySide?.Bind(_awayAbbr, away.Name.ToUpperInvariant());
 
             if (_pbpScroll != null)
             {
@@ -209,7 +175,7 @@ namespace Frontcourt.Unity.MatchViewer
 
             if (_pbpCountBadge != null)
             {
-                _pbpCountBadge.text = "0";
+                _pbpCountBadge.text = FormatTabularDigits("0");
             }
 
             SyncCourtCamera();
@@ -219,59 +185,22 @@ namespace Frontcourt.Unity.MatchViewer
         {
             var sb = frame.Scorebug;
 
-            if (_homeScoreLabel != null)
-            {
-                _homeScoreLabel.text = sb.HomeScore.ToString();
-            }
-
-            if (_awayScoreLabel != null)
-            {
-                _awayScoreLabel.text = sb.AwayScore.ToString();
-            }
-
-            if (_homeFoulsLabel != null)
-            {
-                _homeFoulsLabel.text = $"PF {sb.HomePeriodFouls}";
-            }
-
-            if (_awayFoulsLabel != null)
-            {
-                _awayFoulsLabel.text = $"PF {sb.AwayPeriodFouls}";
-            }
-
-            if (_homeTimeoutsLabel != null)
-            {
-                _homeTimeoutsLabel.text = $"TO {sb.HomeTimeouts.Remaining}";
-            }
-
-            if (_awayTimeoutsLabel != null)
-            {
-                _awayTimeoutsLabel.text = $"TO {sb.AwayTimeouts.Remaining}";
-            }
-
-            if (_homeBonusLabel != null)
-            {
-                _homeBonusLabel.EnableInClassList("bonus-chip--hidden", !sb.HomeInBonus);
-            }
-
-            if (_awayBonusLabel != null)
-            {
-                _awayBonusLabel.EnableInClassList("bonus-chip--hidden", !sb.AwayInBonus);
-            }
+            _homeSide?.Update(sb.HomeScore, sb.HomePeriodFouls, sb.HomeTimeouts.Remaining, sb.HomeInBonus);
+            _awaySide?.Update(sb.AwayScore, sb.AwayPeriodFouls, sb.AwayTimeouts.Remaining, sb.AwayInBonus);
 
             if (_periodLabel != null)
             {
                 _periodLabel.text = sb.PeriodLabel;
             }
 
-            if (_gameClockLabel != null)
+            if (_matchClockLabel != null)
             {
-                _gameClockLabel.text = sb.ClockText;
+                _matchClockLabel.text = FormatTabularDigits(sb.ClockText);
             }
 
             if (_shotClockLabel != null)
             {
-                _shotClockLabel.text = sb.ShotClockText;
+                _shotClockLabel.text = FormatTabularDigits(sb.ShotClockText);
             }
 
             if (_possessionPill != null)
@@ -312,7 +241,8 @@ namespace Frontcourt.Unity.MatchViewer
                 possTag.AddToClassList("pbp-poss-tag");
                 footer.Add(possTag);
 
-                var scoreChip = new Label(entry.ScoreText);
+                var scoreChip = new Label(FormatTabularDigits(entry.ScoreText));
+                scoreChip.enableRichText = true;
                 scoreChip.AddToClassList("pbp-score-chip");
                 footer.Add(scoreChip);
 
@@ -324,7 +254,7 @@ namespace Frontcourt.Unity.MatchViewer
 
             if (_pbpCountBadge != null)
             {
-                _pbpCountBadge.text = _pbpCount.ToString();
+                _pbpCountBadge.text = FormatTabularDigits(_pbpCount.ToString());
             }
 
             if (lastRow != null)
@@ -418,7 +348,7 @@ namespace Frontcourt.Unity.MatchViewer
                 var speedLabel = speedMultiplier % 1.0 == 0.0
                     ? $"{(int)speedMultiplier}×"
                     : $"{speedMultiplier:0.#}×";
-                _playbackMeta.text = $"POSS {possessionNumber} · {speedLabel}";
+                _playbackMeta.text = FormatTabularDigits($"POSS {possessionNumber} · {speedLabel}");
             }
         }
 
@@ -452,6 +382,109 @@ namespace Frontcourt.Unity.MatchViewer
                 cameraRect,
                 Screen.width,
                 Screen.height);
+        }
+
+        private static void EnableRichText(Label? label)
+        {
+            if (label != null)
+            {
+                label.enableRichText = true;
+            }
+        }
+
+        private static string FormatTabularDigits(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return text;
+            }
+
+            var sb = new System.Text.StringBuilder(text.Length + 24);
+            var inDigits = false;
+            for (var i = 0; i < text.Length; i++)
+            {
+                var c = text[i];
+                var isDigit = c >= '0' && c <= '9';
+                if (isDigit && !inDigits)
+                {
+                    sb.Append("<mspace=0.62em>");
+                    inDigits = true;
+                }
+                else if (!isDigit && inDigits)
+                {
+                    sb.Append("</mspace>");
+                    inDigits = false;
+                }
+
+                sb.Append(c);
+            }
+
+            if (inDigits)
+            {
+                sb.Append("</mspace>");
+            }
+
+            return sb.ToString();
+        }
+
+        private sealed class ScorebugSideView
+        {
+            private readonly Label? _abbrLabel;
+            private readonly Label? _nameLabel;
+            private readonly Label? _foulsLabel;
+            private readonly Label? _timeoutsLabel;
+            private readonly Label? _bonusLabel;
+            private readonly Label? _scoreLabel;
+
+            public ScorebugSideView(VisualElement root, string prefix)
+            {
+                _abbrLabel = root.Q<Label>($"{prefix}-abbr-label");
+                _nameLabel = root.Q<Label>($"{prefix}-name-label");
+                _foulsLabel = root.Q<Label>($"{prefix}-fouls-label");
+                _timeoutsLabel = root.Q<Label>($"{prefix}-timeouts-label");
+                _bonusLabel = root.Q<Label>($"{prefix}-bonus-label");
+                _scoreLabel = root.Q<Label>($"{prefix}-score-label");
+
+                EnableRichText(_foulsLabel);
+                EnableRichText(_timeoutsLabel);
+                EnableRichText(_scoreLabel);
+            }
+
+            public void Bind(string abbreviation, string displayName)
+            {
+                if (_abbrLabel != null)
+                {
+                    _abbrLabel.text = abbreviation;
+                }
+
+                if (_nameLabel != null)
+                {
+                    _nameLabel.text = displayName;
+                }
+            }
+
+            public void Update(int score, int periodFouls, int timeoutsRemaining, bool inBonus)
+            {
+                if (_scoreLabel != null)
+                {
+                    _scoreLabel.text = FormatTabularDigits(score.ToString());
+                }
+
+                if (_foulsLabel != null)
+                {
+                    _foulsLabel.text = FormatTabularDigits($"PF {periodFouls}");
+                }
+
+                if (_timeoutsLabel != null)
+                {
+                    _timeoutsLabel.text = FormatTabularDigits($"TO {timeoutsRemaining}");
+                }
+
+                if (_bonusLabel != null)
+                {
+                    _bonusLabel.EnableInClassList("bonus-chip--hidden", !inBonus);
+                }
+            }
         }
     }
 }
