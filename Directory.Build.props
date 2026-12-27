@@ -1,9 +1,0 @@
-<Project>
-  <PropertyGroup>
-    <UseArtifactsOutput>true</UseArtifactsOutput>
-    <Deterministic>true</Deterministic>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>disable</ImplicitUsings>
-    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-  </PropertyGroup>
-</Project>

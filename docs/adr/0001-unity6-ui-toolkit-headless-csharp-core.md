@@ -1,6 +1,8 @@
 ---
-status: accepted
+status: superseded
 ---
+
+> **Superseded by [ADR-0003](./0003-godot4-gdscript-pure-core-and-sqlite.md)** (migrating side-by-side to Godot 4.8 GDScript for lower RAM footprint on 8 GB Apple Silicon).
 
 # Use Unity 6 with UI Toolkit and a Pure Headless C# Core
 

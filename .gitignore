@@ -1,12 +1,6 @@
-# Build outputs
-artifacts/
-bin/
-obj/
+# Godot cache
+godot/.godot/
 
 # OS & IDE files
 .DS_Store
-.vs/
 .vscode/
-*.user
-*.suo
-*.sln.docstates

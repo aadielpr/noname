@@ -4,6 +4,10 @@ A personal, offline, single-player, NBA-inspired basketball franchise manager si
 
 ## Status
 
-**v1 Blueprint complete.** All Wayfinder planning decisions are settled and indexed in [docs/v1-blueprint.md](./docs/v1-blueprint.md) (with canonical domain terminology in [CONTEXT.md](./CONTEXT.md) and full decision history in [GitHub Issue #1](https://github.com/aadielpr/noname/issues/1)).
+**Milestone 0 Walking Skeleton (Godot 4.8 GDScript)** built in `godot/` per [ADR-0003](./docs/adr/0003-godot4-gdscript-pure-core-and-sqlite.md). Planning decisions are indexed in [docs/v1-blueprint.md](./docs/v1-blueprint.md) (with canonical domain terminology in [CONTEXT.md](./CONTEXT.md)).
 
-Next up: **Milestone 0 — Walking Skeleton (Playable 1-Match Vertical Slice)**.
+### Quick Commands (Godot 4.8)
+
+- Run game directly (no Godot Editor): `/Applications/Godot.app/Contents/MacOS/Godot --path godot`
+- Run GUT headless tests: `/Applications/Godot.app/Contents/MacOS/Godot --headless --path godot -s addons/gut/gut_cmdln.gd -gexit`
+- Run headless CLI benchmark: `/Applications/Godot.app/Contents/MacOS/Godot --headless --path godot -s scripts/cli/cli_runner.gd -- --matches 50 --seed 1`
