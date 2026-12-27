@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using Frontcourt.Core.Domain;
 using Frontcourt.Core.Random;
 
@@ -45,6 +46,24 @@ namespace Frontcourt.Core.Simulation
         private Match _currentMatch;
 
         public Match CurrentMatch => _currentMatch;
+        public bool IsDeadBall => _isDeadBall;
+
+        public IReadOnlyList<PendingSubstitution> GetPendingSubstitutions(FranchiseSide side)
+        {
+            var pending = GetState(side).PendingSubstitutions;
+            if (pending.Count == 0)
+            {
+                return Array.Empty<PendingSubstitution>();
+            }
+
+            var snapshot = new List<PendingSubstitution>(pending.Count);
+            for (var i = 0; i < pending.Count; i++)
+            {
+                snapshot.Add(new PendingSubstitution(pending[i].OutgoingId, pending[i].IncomingId));
+            }
+
+            return new ReadOnlyCollection<PendingSubstitution>(snapshot);
+        }
 
         public MatchSimulator(
             MatchConfig config,

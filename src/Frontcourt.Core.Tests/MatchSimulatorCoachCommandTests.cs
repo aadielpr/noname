@@ -215,6 +215,36 @@ namespace Frontcourt.Core.Tests
             Assert.False(sim.SubmitCommand(CoachCommand.QueueSubstitution(FranchiseSide.Home, sim.CurrentMatch.HomeLineup.PlayerIds[0], bench1)).Accepted);
         }
 
+        [Fact]
+        public void GetPendingSubstitutionsAndIsDeadBall_TrackQueuedSwapsUntilStoppageFlush()
+        {
+            var config = MatchConfig.Default;
+            var (home, away) = ExhibitionFactory.CreateMirror72Matchup();
+            var sim = new MatchSimulator(config, home, away, 42UL);
+
+            Assert.False(sim.IsDeadBall);
+            Assert.Empty(sim.GetPendingSubstitutions(FranchiseSide.Home));
+            Assert.Empty(sim.GetPendingSubstitutions(FranchiseSide.Away));
+
+            var starterOut = home.StartingLineup.PlayerIds[0];
+            var benchIn = home.Roster.Players.First(p => !home.StartingLineup.Contains(p.Id)).Id;
+
+            var queued = sim.SubmitCommand(CoachCommand.QueueSubstitution(FranchiseSide.Home, starterOut, benchIn));
+            Assert.True(queued.Accepted);
+            Assert.False(queued.AppliedImmediately);
+
+            var pendingHome = sim.GetPendingSubstitutions(FranchiseSide.Home);
+            Assert.Single(pendingHome);
+            Assert.Equal(starterOut, pendingHome[0].OutgoingPlayerId);
+            Assert.Equal(benchIn, pendingHome[0].IncomingPlayerId);
+            Assert.Empty(sim.GetPendingSubstitutions(FranchiseSide.Away));
+
+            var timeout = sim.SubmitCommand(CoachCommand.CallTimeout(FranchiseSide.Home));
+            Assert.True(timeout.Accepted);
+            Assert.True(sim.IsDeadBall);
+            Assert.Empty(sim.GetPendingSubstitutions(FranchiseSide.Home));
+        }
+
         private static MatchSimulator? FindOvertimeMatchAtStartOfOvertime(MatchConfig config)
         {
             for (ulong seed = 1UL; seed <= 150UL; seed++)

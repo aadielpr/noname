@@ -46,7 +46,7 @@
 
     <!-- Variant A: Studio Desk Split Body -->
     <ui:VisualElement name="studio-body" class="studio-body">
-      <!-- Left Column: Dedicated 2D Court Viewport + Beat Strip + Playback Controls -->
+      <!-- Left Column: Dedicated 2D Court Viewport + Beat Strip + Playback & Coaching Controls -->
       <ui:VisualElement name="left-column" class="left-column">
         <ui:VisualElement name="court-top-gutter" class="court-gutter-h" />
 
@@ -76,19 +76,62 @@
               <ui:Button name="speed-4x" class="speed-btn" text="4×" />
               <ui:Button name="speed-8x" class="speed-btn speed-btn--last" text="8×" />
             </ui:VisualElement>
+            <ui:Button name="timeout-btn" class="ctrl-btn ctrl-btn--timeout" text="TIMEOUT (7)" />
+            <ui:Button name="sim-to-end-btn" class="ctrl-btn ctrl-btn--sim" text="SIM TO END" />
           </ui:VisualElement>
           <ui:Label name="playback-meta" class="playback-meta" text="POSS 0 · 1×" />
         </ui:VisualElement>
       </ui:VisualElement>
 
-      <!-- Right Column: Live Play-by-Play Feed -->
+      <!-- Right Column: Final Summary + Coach Feedback + Tabbed Studio Panel -->
       <ui:VisualElement name="right-column" class="right-column">
-        <ui:VisualElement name="pbp-panel" class="pbp-panel">
-          <ui:VisualElement class="pbp-header">
-            <ui:Label class="pbp-title" text="PLAY-BY-PLAY" />
-            <ui:Label name="pbp-count-badge" class="pbp-count-badge" text="0" />
+        <ui:VisualElement name="final-summary-card" class="final-summary-card is-hidden">
+          <ui:VisualElement class="final-summary-text">
+            <ui:Label name="final-summary-headline" class="final-summary-headline" text="FINAL" />
+            <ui:Label name="final-summary-subline" class="final-summary-subline" text="" />
           </ui:VisualElement>
-          <ui:ScrollView name="pbp-scroll" class="pbp-scroll" />
+          <ui:Button name="new-match-btn" class="ctrl-btn ctrl-btn--new-match" text="NEW SEEDED MATCH" />
+        </ui:VisualElement>
+
+        <ui:Label name="coach-feedback-bar" class="coach-feedback-bar is-hidden" text="" />
+
+        <ui:VisualElement name="studio-panel" class="studio-panel">
+          <ui:VisualElement name="studio-tabs" class="studio-tabs">
+            <ui:Button name="tab-pbp" class="studio-tab studio-tab--active">
+              <ui:Label class="studio-tab-label" text="PLAY-BY-PLAY" />
+              <ui:Label name="pbp-count-badge" class="pbp-count-badge" text="0" />
+            </ui:Button>
+            <ui:Button name="tab-boxscore" class="studio-tab" text="BOX SCORE" />
+            <ui:Button name="tab-lineup" class="studio-tab studio-tab--last" text="LINEUP" />
+          </ui:VisualElement>
+
+          <!-- Play-by-Play Tab View -->
+          <ui:VisualElement name="pbp-view" class="tab-view">
+            <ui:ScrollView name="pbp-scroll" class="pbp-scroll" />
+          </ui:VisualElement>
+
+          <!-- Live Box Score Tab View -->
+          <ui:VisualElement name="boxscore-view" class="tab-view is-hidden">
+            <ui:ScrollView name="boxscore-scroll" class="boxscore-scroll">
+              <ui:VisualElement name="boxscore-home-section" class="bs-section" />
+              <ui:VisualElement name="boxscore-away-section" class="bs-section" />
+            </ui:ScrollView>
+          </ui:VisualElement>
+
+          <!-- Lineup Substitution Tab View -->
+          <ui:VisualElement name="lineup-view" class="tab-view is-hidden">
+            <ui:Label name="lineup-pending-label" class="lineup-pending-label" text="No pending substitutions" />
+            <ui:VisualElement name="lineup-action-bar" class="lineup-action-bar">
+              <ui:Label name="lineup-selection-label" class="lineup-selection-label" text="Select 1 on-court &amp; 1 bench player" />
+              <ui:Button name="confirm-sub-btn" class="ctrl-btn ctrl-btn--sub" text="QUEUE SUB" />
+            </ui:VisualElement>
+            <ui:ScrollView name="lineup-scroll" class="lineup-scroll">
+              <ui:Label name="lineup-court-header" class="lineup-section-header lineup-section-header--home" text="ON COURT (5)" />
+              <ui:VisualElement name="lineup-court-list" class="lineup-list" />
+              <ui:Label name="lineup-bench-header" class="lineup-section-header" text="BENCH (7)" />
+              <ui:VisualElement name="lineup-bench-list" class="lineup-list" />
+            </ui:ScrollView>
+          </ui:VisualElement>
         </ui:VisualElement>
       </ui:VisualElement>
     </ui:VisualElement>

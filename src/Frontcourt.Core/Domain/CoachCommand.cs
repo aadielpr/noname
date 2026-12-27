@@ -75,4 +75,32 @@ namespace Frontcourt.Core.Domain
             return new CoachCommandResult(false, rejectionReason, null, false);
         }
     }
+
+    public readonly struct PendingSubstitution : IEquatable<PendingSubstitution>
+    {
+        public string OutgoingPlayerId { get; }
+        public string IncomingPlayerId { get; }
+
+        public PendingSubstitution(string outgoingPlayerId, string incomingPlayerId)
+        {
+            OutgoingPlayerId = outgoingPlayerId ?? throw new ArgumentNullException(nameof(outgoingPlayerId));
+            IncomingPlayerId = incomingPlayerId ?? throw new ArgumentNullException(nameof(incomingPlayerId));
+        }
+
+        public bool Equals(PendingSubstitution other)
+        {
+            return string.Equals(OutgoingPlayerId, other.OutgoingPlayerId, StringComparison.Ordinal)
+                && string.Equals(IncomingPlayerId, other.IncomingPlayerId, StringComparison.Ordinal);
+        }
+
+        public override bool Equals(object? obj)
+        {
+            return obj is PendingSubstitution other && Equals(other);
+        }
+
+        public override int GetHashCode()
+        {
+            return HashCode.Combine(OutgoingPlayerId, IncomingPlayerId);
+        }
+    }
 }

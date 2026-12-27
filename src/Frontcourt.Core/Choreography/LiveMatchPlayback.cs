@@ -216,6 +216,23 @@ namespace Frontcourt.Core.Choreography
         }
     }
 
+    public sealed class LiveCoachCommandResult
+    {
+        public CoachCommandResult CommandResult { get; }
+        public LiveMatchFrame Frame { get; }
+        public IReadOnlyList<PlayByPlayEntry> NewlyCompletedEntries { get; }
+
+        public LiveCoachCommandResult(
+            CoachCommandResult commandResult,
+            LiveMatchFrame frame,
+            IReadOnlyList<PlayByPlayEntry> newlyCompletedEntries)
+        {
+            CommandResult = commandResult ?? throw new ArgumentNullException(nameof(commandResult));
+            Frame = frame ?? throw new ArgumentNullException(nameof(frame));
+            NewlyCompletedEntries = newlyCompletedEntries ?? throw new ArgumentNullException(nameof(newlyCompletedEntries));
+        }
+    }
+
     public sealed class LiveMatchPlayback
     {
         private static readonly CourtPoint CenterCourt = new CourtPoint(0.50, 0.50);
@@ -252,6 +269,9 @@ namespace Frontcourt.Core.Choreography
         private bool _isComplete;
 
         private LiveScorebugState _committedScorebug;
+        private MatchBoxScore _committedBoxScore;
+        private Lineup _committedHomeLineup;
+        private Lineup _committedAwayLineup;
         private LiveScorebugState? _prePossessionScorebug;
         private LiveScorebugState? _postPossessionScorebug;
         private PossessionResult? _activePossession;
@@ -268,8 +288,17 @@ namespace Frontcourt.Core.Choreography
         public bool IsPaused => _isPaused;
         public double SpeedMultiplier => _speedMultiplier;
         public bool IsComplete => _isComplete;
+        public bool IsAtStoppage => _activePossession == null && _simulator.IsDeadBall && !_isComplete;
         public LiveMatchFrame CurrentFrame => _currentFrame;
+        public MatchBoxScore CommittedBoxScore => _committedBoxScore;
+        public Lineup CommittedHomeLineup => _committedHomeLineup;
+        public Lineup CommittedAwayLineup => _committedAwayLineup;
         public IReadOnlyList<PlayByPlayEntry> PlayByPlayLog => _readOnlyPlayByPlayLog;
+
+        public IReadOnlyList<PendingSubstitution> GetPendingSubstitutions(FranchiseSide side)
+        {
+            return _simulator.GetPendingSubstitutions(side);
+        }
 
         public LiveMatchPlayback(
             MatchSimulator simulator,
@@ -283,6 +312,9 @@ namespace Frontcourt.Core.Choreography
             _playersById = IndexPlayers(_simulator.CurrentMatch.HomeFranchise, _simulator.CurrentMatch.AwayFranchise);
 
             _committedScorebug = CaptureScorebug(_simulator.CurrentMatch);
+            _committedBoxScore = _simulator.CurrentMatch.BoxScore;
+            _committedHomeLineup = _simulator.CurrentMatch.HomeLineup;
+            _committedAwayLineup = _simulator.CurrentMatch.AwayLineup;
             _isComplete = _committedScorebug.IsComplete;
             _currentFrame = BuildInitialFrame(_simulator.CurrentMatch, _committedScorebug);
             CaptureFramePositions(_currentFrame);
@@ -309,6 +341,111 @@ namespace Frontcourt.Core.Choreography
 
             _speedMultiplier = speedMultiplier;
             _currentFrame = WithPlaybackFlags(_currentFrame);
+        }
+
+        public LiveCoachCommandResult SubmitCommand(CoachCommand command)
+        {
+            if (command == null)
+            {
+                throw new ArgumentNullException(nameof(command));
+            }
+
+            var cmdResult = _simulator.SubmitCommand(command);
+            if (!cmdResult.Accepted)
+            {
+                return new LiveCoachCommandResult(cmdResult, _currentFrame, LiveMatchAdvanceResult.EmptyEntries);
+            }
+
+            List<PlayByPlayEntry>? newlyCompleted = null;
+
+            if (command.Type == CoachCommandType.CallTimeout)
+            {
+                if (_activePossession != null && _activeChoreography != null)
+                {
+                    var finalBeat = _activeChoreography.Beats[_activeChoreography.Beats.Count - 1];
+                    var completedEntry = CompleteActivePossession(finalBeat);
+                    newlyCompleted = new List<PlayByPlayEntry> { completedEntry };
+                }
+
+                _isPaused = true;
+                SyncCommittedStateFromSimulator();
+                CommitFrameWithSyncedLineups(_committedScorebug, _currentFrame.BeatProgress);
+            }
+            else if (command.Type == CoachCommandType.QueueSubstitution &&
+                cmdResult.AppliedImmediately &&
+                _activePossession == null)
+            {
+                SyncCommittedStateFromSimulator();
+                CommitFrameWithSyncedLineups(_currentFrame.Scorebug, _currentFrame.BeatProgress);
+            }
+
+            IReadOnlyList<PlayByPlayEntry> completed = newlyCompleted != null
+                ? new ReadOnlyCollection<PlayByPlayEntry>(newlyCompleted)
+                : LiveMatchAdvanceResult.EmptyEntries;
+
+            return new LiveCoachCommandResult(cmdResult, _currentFrame, completed);
+        }
+
+        public LiveMatchAdvanceResult SimulateToEnd()
+        {
+            if (_isComplete)
+            {
+                return new LiveMatchAdvanceResult(_currentFrame, LiveMatchAdvanceResult.EmptyEntries);
+            }
+
+            var newlyCompleted = new List<PlayByPlayEntry>();
+            PossessionResult? lastPossession = null;
+
+            if (_activePossession != null && _activeChoreography != null)
+            {
+                var finalBeat = _activeChoreography.Beats[_activeChoreography.Beats.Count - 1];
+                lastPossession = _activePossession;
+                newlyCompleted.Add(CompleteActivePossession(finalBeat));
+            }
+
+            while (!_simulator.CurrentMatch.IsComplete)
+            {
+                var possession = _simulator.StepPossession();
+                lastPossession = possession;
+                var entry = CreatePlayByPlayEntry(possession, _simulator.CurrentMatch);
+                _playByPlayLog.Add(entry);
+                newlyCompleted.Add(entry);
+            }
+
+            SyncCommittedStateFromSimulator();
+            _isComplete = true;
+            _isPaused = false;
+
+            if (lastPossession != null)
+            {
+                var lastChoreography = _choreographyBuilder.Build(lastPossession, _cosmeticSeed);
+                var finalBeat = lastChoreography.Beats[lastChoreography.Beats.Count - 1];
+                var ballCarrierId = finalBeat.BallCarrierPlayerId;
+                var finalPlayers = SyncPlayersToLineups(
+                    BuildPlayerFrames(finalBeat.Players, ballCarrierId, 1.0),
+                    _committedHomeLineup,
+                    _committedAwayLineup,
+                    ref ballCarrierId);
+                _currentFrame = new LiveMatchFrame(
+                    _committedScorebug,
+                    finalPlayers,
+                    finalBeat.BallPosition,
+                    0.0,
+                    ballCarrierId,
+                    lastPossession.PossessionNumber,
+                    lastChoreography.Beats.Count - 1,
+                    finalBeat.BeatType,
+                    1.0,
+                    _isPaused,
+                    _speedMultiplier);
+                CaptureFramePositions(_currentFrame);
+            }
+            else
+            {
+                CommitFrameWithSyncedLineups(_committedScorebug, 1.0, ballArcHeight: 0.0);
+            }
+
+            return new LiveMatchAdvanceResult(_currentFrame, new ReadOnlyCollection<PlayByPlayEntry>(newlyCompleted));
         }
 
         public LiveMatchAdvanceResult Advance(double deltaSeconds)
@@ -426,31 +563,29 @@ namespace Frontcourt.Core.Choreography
             var postScorebug = _postPossessionScorebug!;
             var match = _simulator.CurrentMatch;
 
-            _committedScorebug = postScorebug;
-            var scoreText = $"{match.AwayFranchise.Abbreviation} {possession.AwayScore} - {possession.HomeScore} {match.HomeFranchise.Abbreviation}";
-            var entry = new PlayByPlayEntry(
-                possession.PossessionNumber,
-                possession.OffenseSide,
-                possession.PlayByPlayText,
-                possession.HomeScore,
-                possession.AwayScore,
-                possession.PointsScored,
-                scoreText);
+            SyncCommittedStateFromSimulator();
+            var entry = CreatePlayByPlayEntry(possession, match);
             _playByPlayLog.Add(entry);
 
-            var finalPlayers = BuildPlayerFrames(finalBeat.Players, finalBeat.BallCarrierPlayerId, 1.0);
+            var ballCarrierId = finalBeat.BallCarrierPlayerId;
+            var finalPlayers = SyncPlayersToLineups(
+                BuildPlayerFrames(finalBeat.Players, ballCarrierId, 1.0),
+                _committedHomeLineup,
+                _committedAwayLineup,
+                ref ballCarrierId);
             _currentFrame = new LiveMatchFrame(
                 _committedScorebug,
                 finalPlayers,
                 finalBeat.BallPosition,
                 0.0,
-                finalBeat.BallCarrierPlayerId,
+                ballCarrierId,
                 possession.PossessionNumber,
                 _activeChoreography!.Beats.Count - 1,
                 finalBeat.BeatType,
                 1.0,
                 _isPaused,
                 _speedMultiplier);
+            CaptureFramePositions(_currentFrame);
 
             _isComplete = postScorebug.IsComplete;
             _activePossession = null;
@@ -632,6 +767,122 @@ namespace Frontcourt.Core.Choreography
             {
                 _previousBallPosition = beat.BallPosition;
             }
+        }
+
+        private void CommitFrameWithSyncedLineups(
+            LiveScorebugState scorebug,
+            double beatProgress,
+            double? ballArcHeight = null)
+        {
+            var ballCarrierId = _currentFrame.BallCarrierPlayerId;
+            var syncedPlayers = SyncPlayersToLineups(
+                _currentFrame.Players,
+                _committedHomeLineup,
+                _committedAwayLineup,
+                ref ballCarrierId);
+            _currentFrame = new LiveMatchFrame(
+                scorebug,
+                syncedPlayers,
+                _currentFrame.BallPosition,
+                ballArcHeight ?? _currentFrame.BallArcHeight,
+                ballCarrierId,
+                _currentFrame.PossessionNumber,
+                _currentFrame.BeatIndex,
+                _currentFrame.BeatType,
+                beatProgress,
+                _isPaused,
+                _speedMultiplier);
+            CaptureFramePositions(_currentFrame);
+        }
+
+        private void SyncCommittedStateFromSimulator()
+        {
+            var match = _simulator.CurrentMatch;
+            _committedScorebug = CaptureScorebug(match);
+            _committedBoxScore = match.BoxScore;
+            _committedHomeLineup = match.HomeLineup;
+            _committedAwayLineup = match.AwayLineup;
+            _isComplete = match.IsComplete;
+        }
+
+        private List<LivePlayerFrame> SyncPlayersToLineups(
+            IReadOnlyList<LivePlayerFrame> currentPlayers,
+            Lineup homeLineup,
+            Lineup awayLineup,
+            ref string? ballCarrierPlayerId)
+        {
+            var result = new List<LivePlayerFrame>(currentPlayers);
+            SyncSideToLineup(result, FranchiseSide.Home, homeLineup, ref ballCarrierPlayerId);
+            SyncSideToLineup(result, FranchiseSide.Away, awayLineup, ref ballCarrierPlayerId);
+            return result;
+        }
+
+        private void SyncSideToLineup(
+            List<LivePlayerFrame> players,
+            FranchiseSide side,
+            Lineup targetLineup,
+            ref string? ballCarrierPlayerId)
+        {
+            var activeIds = new HashSet<string>(StringComparer.Ordinal);
+            for (var i = 0; i < players.Count; i++)
+            {
+                if (players[i].Side == side)
+                {
+                    activeIds.Add(players[i].PlayerId);
+                }
+            }
+
+            var missingIds = new List<string>();
+            for (var i = 0; i < targetLineup.PlayerIds.Count; i++)
+            {
+                var id = targetLineup.PlayerIds[i];
+                if (!activeIds.Contains(id))
+                {
+                    missingIds.Add(id);
+                }
+            }
+
+            if (missingIds.Count == 0)
+            {
+                return;
+            }
+
+            var missingIndex = 0;
+            for (var i = 0; i < players.Count && missingIndex < missingIds.Count; i++)
+            {
+                var frame = players[i];
+                if (frame.Side != side || targetLineup.Contains(frame.PlayerId))
+                {
+                    continue;
+                }
+
+                var incoming = _playersById[missingIds[missingIndex++]];
+                if (frame.HasBall || (ballCarrierPlayerId != null && string.Equals(ballCarrierPlayerId, frame.PlayerId, StringComparison.Ordinal)))
+                {
+                    ballCarrierPlayerId = incoming.Id;
+                }
+
+                players[i] = new LivePlayerFrame(
+                    incoming.Id,
+                    side,
+                    incoming.JerseyNumber,
+                    incoming.Name,
+                    frame.Position,
+                    frame.HasBall);
+            }
+        }
+
+        private static PlayByPlayEntry CreatePlayByPlayEntry(PossessionResult possession, Match match)
+        {
+            var scoreText = $"{match.AwayFranchise.Abbreviation} {possession.AwayScore} - {possession.HomeScore} {match.HomeFranchise.Abbreviation}";
+            return new PlayByPlayEntry(
+                possession.PossessionNumber,
+                possession.OffenseSide,
+                possession.PlayByPlayText,
+                possession.HomeScore,
+                possession.AwayScore,
+                possession.PointsScored,
+                scoreText);
         }
 
         private static LiveScorebugState CaptureScorebug(Match match)

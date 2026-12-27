@@ -422,6 +422,180 @@ namespace Frontcourt.Core.Tests
             }
         }
 
+        [Fact]
+        public void SubmitCommand_CallTimeout_PausesAtStoppageDecrementsBudgetAndRejectsWhenExhausted()
+        {
+            var (home, away) = ExhibitionFactory.CreateMirror72Matchup();
+            var sim = new MatchSimulator(MatchConfig.Default, home, away, 20260001UL);
+            var playback = new LiveMatchPlayback(sim, new ChoreographyBuilder(), 9001UL);
+
+            // Advance into the middle of possession 1.
+            playback.Advance(1.0);
+            Assert.Equal(1, playback.CurrentFrame.PossessionNumber);
+            Assert.Empty(playback.PlayByPlayLog);
+            Assert.False(playback.IsPaused);
+
+            var timeoutRes = playback.SubmitCommand(CoachCommand.CallTimeout(FranchiseSide.Home));
+            Assert.True(timeoutRes.CommandResult.Accepted);
+            Assert.True(playback.IsPaused);
+            Assert.True(timeoutRes.Frame.IsPaused);
+            Assert.True(playback.IsAtStoppage);
+            Assert.Equal(6, timeoutRes.Frame.Scorebug.HomeTimeouts.Remaining);
+            Assert.Single(timeoutRes.NewlyCompletedEntries);
+            Assert.Single(playback.PlayByPlayLog);
+            Assert.Equal(playback.CommittedBoxScore.Home.Points, timeoutRes.Frame.Scorebug.HomeScore);
+            Assert.Equal(playback.CommittedBoxScore.Away.Points, timeoutRes.Frame.Scorebug.AwayScore);
+
+            // Exhaust remaining 6 timeouts.
+            for (var i = 0; i < 6; i++)
+            {
+                var next = playback.SubmitCommand(CoachCommand.CallTimeout(FranchiseSide.Home));
+                Assert.True(next.CommandResult.Accepted);
+                Assert.Equal(5 - i, next.Frame.Scorebug.HomeTimeouts.Remaining);
+            }
+
+            // Resume playback, then attempt an 8th timeout; must reject without pausing.
+            playback.SetPaused(false);
+            var rejected = playback.SubmitCommand(CoachCommand.CallTimeout(FranchiseSide.Home));
+            Assert.False(rejected.CommandResult.Accepted);
+            Assert.False(playback.IsPaused);
+            Assert.Equal(0, rejected.Frame.Scorebug.HomeTimeouts.Remaining);
+            Assert.Empty(rejected.NewlyCompletedEntries);
+        }
+
+        [Fact]
+        public void SubmitCommand_QueueSubstitution_ExecutesAtDeadBallOrImmediatelyInTimeoutAndTracksMinutes()
+        {
+            var (home, away) = ExhibitionFactory.CreateMirror72Matchup();
+            var sim = new MatchSimulator(MatchConfig.Default, home, away, 20260001UL);
+            var playback = new LiveMatchPlayback(sim, new ChoreographyBuilder(), 9001UL);
+
+            var starterOut = home.StartingLineup.PlayerIds[0];
+            var benchIn = home.Roster.Players.First(p => !home.StartingLineup.Contains(p.Id)).Id;
+
+            // Advance into live play and queue a substitution.
+            playback.Advance(0.5);
+            var queued = playback.SubmitCommand(CoachCommand.QueueSubstitution(FranchiseSide.Home, starterOut, benchIn));
+            Assert.True(queued.CommandResult.Accepted);
+            Assert.False(queued.CommandResult.AppliedImmediately);
+            Assert.Single(playback.GetPendingSubstitutions(FranchiseSide.Home));
+            Assert.Contains(playback.CurrentFrame.Players, p => p.PlayerId == starterOut);
+            Assert.DoesNotContain(playback.CurrentFrame.Players, p => p.PlayerId == benchIn);
+
+            // Advance until the dead-ball possession finishes and updates committed lineup + court tokens.
+            playback.SetSpeed(8.0);
+            for (var i = 0; i < 600 && !playback.CommittedHomeLineup.Contains(benchIn); i++)
+            {
+                playback.Advance(0.1);
+            }
+
+            Assert.Empty(playback.GetPendingSubstitutions(FranchiseSide.Home));
+            Assert.DoesNotContain(playback.CommittedHomeLineup.PlayerIds, id => id == starterOut);
+            Assert.Contains(playback.CommittedHomeLineup.PlayerIds, id => id == benchIn);
+            Assert.DoesNotContain(playback.CurrentFrame.Players, p => p.PlayerId == starterOut);
+            Assert.Contains(playback.CurrentFrame.Players, p => p.PlayerId == benchIn);
+
+            // Now call Timeout and swap benchIn for a second bench player immediately.
+            var benchIn2 = home.Roster.Players.First(p => !playback.CommittedHomeLineup.Contains(p.Id)).Id;
+            var timeoutRes = playback.SubmitCommand(CoachCommand.CallTimeout(FranchiseSide.Home));
+            Assert.True(timeoutRes.CommandResult.Accepted);
+            Assert.True(playback.IsAtStoppage);
+
+            var immediateSub = playback.SubmitCommand(CoachCommand.QueueSubstitution(FranchiseSide.Home, benchIn, benchIn2));
+            Assert.True(immediateSub.CommandResult.Accepted);
+            Assert.True(immediateSub.CommandResult.AppliedImmediately);
+            Assert.Empty(playback.GetPendingSubstitutions(FranchiseSide.Home));
+            Assert.Contains(immediateSub.Frame.Players, p => p.PlayerId == benchIn2);
+            Assert.DoesNotContain(immediateSub.Frame.Players, p => p.PlayerId == benchIn);
+
+            // Finish the match and verify minutes tracked accurately for all involved players.
+            playback.SetPaused(false);
+            while (!playback.IsComplete)
+            {
+                playback.Advance(0.5);
+            }
+
+            var homeBox = playback.CommittedBoxScore.Home;
+            Assert.True(homeBox.Players.First(p => p.PlayerId == starterOut).SecondsPlayed > 0);
+            Assert.True(homeBox.Players.First(p => p.PlayerId == benchIn).SecondsPlayed > 0);
+            Assert.True(homeBox.Players.First(p => p.PlayerId == benchIn2).SecondsPlayed > 0);
+
+            var expectedSeconds = Lineup.RequiredSize *
+                ((MatchConfig.Default.RegulationPeriods * MatchConfig.Default.QuarterLengthSeconds) +
+                 (playback.CommittedBoxScore.OvertimeCount * MatchConfig.Default.OvertimeLengthSeconds));
+            Assert.InRange(Math.Abs(homeBox.TotalSecondsPlayed - expectedSeconds), 0, 1);
+        }
+
+        [Fact]
+        public void CommittedBoxScore_MatchesScorebugTotalsOnEveryFrame()
+        {
+            var (home, away) = ExhibitionFactory.CreateMirror72Matchup();
+            var sim = new MatchSimulator(MatchConfig.Default, home, away, 20260001UL);
+            var playback = new LiveMatchPlayback(sim, new ChoreographyBuilder(), 9001UL);
+            playback.SetSpeed(8.0);
+
+            Assert.Equal(playback.CommittedBoxScore.Home.Points, playback.CurrentFrame.Scorebug.HomeScore);
+            Assert.Equal(playback.CommittedBoxScore.Away.Points, playback.CurrentFrame.Scorebug.AwayScore);
+
+            while (!playback.IsComplete)
+            {
+                var res = playback.Advance(0.05);
+                Assert.Equal(playback.CommittedBoxScore.Home.Points, res.Frame.Scorebug.HomeScore);
+                Assert.Equal(playback.CommittedBoxScore.Away.Points, res.Frame.Scorebug.AwayScore);
+            }
+        }
+
+        [Fact]
+        public void SimulateToEnd_FromTipOffAndMidPossession_PreservesBitForBitParityWithQuickSim()
+        {
+            const ulong seed = 20260001UL;
+            const ulong cosmeticSeed = 9001UL;
+
+            var (homeQuick, awayQuick) = ExhibitionFactory.CreateMirror72Matchup();
+            var quickFinal = new MatchSimulator(MatchConfig.Default, homeQuick, awayQuick, seed).SimulateToEnd();
+
+            // From tip-off
+            var (homeTip, awayTip) = ExhibitionFactory.CreateMirror72Matchup();
+            var tipPlayback = new LiveMatchPlayback(
+                new MatchSimulator(MatchConfig.Default, homeTip, awayTip, seed),
+                new ChoreographyBuilder(),
+                cosmeticSeed);
+            var tipResult = tipPlayback.SimulateToEnd();
+
+            Assert.True(tipPlayback.IsComplete);
+            Assert.True(tipResult.Frame.Scorebug.IsComplete);
+            Assert.Equal(quickFinal.PossessionCount, tipResult.NewlyCompletedEntries.Count);
+            Assert.Equal(quickFinal.PossessionCount, tipPlayback.PlayByPlayLog.Count);
+            Assert.Equal(quickFinal.BoxScore.Home.Points, tipResult.Frame.Scorebug.HomeScore);
+            Assert.Equal(quickFinal.BoxScore.Away.Points, tipResult.Frame.Scorebug.AwayScore);
+            Assert.Equal(quickFinal.BoxScore.Home.Points, tipPlayback.CommittedBoxScore.Home.Points);
+            Assert.Equal(quickFinal.BoxScore.Away.Points, tipPlayback.CommittedBoxScore.Away.Points);
+            Assert.Equal(quickFinal.RngState, tipPlayback.Simulator.CurrentMatch.RngState);
+
+            // From mid-possession
+            var (homeMid, awayMid) = ExhibitionFactory.CreateMirror72Matchup();
+            var midPlayback = new LiveMatchPlayback(
+                new MatchSimulator(MatchConfig.Default, homeMid, awayMid, seed),
+                new ChoreographyBuilder(),
+                cosmeticSeed);
+            var preEntries = 0;
+            for (var i = 0; i < 15; i++)
+            {
+                preEntries += midPlayback.Advance(0.25).NewlyCompletedEntries.Count;
+            }
+
+            var midResult = midPlayback.SimulateToEnd();
+
+            Assert.True(midPlayback.IsComplete);
+            Assert.Equal(quickFinal.PossessionCount, preEntries + midResult.NewlyCompletedEntries.Count);
+            Assert.Equal(quickFinal.PossessionCount, midPlayback.PlayByPlayLog.Count);
+            Assert.Equal(quickFinal.BoxScore.Home.Points, midResult.Frame.Scorebug.HomeScore);
+            Assert.Equal(quickFinal.BoxScore.Away.Points, midResult.Frame.Scorebug.AwayScore);
+            Assert.Equal(quickFinal.BoxScore.Home.TotalSecondsPlayed, midPlayback.CommittedBoxScore.Home.TotalSecondsPlayed);
+            Assert.Equal(quickFinal.BoxScore.Away.TotalSecondsPlayed, midPlayback.CommittedBoxScore.Away.TotalSecondsPlayed);
+            Assert.Equal(quickFinal.RngState, midPlayback.Simulator.CurrentMatch.RngState);
+        }
+
         private static double Distance(CourtPoint a, CourtPoint b)
         {
             var dx = a.X - b.X;
