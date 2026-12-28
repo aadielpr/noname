@@ -137,3 +137,65 @@ func _find_ot_sim(config: MatchConfig) -> MatchSimulator:
 			if r.overtime_started:
 				return sim
 	return null
+
+
+func test_match_simulator_rejects_out_players_in_starting_lineup() -> void:
+	var config := MatchConfig.default_config()
+	var matchup: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
+	var home: Franchise = matchup["home"]
+	var away: Franchise = matchup["away"]
+	home.roster.get_player(home.starting_lineup.player_ids[0]).injury_status = InjuryStatus.Status.OUT
+
+	assert_null(MatchSimulator.try_create(config, home, away, 42))
+	assert_push_error("is Out")
+
+	var invalid_sim := MatchSimulator.new(config, home, away, 42)
+	assert_push_error("is Out")
+	assert_false(invalid_sim.is_valid)
+	assert_null(invalid_sim.step_possession())
+	assert_push_error("invalid")
+	assert_false(invalid_sim.submit_command(CoachCommand.call_timeout(FranchiseSide.Side.HOME)).accepted)
+
+
+func test_match_simulator_rejects_out_players_in_substitutions_and_foul_out_replacements() -> void:
+	var config := MatchConfig.default_config()
+	var matchup: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
+	var home: Franchise = matchup["home"]
+	var away: Franchise = matchup["away"]
+
+	var out_bench_id: String = _first_bench_id(home, home.starting_lineup)
+	home.roster.get_player(out_bench_id).injury_status = InjuryStatus.Status.OUT
+	var sim := MatchSimulator.new(config, home, away, 42)
+	assert_true(sim.is_valid)
+
+	var starter_id: String = home.starting_lineup.player_ids[0]
+	var live_res: CoachCommandResult = sim.submit_command(CoachCommand.queue_substitution(FranchiseSide.Side.HOME, starter_id, out_bench_id))
+	assert_false(live_res.accepted)
+	assert_true(live_res.rejection_reason.contains("Out"))
+
+	# Also rejected during Timeout stoppage
+	assert_true(sim.submit_command(CoachCommand.call_timeout(FranchiseSide.Side.HOME)).accepted)
+	var stop_res: CoachCommandResult = sim.submit_command(CoachCommand.queue_substitution(FranchiseSide.Side.HOME, starter_id, out_bench_id))
+	assert_false(stop_res.accepted)
+	assert_true(stop_res.rejection_reason.contains("Out"))
+
+	# Foul-out auto-replacements must never bring an Out bench player onto the court
+	for seed_val in range(1, 101):
+		var m: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
+		var h: Franchise = m["home"]
+		var a: Franchise = m["away"]
+		for p in h.roster.players:
+			if not h.starting_lineup.contains(p.id):
+				p.injury_status = InjuryStatus.Status.OUT
+		# Leave only one healthy bench player on home
+		var last_bench_id: String = _first_bench_id(h, h.starting_lineup)
+		h.roster.get_player(last_bench_id).injury_status = InjuryStatus.Status.HEALTHY
+		var fo_sim := MatchSimulator.new(config, h, a, seed_val)
+		while not fo_sim.current_match.is_complete:
+			var r: PossessionResult = fo_sim.step_possession()
+			for pid in fo_sim.current_match.home_lineup.player_ids:
+				assert_false(h.roster.get_player(pid).is_out(), "Out player entered lineup on seed %d" % seed_val)
+			if r.foul_out_occurred and r.offense_side == FranchiseSide.Side.AWAY:
+				assert_eq(r.replacement_player_id, last_bench_id)
+				return
+	pass_test("Verified no Out player entered lineup across 100 seeds")

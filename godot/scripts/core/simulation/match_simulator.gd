@@ -34,6 +34,8 @@ var _clock_seconds_remaining: int
 var _shot_clock_seconds_remaining: int
 var _is_complete: bool
 var _is_dead_ball: bool
+var _is_valid: bool = true
+var _validation_error: String = ""
 var _offense_side: FranchiseSide.Side
 var _possession_count: int
 var _current_match: MatchState
@@ -45,6 +47,43 @@ var current_match: MatchState:
 var is_dead_ball: bool:
 	get:
 		return _is_dead_ball
+
+var is_valid: bool:
+	get:
+		return _is_valid
+
+var validation_error: String:
+	get:
+		return _validation_error
+
+
+static func validate_starting_lineup(franchise: Franchise) -> String:
+	if franchise == null or franchise.roster == null or franchise.starting_lineup == null:
+		return "Franchise, Roster, and starting Lineup cannot be null."
+	for player_id in franchise.starting_lineup.player_ids:
+		var player: Player = franchise.roster.get_player(player_id)
+		if player == null:
+			return "Starting Lineup player '%s' is not on Franchise '%s' Roster." % [player_id, franchise.abbreviation]
+		if player.is_out():
+			return "Starting Lineup player '%s' (%s) is Out and ineligible to play." % [player.player_name, franchise.abbreviation]
+	return ""
+
+
+static func try_create(
+	p_config: MatchConfig,
+	p_home_franchise: Franchise,
+	p_away_franchise: Franchise,
+	p_seed: int
+) -> MatchSimulator:
+	var home_err: String = validate_starting_lineup(p_home_franchise)
+	if not home_err.is_empty():
+		push_error(home_err)
+		return null
+	var away_err: String = validate_starting_lineup(p_away_franchise)
+	if not away_err.is_empty():
+		push_error(away_err)
+		return null
+	return MatchSimulator.new(p_config, p_home_franchise, p_away_franchise, p_seed)
 
 
 func _init(
@@ -71,6 +110,15 @@ func _init(
 	_offense_side = _opening_tip_winner
 	_possession_count = 0
 
+	var home_err: String = validate_starting_lineup(p_home_franchise)
+	var away_err: String = validate_starting_lineup(p_away_franchise)
+	var lineup_err: String = home_err if not home_err.is_empty() else away_err
+	if not lineup_err.is_empty():
+		push_error(lineup_err)
+		_is_valid = false
+		_validation_error = lineup_err
+		_is_complete = true
+
 	_current_match = _build_match_state()
 
 
@@ -86,6 +134,8 @@ func submit_command(command: CoachCommand) -> CoachCommandResult:
 	if command == null:
 		push_error("CoachCommand cannot be null.")
 		return CoachCommandResult.reject("CoachCommand cannot be null.")
+	if not _is_valid:
+		return CoachCommandResult.reject(_validation_error)
 	if _is_complete:
 		return CoachCommandResult.reject("Cannot submit a CoachCommand after the Match is complete.")
 	match command.type:
@@ -98,6 +148,9 @@ func submit_command(command: CoachCommand) -> CoachCommandResult:
 
 
 func step_possession() -> PossessionResult:
+	if not _is_valid:
+		push_error("Cannot step an invalid Match: %s" % _validation_error)
+		return null
 	if _is_complete:
 		push_error("Cannot step a Match that is already complete.")
 		return null
@@ -253,6 +306,8 @@ func _handle_queue_substitution(
 		return CoachCommandResult.reject("Incoming player '%s' is not on Roster '%s'." % [incoming_player_id, state.franchise.abbreviation])
 
 	var incoming_stats: _PlayerAccumulator = state.stats_by_player_id[incoming_player_id]
+	if incoming_stats.player.is_out():
+		return CoachCommandResult.reject("Incoming player '%s' is Out and ineligible to play." % incoming_player_id)
 	if incoming_stats.personal_fouls >= _config.foul_out_limit:
 		return CoachCommandResult.reject("Incoming player '%s' has fouled out." % incoming_player_id)
 
@@ -284,7 +339,7 @@ func _flush_pending_substitutions(state: _FranchiseState) -> void:
 		if not state.lineup.contains(queued.outgoing_player_id) or state.lineup.contains(queued.incoming_player_id):
 			continue
 		var incoming_stats: _PlayerAccumulator = state.stats_by_player_id[queued.incoming_player_id]
-		if incoming_stats.personal_fouls >= _config.foul_out_limit:
+		if incoming_stats.player.is_out() or incoming_stats.personal_fouls >= _config.foul_out_limit:
 			continue
 		state.lineup = state.lineup.replace(queued.outgoing_player_id, queued.incoming_player_id)
 	state.pending_substitutions.clear()
@@ -569,7 +624,7 @@ func _find_eligible_replacement(state: _FranchiseState, preferred_position: Prim
 		if state.lineup.contains(candidate.id):
 			continue
 		var stats: _PlayerAccumulator = state.stats_by_player_id[candidate.id]
-		if stats.personal_fouls >= _config.foul_out_limit:
+		if candidate.is_out() or stats.personal_fouls >= _config.foul_out_limit:
 			continue
 		if _is_queued_incoming(state, candidate.id):
 			if queued_fallback_id.is_empty():

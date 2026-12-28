@@ -10,6 +10,7 @@ var foul_out_limit: int
 var quarter_bonus_foul_threshold: int
 var regulation_timeouts_per_franchise: int
 var overtime_timeouts_per_franchise: int
+var tuning: SimulationTuningConfig
 
 
 func _init(
@@ -21,7 +22,8 @@ func _init(
 	p_foul_out_limit: int = 6,
 	p_quarter_bonus_foul_threshold: int = 5,
 	p_regulation_timeouts_per_franchise: int = 7,
-	p_overtime_timeouts_per_franchise: int = 2
+	p_overtime_timeouts_per_franchise: int = 2,
+	p_tuning: SimulationTuningConfig = null
 ) -> void:
 	if p_regulation_periods < 1:
 		push_error("regulation_periods must be >= 1.")
@@ -51,7 +53,12 @@ func _init(
 	quarter_bonus_foul_threshold = p_quarter_bonus_foul_threshold
 	regulation_timeouts_per_franchise = p_regulation_timeouts_per_franchise
 	overtime_timeouts_per_franchise = p_overtime_timeouts_per_franchise
+	tuning = p_tuning if p_tuning != null else SimulationTuningConfig.default_config()
 
 
 static func default_config() -> MatchConfig:
-	return MatchConfig.new(4, 720, 300, 24, 14, 6, 5, 7, 2)
+	return MatchConfig.new(4, 720, 300, 24, 14, 6, 5, 7, 2, SimulationTuningConfig.default_config())
+
+
+static func with_tuning(p_tuning: SimulationTuningConfig) -> MatchConfig:
+	return MatchConfig.new(4, 720, 300, 24, 14, 6, 5, 7, 2, p_tuning)
