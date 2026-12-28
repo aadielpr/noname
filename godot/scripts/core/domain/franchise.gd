@@ -6,6 +6,7 @@ var franchise_name: String
 var abbreviation: String
 var roster: Roster
 var starting_lineup: Lineup
+var gameplan: Gameplan
 
 
 func _init(
@@ -13,7 +14,8 @@ func _init(
 	p_name: String,
 	p_abbreviation: String,
 	p_roster: Roster,
-	p_starting_lineup: Lineup
+	p_starting_lineup: Lineup,
+	p_gameplan: Gameplan = null
 ) -> void:
 	if p_id.strip_edges().is_empty():
 		push_error("Franchise id cannot be empty.")
@@ -34,3 +36,4 @@ func _init(
 	abbreviation = p_abbreviation
 	roster = p_roster
 	starting_lineup = p_starting_lineup
+	gameplan = p_gameplan.clone() if p_gameplan != null else Gameplan.default_gameplan()

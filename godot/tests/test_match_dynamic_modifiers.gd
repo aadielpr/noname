@@ -203,19 +203,24 @@ func test_home_court_advantage_and_b2b_drag() -> void:
 	var neu_cfg: MatchConfig = _neutral_config(false, false, true)
 	var hca_home_wins: int = 0
 	var neu_home_wins: int = 0
-	var n: int = 160
+	var hca_home_margin: int = 0
+	var neu_home_margin: int = 0
+	var n: int = 300
 	for seed_val in range(1, n + 1):
 		var m1: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
 		var s1: MatchState = MatchSimulator.new(hca_cfg, m1["home"], m1["away"], seed_val).simulate_to_end()
+		hca_home_margin += s1.box_score.home.points - s1.box_score.away.points
 		if s1.box_score.home.points > s1.box_score.away.points:
 			hca_home_wins += 1
 
 		var m2: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
 		var s2: MatchState = MatchSimulator.new(neu_cfg, m2["home"], m2["away"], seed_val).simulate_to_end()
+		neu_home_margin += s2.box_score.home.points - s2.box_score.away.points
 		if s2.box_score.home.points > s2.box_score.away.points:
 			neu_home_wins += 1
 
 	assert_gt(hca_home_wins, neu_home_wins)
+	assert_gt(hca_home_margin, neu_home_margin)
 
 	# B2B drag lowers away scoring vs rested away on identical seeds
 	var b2b_cfg: MatchConfig = _neutral_config(false, true, true)

@@ -32,6 +32,8 @@ var away_player_form: Dictionary = {}
 var injury_events: Array[InjuryEvent] = []
 var home_ato_bonus_pending: bool
 var away_ato_bonus_pending: bool
+var home_gameplan: Gameplan
+var away_gameplan: Gameplan
 
 
 func _init(
@@ -65,7 +67,9 @@ func _init(
 	p_away_player_form: Dictionary = {},
 	p_injury_events: Array[InjuryEvent] = [],
 	p_home_ato_bonus_pending: bool = false,
-	p_away_ato_bonus_pending: bool = false
+	p_away_ato_bonus_pending: bool = false,
+	p_home_gameplan: Gameplan = null,
+	p_away_gameplan: Gameplan = null
 ) -> void:
 	config = p_config
 	home_franchise = p_home_franchise
@@ -98,3 +102,5 @@ func _init(
 	injury_events = p_injury_events.duplicate()
 	home_ato_bonus_pending = p_home_ato_bonus_pending
 	away_ato_bonus_pending = p_away_ato_bonus_pending
+	home_gameplan = p_home_gameplan.clone() if p_home_gameplan != null else Gameplan.default_gameplan()
+	away_gameplan = p_away_gameplan.clone() if p_away_gameplan != null else Gameplan.default_gameplan()
