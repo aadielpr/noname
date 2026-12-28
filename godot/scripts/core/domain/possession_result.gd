@@ -53,3 +53,17 @@ var away_lineup_before: Lineup
 var home_lineup: Lineup
 var away_lineup: Lineup
 var play_by_play_text: String
+var has_shot_zone: bool = false
+var shot_zone: ShotZone.Zone = ShotZone.Zone.AT_RIM
+var has_shot_quality: bool = false
+var shot_quality: ShotQuality.Tier = ShotQuality.Tier.TIGHT
+var has_shot_creation: bool = false
+var shot_creation: ShotCreation.Tag = ShotCreation.Tag.PULL_UP
+var shot_clock_phase: ShotClockPhase.Phase = ShotClockPhase.Phase.HALF_COURT
+var is_shot_clock_violation: bool = false
+var is_putback: bool = false
+var primary_defender_player_id: String = ""
+var was_weak_link_hunted: bool = false
+var is_clutch_time: bool = false
+var lead_changes: int = 0
+var ties: int = 0

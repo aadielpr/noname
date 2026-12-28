@@ -8,7 +8,9 @@ func test_multi_seed_batch_produces_valid_six_beat_choreography_without_mutating
 	var ot_seen: bool = false
 	var foul_out_seen: bool = false
 
-	for seed_val in range(1, 51):
+	for seed_val in range(1, 201):
+		if seed_val > 50 and ot_seen and foul_out_seen and varied_seen:
+			break
 		var matchup: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
 		var sim := MatchSimulator.new(config, matchup["home"], matchup["away"], seed_val)
 		while not sim.current_match.is_complete:

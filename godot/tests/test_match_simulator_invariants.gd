@@ -11,7 +11,9 @@ func test_multi_seed_batch_obeys_all_tier1_invariants() -> void:
 	var assists_observed: int = 0
 	var non_shooting_foul_checks: int = 0
 
-	for seed_value in range(1, match_count + 1):
+	for seed_value in range(1, 401):
+		if seed_value > match_count and overtime_matches > 0:
+			break
 		var matchup: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
 		var home: Franchise = matchup["home"]
 		var away: Franchise = matchup["away"]

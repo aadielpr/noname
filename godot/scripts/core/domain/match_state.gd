@@ -20,6 +20,9 @@ var box_score: MatchBoxScore
 var possession_count: int
 var rng_state: Xoshiro256PlusPlusState
 var timeouts: Array[Timeout] = []
+var lead_changes: int
+var ties: int
+var quarter_margins: Dictionary = {}
 
 
 func _init(
@@ -41,7 +44,10 @@ func _init(
 	p_box_score: MatchBoxScore,
 	p_possession_count: int,
 	p_rng_state: Xoshiro256PlusPlusState,
-	p_timeouts: Array[Timeout] = []
+	p_timeouts: Array[Timeout] = [],
+	p_lead_changes: int = 0,
+	p_ties: int = 0,
+	p_quarter_margins: Dictionary = {}
 ) -> void:
 	config = p_config
 	home_franchise = p_home_franchise
@@ -62,3 +68,6 @@ func _init(
 	possession_count = p_possession_count
 	rng_state = p_rng_state
 	timeouts = p_timeouts.duplicate()
+	lead_changes = p_lead_changes
+	ties = p_ties
+	quarter_margins = p_quarter_margins.duplicate()

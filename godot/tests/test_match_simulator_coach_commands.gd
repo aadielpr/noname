@@ -129,7 +129,7 @@ func _first_bench_id(franchise: Franchise, lineup: Lineup, exclude: String = "")
 
 
 func _find_ot_sim(config: MatchConfig) -> MatchSimulator:
-	for seed_val in range(1, 151):
+	for seed_val in range(1, 401):
 		var matchup: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
 		var sim := MatchSimulator.new(config, matchup["home"], matchup["away"], seed_val)
 		while not sim.current_match.is_complete:
