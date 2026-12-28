@@ -62,17 +62,22 @@ static func compute_creation_score(eff: EffectiveRatings) -> float:
 static func compute_usage_shares(
 	lineup: Lineup,
 	eff_by_id: Dictionary,
-	tuning: SimulationTuningConfig
+	tuning: SimulationTuningConfig,
+	hot_player_ids: Dictionary = {}
 ) -> Dictionary:
 	var exponent: float = float(tuning.get_value("usage.power_law_exponent"))
 	var floor_val: float = float(tuning.get_value("usage.min_usage_floor"))
+	var hot_pull: float = float(tuning.get_value("rhythm.hot_usage_pull"))
 	var ids: PackedStringArray = lineup.player_ids
 	var n: int = ids.size()
 	var raw: Array[float] = []
 	raw.resize(n)
 	for i in range(n):
 		var eff: EffectiveRatings = eff_by_id[ids[i]]
-		raw[i] = pow(maxf(1.0, compute_creation_score(eff) - 35.0), exponent)
+		var w: float = pow(maxf(1.0, compute_creation_score(eff) - 35.0), exponent)
+		if hot_player_ids.has(ids[i]):
+			w *= (1.0 + hot_pull)
+		raw[i] = w
 
 	var shares: Array[float] = []
 	shares.resize(n)
@@ -145,7 +150,9 @@ static func compute_transition_probability(
 	def_lineup: Lineup,
 	def_eff: Dictionary,
 	trigger: int,
-	tuning: SimulationTuningConfig
+	tuning: SimulationTuningConfig,
+	off_is_b2b: bool = false,
+	def_is_b2b: bool = false
 ) -> float:
 	var p0: float = 0.13
 	if trigger == TRIGGER_LIVE_BALL_STEAL:
@@ -154,7 +161,9 @@ static func compute_transition_probability(
 		p0 += float(tuning.get_value("shot_clock.transition_long_rebound_boost"))
 	var off_pace: float = 0.85 * _avg_rating(off_lineup, off_eff, "speed") + 0.15 * _avg_rating(off_lineup, off_eff, "stamina")
 	var def_pace: float = 0.65 * _avg_rating(def_lineup, def_eff, "speed") + 0.25 * _avg_rating(def_lineup, def_eff, "defensive_iq") + 0.10 * _avg_rating(def_lineup, def_eff, "stamina")
-	return clampf(sigmoid(logit(p0) + 0.018 * (off_pace - def_pace)), 0.04, 0.78)
+	var b2b_drag: float = float(tuning.get_value("fatigue.b2b_other_drag")) * 4.0
+	var b2b_z: float = (-b2b_drag if off_is_b2b else 0.0) + (b2b_drag if def_is_b2b else 0.0)
+	return clampf(sigmoid(logit(p0) + 0.018 * (off_pace - def_pace) + b2b_z), 0.04, 0.78)
 
 
 static func compute_late_clock_probabilities(
@@ -257,13 +266,15 @@ static func compute_non_shooting_foul_probability(
 	off_eff: Dictionary,
 	def_lineup: Lineup,
 	def_eff: Dictionary,
-	tuning: SimulationTuningConfig
+	tuning: SimulationTuningConfig,
+	foul_rate_multiplier: float = 1.0
 ) -> float:
 	var anchor: float = tuning.rating_anchor
 	var base_nsf: float = float(tuning.get_value("possession_rates.non_shooting_foul_rate"))
 	var off_draw: float = 0.55 * _avg_rating(off_lineup, off_eff, "offensive_iq") + 0.45 * _avg_rating(off_lineup, off_eff, "ball_handling")
 	var def_disc: float = _avg_rating(def_lineup, def_eff, "defensive_iq")
-	return clampf(sigmoid(logit(base_nsf) + 0.010 * (off_draw - anchor) - 0.014 * (def_disc - anchor)), 0.015, 0.16)
+	var p: float = clampf(sigmoid(logit(base_nsf) + 0.010 * (off_draw - anchor) - 0.014 * (def_disc - anchor)), 0.015, 0.16)
+	return clampf(p * foul_rate_multiplier, 0.010, 0.20)
 
 
 # ---------------------------------------------------------------------------
@@ -442,7 +453,11 @@ static func compute_openness_probabilities(
 	off_eff: Dictionary,
 	defender_eff: EffectiveRatings,
 	def_lineup: Lineup,
-	def_eff: Dictionary
+	def_eff: Dictionary,
+	def_energy_by_id: Dictionary = {},
+	def_is_b2b: bool = false,
+	ato_open_tilt: float = 0.0,
+	tuning: SimulationTuningConfig = null
 ) -> Array[float]:
 	var base: Array = BASE_OPENNESS_DIST[zone]
 	var teammate_3pt: float = _avg_teammate_rating(off_lineup, off_eff, shooter_id, "three_point")
@@ -458,7 +473,16 @@ static func compute_openness_probabilities(
 		+ 0.25 * _avg_rating(def_lineup, def_eff, "speed")
 		+ 0.35 * primary_def_skill
 	)
-	var shift: float = 0.045 * (off_spacing - def_closeout)
+	if tuning != null:
+		if not def_energy_by_id.is_empty():
+			var fat_pen_sum: float = 0.0
+			for dpid in def_lineup.player_ids:
+				var d_energy: float = float(def_energy_by_id.get(dpid, 1.0))
+				fat_pen_sum += compute_fatigue_closeout_penalty(d_energy, tuning)
+			def_closeout -= fat_pen_sum / maxf(1.0, float(def_lineup.player_ids.size()))
+		if def_is_b2b:
+			def_closeout -= float(tuning.get_value("fatigue.b2b_other_drag")) * 80.0
+	var shift: float = 0.045 * (off_spacing - def_closeout) + ato_open_tilt * 1.5
 	if clock_phase == ShotClockPhase.Phase.TRANSITION:
 		shift += 0.35
 	elif clock_phase == ShotClockPhase.Phase.LATE_CLOCK:
@@ -616,7 +640,8 @@ static func compute_shooting_foul_probability(
 	shooter_eff: EffectiveRatings,
 	defender_eff: EffectiveRatings,
 	weight_mismatch_lbs: float,
-	tuning: SimulationTuningConfig
+	tuning: SimulationTuningConfig,
+	foul_rate_multiplier: float = 1.0
 ) -> float:
 	var a: float = tuning.rating_anchor
 	var base_sf: float = float(tuning.get_value("shot_zones.%s.shooting_foul_rate" % ShotZone.config_key(zone)))
@@ -637,7 +662,8 @@ static func compute_shooting_foul_probability(
 			z -= 0.85
 	if zone == ShotZone.Zone.AT_RIM and shooter != null and shooter.has_trait(Trait.Id.RIM_FINISHER):
 		z += 0.18
-	return clampf(sigmoid(z), 0.002, 0.55)
+	var p: float = clampf(sigmoid(z), 0.002, 0.55)
+	return clampf(p * foul_rate_multiplier, 0.002, 0.60)
 
 
 static func compute_and_one_probability(
@@ -701,7 +727,8 @@ static func compute_shot_make_probability(
 	defender_eff: EffectiveRatings,
 	height_mismatch_inches: float,
 	weight_mismatch_lbs: float,
-	tuning: SimulationTuningConfig
+	tuning: SimulationTuningConfig,
+	extra_delta_z: float = 0.0
 ) -> float:
 	var a: float = tuning.rating_anchor
 	var zkey: String = ShotZone.config_key(zone)
@@ -757,7 +784,7 @@ static func compute_shot_make_probability(
 
 	var p_min: float = float(tuning.get_value("clamps.shot_prob_min"))
 	var p_max: float = float(tuning.get_value("clamps.shot_prob_max"))
-	return clampf(sigmoid(z_base + dz_open + dz_creation + dz_clock + dz_off + dz_def + dz_usage + dz_traits), p_min, p_max)
+	return clampf(sigmoid(z_base + dz_open + dz_creation + dz_clock + dz_off + dz_def + dz_usage + dz_traits + extra_delta_z), p_min, p_max)
 
 
 # ---------------------------------------------------------------------------
@@ -810,7 +837,9 @@ static func compute_orb_probability(
 	def_lineup: Lineup,
 	def_roster: Roster,
 	def_eff: Dictionary,
-	tuning: SimulationTuningConfig
+	tuning: SimulationTuningConfig,
+	off_is_b2b: bool = false,
+	def_is_b2b: bool = false
 ) -> float:
 	var off_sum: float = 0.0
 	var def_sum: float = 0.0
@@ -820,8 +849,9 @@ static func compute_orb_probability(
 	for i in range(def_lineup.player_ids.size()):
 		var dpid: String = def_lineup.player_ids[i]
 		def_sum += _rebound_score(def_roster.get_player(dpid), i, def_eff[dpid], tuning.rating_anchor)
-	var avg_off: float = off_sum / maxf(1.0, float(off_lineup.player_ids.size()))
-	var avg_def: float = def_sum / maxf(1.0, float(def_lineup.player_ids.size()))
+	var b2b_reb_drag: float = float(tuning.get_value("fatigue.b2b_other_drag")) * 100.0
+	var avg_off: float = off_sum / maxf(1.0, float(off_lineup.player_ids.size())) - (b2b_reb_drag if off_is_b2b else 0.0)
+	var avg_def: float = def_sum / maxf(1.0, float(def_lineup.player_ids.size())) - (b2b_reb_drag if def_is_b2b else 0.0)
 	return clampf(sigmoid(logit(base_orb_rate) + 0.025 * (avg_off - avg_def)), 0.05, 0.65)
 
 
@@ -861,6 +891,106 @@ static func compute_putback_probability(
 	if rebounder != null and rebounder.has_trait(Trait.Id.GLASS_CLEANER):
 		z += 0.25
 	return clampf(sigmoid(z), 0.03, 0.65)
+
+
+# ---------------------------------------------------------------------------
+# Dynamic Match Modifiers: Fatigue, Rhythm/Streaks, Form & Injuries (#26)
+# ---------------------------------------------------------------------------
+
+static func _fatigue_curve(energy: float, tuning: SimulationTuningConfig) -> float:
+	var flat: float = float(tuning.get_value("fatigue.flat_threshold"))
+	if energy >= flat:
+		return 0.0
+	var x: float = clampf((flat - energy) / 0.45, 0.0, 1.0)
+	return pow(x, 1.6)
+
+
+static func compute_fatigue_delta_z(energy: float, tuning: SimulationTuningConfig) -> float:
+	return float(tuning.get_value("fatigue.max_delta_z")) * _fatigue_curve(energy, tuning)
+
+
+static func compute_fatigue_closeout_penalty(energy: float, tuning: SimulationTuningConfig) -> float:
+	return 6.0 * _fatigue_curve(energy, tuning)
+
+
+static func compute_energy_drain(
+	elapsed_seconds: int,
+	stamina_eff: float,
+	has_ironman: bool,
+	is_b2b: bool,
+	tuning: SimulationTuningConfig
+) -> float:
+	var minutes: float = float(elapsed_seconds) / 60.0
+	var stamina_factor: float = clampf(1.0 - 0.010 * (stamina_eff - tuning.rating_anchor), 0.70, 1.35)
+	var ironman_mult: float = float(tuning.get_value("traits.ironman_drain_multiplier")) if has_ironman else 1.0
+	var b2b_mult: float = (1.0 + float(tuning.get_value("fatigue.b2b_other_drag")) * 4.0) if is_b2b else 1.0
+	return float(tuning.get_value("fatigue.drain_per_minute")) * minutes * stamina_factor * ironman_mult * b2b_mult
+
+
+static func compute_bench_recovery(
+	elapsed_seconds: int,
+	raw_stamina: float,
+	tuning: SimulationTuningConfig
+) -> float:
+	var minutes: float = float(elapsed_seconds) / 60.0
+	var rec_factor: float = clampf(1.0 + 0.008 * (raw_stamina - tuning.rating_anchor), 0.75, 1.30)
+	return float(tuning.get_value("fatigue.bench_recovery_per_minute")) * minutes * rec_factor
+
+
+static func compute_streak_delta_z(
+	consecutive_makes: int,
+	consecutive_misses: int,
+	tuning: SimulationTuningConfig
+) -> float:
+	var hot_makes: int = int(tuning.get_value("rhythm.hot_streak_makes"))
+	var cold_misses: int = int(tuning.get_value("rhythm.cold_streak_misses"))
+	if consecutive_makes >= hot_makes:
+		return float(tuning.get_value("rhythm.hot_delta_z"))
+	if consecutive_misses >= cold_misses:
+		return float(tuning.get_value("rhythm.cold_delta_z"))
+	return 0.0
+
+
+static func sample_match_form_delta_z(rng: Xoshiro256PlusPlus, tuning: SimulationTuningConfig) -> float:
+	var sigma: float = float(tuning.get_value("rhythm.match_form_sigma"))
+	var u1: float = maxf(1e-12, rng.next_double())
+	var u2: float = rng.next_double()
+	var z: float = sqrt(-2.0 * log(u1)) * cos(2.0 * PI * u2)
+	return clampf(z * sigma, -3.0 * sigma, 3.0 * sigma)
+
+
+static func compute_acute_injury_probability(
+	elapsed_seconds: int,
+	durability: float,
+	energy: float,
+	is_b2b: bool,
+	has_ironman: bool,
+	is_playing_hurt: bool,
+	tuning: SimulationTuningConfig
+) -> float:
+	var base_rate: float = float(tuning.get_value("injuries.acute_base_rate_per_min")) * (float(elapsed_seconds) / 60.0)
+	var dur_scale: float = exp(-0.025 * (durability - tuning.rating_anchor))
+	var flat: float = maxf(0.01, float(tuning.get_value("fatigue.flat_threshold")))
+	var fat_scale: float = 1.0 + 2.0 * maxf(0.0, (flat - energy) / flat)
+	var b2b_scale: float = (1.60 * (float(tuning.get_value("traits.ironman_b2b_injury_multiplier")) if has_ironman else 1.0)) if is_b2b else 1.0
+	var hurt_scale: float = 1.35 if is_playing_hurt else 1.0
+	return clampf(base_rate * dur_scale * fat_scale * b2b_scale * hurt_scale, 0.0, 0.50)
+
+
+static func compute_play_hurt_aggravation_probability(
+	seconds_played: int,
+	durability: float,
+	is_b2b: bool,
+	has_ironman: bool,
+	tuning: SimulationTuningConfig
+) -> float:
+	if seconds_played <= 0:
+		return 0.0
+	var base: float = float(tuning.get_value("injuries.play_hurt_aggravation_base_rate"))
+	var min_scale: float = clampf((float(seconds_played) / 60.0) / 30.0, 0.15, 1.60)
+	var dur_scale: float = exp(-0.030 * (durability - tuning.rating_anchor))
+	var b2b_scale: float = (1.50 * (float(tuning.get_value("traits.ironman_b2b_injury_multiplier")) if has_ironman else 1.0)) if is_b2b else 1.0
+	return clampf(base * min_scale * dur_scale * b2b_scale, 0.01, 0.65)
 
 
 # ---------------------------------------------------------------------------

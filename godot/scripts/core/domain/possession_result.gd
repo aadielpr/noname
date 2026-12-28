@@ -67,3 +67,7 @@ var was_weak_link_hunted: bool = false
 var is_clutch_time: bool = false
 var lead_changes: int = 0
 var ties: int = 0
+var injury_occurred: bool = false
+var injury_event: InjuryEvent = null
+var used_ato_bonus: bool = false
+var advanced_from_timeout: bool = false

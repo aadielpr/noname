@@ -11,6 +11,9 @@ var quarter_bonus_foul_threshold: int
 var regulation_timeouts_per_franchise: int
 var overtime_timeouts_per_franchise: int
 var tuning: SimulationTuningConfig
+var home_is_back_to_back: bool
+var away_is_back_to_back: bool
+var neutral_site: bool
 
 
 func _init(
@@ -23,7 +26,10 @@ func _init(
 	p_quarter_bonus_foul_threshold: int = 5,
 	p_regulation_timeouts_per_franchise: int = 7,
 	p_overtime_timeouts_per_franchise: int = 2,
-	p_tuning: SimulationTuningConfig = null
+	p_tuning: SimulationTuningConfig = null,
+	p_home_is_back_to_back: bool = false,
+	p_away_is_back_to_back: bool = false,
+	p_neutral_site: bool = false
 ) -> void:
 	if p_regulation_periods < 1:
 		push_error("regulation_periods must be >= 1.")
@@ -54,11 +60,14 @@ func _init(
 	regulation_timeouts_per_franchise = p_regulation_timeouts_per_franchise
 	overtime_timeouts_per_franchise = p_overtime_timeouts_per_franchise
 	tuning = p_tuning if p_tuning != null else SimulationTuningConfig.default_config()
+	home_is_back_to_back = p_home_is_back_to_back
+	away_is_back_to_back = p_away_is_back_to_back
+	neutral_site = p_neutral_site
 
 
 static func default_config() -> MatchConfig:
-	return MatchConfig.new(4, 720, 300, 24, 14, 6, 5, 7, 2, SimulationTuningConfig.default_config())
+	return MatchConfig.new(4, 720, 300, 24, 14, 6, 5, 7, 2, SimulationTuningConfig.default_config(), false, false, false)
 
 
 static func with_tuning(p_tuning: SimulationTuningConfig) -> MatchConfig:
-	return MatchConfig.new(4, 720, 300, 24, 14, 6, 5, 7, 2, p_tuning)
+	return MatchConfig.new(4, 720, 300, 24, 14, 6, 5, 7, 2, p_tuning, false, false, false)

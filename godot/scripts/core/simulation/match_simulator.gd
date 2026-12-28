@@ -30,6 +30,7 @@ var _ties: int = 0
 var _current_leader: int = 0
 var _last_non_zero_leader: int = 0
 var _quarter_margins: Dictionary = {}
+var _injury_events: Array[InjuryEvent] = []
 
 var current_match: MatchState:
 	get:
@@ -89,8 +90,15 @@ func _init(
 	_seed = p_seed
 	_rng = Xoshiro256PlusPlus.new(p_seed)
 
-	_home_state = _FranchiseState.new(p_home_franchise, TimeoutBudget.create(p_config.regulation_timeouts_per_franchise), p_config.tuning)
-	_away_state = _FranchiseState.new(p_away_franchise, TimeoutBudget.create(p_config.regulation_timeouts_per_franchise), p_config.tuning)
+	_home_state = _FranchiseState.new(p_home_franchise, TimeoutBudget.create(p_config.regulation_timeouts_per_franchise), p_config.tuning, p_config.home_is_back_to_back)
+	_away_state = _FranchiseState.new(p_away_franchise, TimeoutBudget.create(p_config.regulation_timeouts_per_franchise), p_config.tuning, p_config.away_is_back_to_back)
+
+	for player in p_home_franchise.roster.players:
+		var acc: _PlayerAccumulator = _home_state.stats_by_player_id[player.id]
+		acc.match_form_delta_z = PossessionMath.sample_match_form_delta_z(_rng, p_config.tuning)
+	for player in p_away_franchise.roster.players:
+		var acc: _PlayerAccumulator = _away_state.stats_by_player_id[player.id]
+		acc.match_form_delta_z = PossessionMath.sample_match_form_delta_z(_rng, p_config.tuning)
 
 	_period = 1
 	_clock_seconds_remaining = p_config.quarter_length_seconds
@@ -159,6 +167,11 @@ func step_possession() -> PossessionResult:
 	var period_before: int = _period
 	var clock_before: int = _clock_seconds_remaining
 	var pre_shot_clock: int = _shot_clock_seconds_remaining
+	var used_ato_bonus: bool = offense.ato_bonus_pending
+	var advanced_from_timeout: bool = offense.half_court_advance_pending
+	offense.ato_bonus_pending = false
+	offense.half_court_advance_pending = false
+
 	var is_clutch: bool = PossessionMath.is_clutch_time(
 		period_before,
 		_config.regulation_periods,
@@ -190,7 +203,7 @@ func step_possession() -> PossessionResult:
 		clock_phase = ShotClockPhase.Phase.HALF_COURT
 		elapsed = _sample_putback_seconds(pre_shot_clock, clock_before)
 	else:
-		var phase_roll: Dictionary = _roll_clock_phase_and_elapsed(offense, defense, trigger, pre_shot_clock, clock_before)
+		var phase_roll: Dictionary = _roll_clock_phase_and_elapsed(offense, defense, trigger, pre_shot_clock, clock_before, advanced_from_timeout)
 		clock_phase = phase_roll["phase"]
 		elapsed = int(phase_roll["elapsed"])
 		is_violation_24s = bool(phase_roll["is_violation_24s"])
@@ -199,6 +212,8 @@ func step_possession() -> PossessionResult:
 
 	_credit_minutes(_home_state, elapsed)
 	_credit_minutes(_away_state, elapsed)
+	_update_energy(_home_state, elapsed)
+	_update_energy(_away_state, elapsed)
 
 	var draft: _PossessionDraft = _resolve_possession(
 		offense_side,
@@ -213,8 +228,11 @@ func step_possession() -> PossessionResult:
 		is_putback,
 		putback_rebounder_id,
 		putback_prev_zone,
-		is_clutch
+		is_clutch,
+		used_ato_bonus
 	)
+
+	_check_in_match_acute_injury(offense_side, offense, defense_side, defense, elapsed, period_before, clock_after, draft)
 
 	_update_lead_and_ties()
 
@@ -238,6 +256,9 @@ func step_possession() -> PossessionResult:
 			next_shot_clock = _config.shot_clock_seconds
 			_home_state.period_fouls = 0
 			_away_state.period_fouls = 0
+			var break_recovery: float = 0.25 if period_before == 2 else 0.10
+			_apply_quarter_break(_home_state, break_recovery)
+			_apply_quarter_break(_away_state, break_recovery)
 			next_offense = _starting_side_for_period(next_period)
 		elif _home_state.points != _away_state.points:
 			match_ended = true
@@ -245,6 +266,7 @@ func step_possession() -> PossessionResult:
 			next_clock = 0
 			next_shot_clock = 0
 			_quarter_margins["Final"] = _home_state.points - _away_state.points
+			_run_post_match_aggravation_checks()
 		else:
 			overtime_started = true
 			next_period = period_before + 1
@@ -252,6 +274,8 @@ func step_possession() -> PossessionResult:
 			next_shot_clock = _config.shot_clock_seconds
 			_home_state.period_fouls = 0
 			_away_state.period_fouls = 0
+			_apply_quarter_break(_home_state, 0.10)
+			_apply_quarter_break(_away_state, 0.10)
 			_home_state.timeouts = _home_state.timeouts.grant_additional(_config.overtime_timeouts_per_franchise)
 			_away_state.timeouts = _away_state.timeouts.grant_additional(_config.overtime_timeouts_per_franchise)
 			next_offense = FranchiseSide.Side.HOME if _rng.chance(0.5) else FranchiseSide.Side.AWAY
@@ -331,6 +355,10 @@ func step_possession() -> PossessionResult:
 	res.is_clutch_time = is_clutch
 	res.lead_changes = _lead_changes
 	res.ties = _ties
+	res.injury_occurred = draft.injury_occurred
+	res.injury_event = draft.injury_event
+	res.used_ato_bonus = used_ato_bonus
+	res.advanced_from_timeout = advanced_from_timeout
 	return res
 
 
@@ -342,15 +370,34 @@ func simulate_to_end() -> MatchState:
 
 func _handle_call_timeout(side: FranchiseSide.Side) -> CoachCommandResult:
 	var state: _FranchiseState = _get_state(side)
-	if state.timeouts.remaining <= 0:
-		return CoachCommandResult.reject("Franchise '%s' has no remaining Timeouts." % state.franchise.abbreviation)
-	state.timeouts = state.timeouts.consume()
-	var timeout := Timeout.new(side, _period, _clock_seconds_remaining)
+	var opp_state: _FranchiseState = _get_state(FranchiseSide.opposite(side))
+	var reason: String = state.timeouts.rejection_reason(_period, _config.regulation_periods, _clock_seconds_remaining)
+	if not reason.is_empty():
+		return CoachCommandResult.reject(reason)
+	state.timeouts = state.timeouts.consume_for_context(_period, _config.regulation_periods, _clock_seconds_remaining)
+	var advanced_half_court: bool = (
+		_period >= _config.regulation_periods
+		and _clock_seconds_remaining <= 120
+		and side == _offense_side
+	)
+	var timeout := Timeout.new(side, _period, _clock_seconds_remaining, advanced_half_court)
 	_timeouts.append(timeout)
+	# Effect 1: immediate stoppage & sub flush
 	_is_dead_ball = true
 	_reset_live_carryover()
 	_flush_pending_substitutions(_home_state)
 	_flush_pending_substitutions(_away_state)
+	# Effect 2: reset opponent hot/cold streaks
+	_reset_streaks(opp_state)
+	# Effect 3: on-court stamina recovery burst (~+6-8%)
+	var burst: float = float(_config.tuning.get_value("timeout.stamina_burst"))
+	_apply_on_court_energy_burst(_home_state, burst)
+	_apply_on_court_energy_burst(_away_state, burst)
+	# Effect 4: advance inbound flag in final 2:00 of Q4/OT
+	if advanced_half_court:
+		state.half_court_advance_pending = true
+	# Effect 5: single-Possession ATO bonus
+	state.ato_bonus_pending = true
 	_current_match = _build_match_state()
 	return CoachCommandResult.accept(timeout, true)
 
@@ -374,7 +421,7 @@ func _handle_queue_substitution(
 		return CoachCommandResult.reject("Incoming player '%s' is not on Roster '%s'." % [incoming_player_id, state.franchise.abbreviation])
 
 	var incoming_stats: _PlayerAccumulator = state.stats_by_player_id[incoming_player_id]
-	if incoming_stats.player.is_out():
+	if incoming_stats.player.is_out() or incoming_stats.injured_out:
 		return CoachCommandResult.reject("Incoming player '%s' is Out and ineligible to play." % incoming_player_id)
 	if incoming_stats.personal_fouls >= _config.foul_out_limit:
 		return CoachCommandResult.reject("Incoming player '%s' has fouled out." % incoming_player_id)
@@ -409,7 +456,7 @@ func _flush_pending_substitutions(state: _FranchiseState) -> void:
 		if not state.lineup.contains(queued.outgoing_player_id) or state.lineup.contains(queued.incoming_player_id):
 			continue
 		var incoming_stats: _PlayerAccumulator = state.stats_by_player_id[queued.incoming_player_id]
-		if incoming_stats.player.is_out() or incoming_stats.personal_fouls >= _config.foul_out_limit:
+		if incoming_stats.player.is_out() or incoming_stats.injured_out or incoming_stats.personal_fouls >= _config.foul_out_limit:
 			continue
 		state.lineup = state.lineup.replace(queued.outgoing_player_id, queued.incoming_player_id)
 		changed = true
@@ -423,7 +470,8 @@ func _roll_clock_phase_and_elapsed(
 	defense: _FranchiseState,
 	trigger: int,
 	shot_clock_remaining: int,
-	clock_remaining: int
+	clock_remaining: int,
+	advanced_from_timeout: bool = false
 ) -> Dictionary:
 	var max_allowed: int = mini(shot_clock_remaining, clock_remaining)
 	if max_allowed <= 3:
@@ -450,7 +498,9 @@ func _roll_clock_phase_and_elapsed(
 			defense.lineup,
 			defense.effective_ratings,
 			trigger,
-			_config.tuning
+			_config.tuning,
+			offense.is_back_to_back,
+			defense.is_back_to_back
 		)
 		if _rng.chance(trans_prob):
 			phase = ShotClockPhase.Phase.TRANSITION
@@ -483,6 +533,8 @@ func _roll_clock_phase_and_elapsed(
 		}
 
 	var elapsed: int = _sample_phase_seconds(phase, shot_clock_remaining, clock_remaining, is_orb_clock)
+	if advanced_from_timeout:
+		elapsed = maxi(1, elapsed - 2)
 	return {
 		"phase": phase,
 		"elapsed": elapsed,
@@ -553,7 +605,8 @@ func _resolve_possession(
 	is_putback: bool,
 	putback_rebounder_id: String,
 	_putback_prev_zone: ShotZone.Zone,
-	is_clutch: bool
+	is_clutch: bool,
+	used_ato_bonus: bool = false
 ) -> _PossessionDraft:
 	var draft := _PossessionDraft.new()
 	draft.next_offense = defense_side
@@ -573,7 +626,8 @@ func _resolve_possession(
 		draft.summary = "%s 24-second shot-clock violation." % violator_stats.player.player_name
 		return draft
 
-	var usage_shares: Dictionary = PossessionMath.compute_usage_shares(offense.lineup, offense.effective_ratings, _config.tuning)
+	var hot_ids: Dictionary = _build_hot_player_ids(offense)
+	var usage_shares: Dictionary = PossessionMath.compute_usage_shares(offense.lineup, offense.effective_ratings, _config.tuning, hot_ids)
 
 	# Immediate ORB putback jumps straight to Stages 4-6
 	if is_putback:
@@ -592,6 +646,7 @@ func _resolve_possession(
 			true,
 			is_clutch,
 			clock_after,
+			used_ato_bonus,
 			draft
 		)
 		return draft
@@ -615,12 +670,14 @@ func _resolve_possession(
 		return draft
 
 	# Stage 2: Non-Shooting Foul
+	var foul_mult: float = _home_court_foul_multiplier(offense_side)
 	var nsf_prob: float = PossessionMath.compute_non_shooting_foul_probability(
 		offense.lineup,
 		offense.effective_ratings,
 		defense.lineup,
 		defense.effective_ratings,
-		_config.tuning
+		_config.tuning,
+		foul_mult
 	)
 	if _rng.chance(nsf_prob):
 		_resolve_non_shooting_foul(
@@ -666,6 +723,7 @@ func _resolve_possession(
 		false,
 		is_clutch,
 		clock_after,
+		used_ato_bonus,
 		draft
 	)
 	return draft
@@ -684,6 +742,7 @@ func _resolve_shot_stages_4_to_6(
 	is_putback: bool,
 	is_clutch: bool,
 	clock_after: int,
+	used_ato_bonus: bool,
 	draft: _PossessionDraft
 ) -> void:
 	var shooter: Player = offense.franchise.roster.get_player(shooter_id)
@@ -706,10 +765,13 @@ func _resolve_shot_stages_4_to_6(
 	var is_rim_help: bool = bool(matchup["is_rim_help"])
 	var defender: Player = defense.franchise.roster.get_player(defender_id)
 	var defender_eff: EffectiveRatings = defense.effective_ratings[defender_id]
+	var defender_stats: _PlayerAccumulator = defense.stats_by_player_id[defender_id]
 
 	var height_mm: float = PossessionMath.compute_height_mismatch_inches(shooter, shooter_slot, defender, defender_slot, was_hunted, is_rim_help)
 	var weight_mm: float = PossessionMath.compute_weight_mismatch_lbs(shooter, shooter_slot, defender, defender_slot, was_hunted, is_rim_help)
 
+	var def_energy_map: Dictionary = defense.build_energy_snapshot()
+	var ato_open_tilt: float = float(_config.tuning.get_value("timeout.ato_open_tilt")) if used_ato_bonus else 0.0
 	var open_probs: Array[float] = PossessionMath.compute_openness_probabilities(
 		zone,
 		clock_phase,
@@ -720,7 +782,11 @@ func _resolve_shot_stages_4_to_6(
 		offense.effective_ratings,
 		defender_eff,
 		defense.lineup,
-		defense.effective_ratings
+		defense.effective_ratings,
+		def_energy_map,
+		defense.is_back_to_back,
+		ato_open_tilt,
+		_config.tuning
 	)
 	var openness: ShotQuality.Tier = _roll_openness(open_probs)
 
@@ -749,6 +815,7 @@ func _resolve_shot_stages_4_to_6(
 	draft.was_weak_link_hunted = was_hunted
 
 	# Stage 5a: Shooting Foul (no FGA unless And-1)
+	var foul_mult: float = _home_court_foul_multiplier(offense_side)
 	var foul_prob: float = PossessionMath.compute_shooting_foul_probability(
 		zone,
 		openness,
@@ -756,7 +823,8 @@ func _resolve_shot_stages_4_to_6(
 		shooter_eff,
 		defender_eff,
 		weight_mm,
-		_config.tuning
+		_config.tuning,
+		foul_mult
 	)
 	if _rng.chance(foul_prob):
 		_resolve_shooting_foul(
@@ -807,6 +875,7 @@ func _resolve_shot_stages_4_to_6(
 		)
 		var blocker_stats: _PlayerAccumulator = defense.stats_by_player_id[blocker_id]
 		blocker_stats.blocks += 1
+		shooter_stats.record_fg_miss()
 		draft.blocker_player_id = blocker_id
 		draft.outcome = PossessionResult.Outcome.MISSED_THREE_POINT if is_three else PossessionResult.Outcome.MISSED_TWO_POINT
 		if clock_after > 0:
@@ -815,7 +884,19 @@ func _resolve_shot_stages_4_to_6(
 		draft.summary = "%s %s blocked by %s." % [shooter_stats.player.player_name, ShotZone.to_label(zone), blocker_stats.player.player_name]
 		return
 
-	# Stage 5b: Decomposed Log-Odds Make Check
+	# Stage 5b: Decomposed Log-Odds Make Check + Dynamic Modifiers
+	var shooter_fatigue_dz: float = PossessionMath.compute_fatigue_delta_z(shooter_stats.energy, _config.tuning)
+	var defender_fatigue_relief_dz: float = -0.35 * PossessionMath.compute_fatigue_delta_z(defender_stats.energy, _config.tuning)
+	var rhythm_dz: float = shooter_stats.match_form_delta_z + PossessionMath.compute_streak_delta_z(
+		shooter_stats.consecutive_fg_makes,
+		shooter_stats.consecutive_fg_misses,
+		_config.tuning
+	)
+	var b2b_dz: float = float(_config.tuning.get_value("fatigue.b2b_shooting_delta_z")) if offense.is_back_to_back else 0.0
+	var hca_dz: float = _home_court_shooting_delta_z(offense_side)
+	var ato_dz: float = float(_config.tuning.get_value("timeout.ato_delta_z")) if used_ato_bonus else 0.0
+	var extra_dz: float = shooter_fatigue_dz + defender_fatigue_relief_dz + rhythm_dz + b2b_dz + hca_dz + ato_dz
+
 	var make_prob: float = PossessionMath.compute_shot_make_probability(
 		zone,
 		openness,
@@ -830,12 +911,14 @@ func _resolve_shot_stages_4_to_6(
 		defender_eff,
 		height_mm,
 		weight_mm,
-		_config.tuning
+		_config.tuning,
+		extra_dz
 	)
 	if _rng.chance(make_prob):
 		shooter_stats.field_goals_made += 1
 		if is_three:
 			shooter_stats.three_pointers_made += 1
+		shooter_stats.record_fg_make()
 		var pts: int = 3 if is_three else 2
 		offense.points += pts
 		draft.points_scored = pts
@@ -862,6 +945,7 @@ func _resolve_shot_stages_4_to_6(
 			draft.summary = "%s makes %dPT (%s%s)." % [shooter_stats.player.player_name, pts, ShotZone.to_label(zone), ", putback" if is_putback else ""]
 	else:
 		# Stage 6b: Zone-Specific Rebound Contest
+		shooter_stats.record_fg_miss()
 		draft.outcome = PossessionResult.Outcome.MISSED_THREE_POINT if is_three else PossessionResult.Outcome.MISSED_TWO_POINT
 		if clock_after > 0:
 			var base_orb: float = float(_config.tuning.get_value("shot_zones.%s.missed_orb_rate" % ShotZone.config_key(zone)))
@@ -873,7 +957,9 @@ func _resolve_shot_stages_4_to_6(
 				defense.lineup,
 				defense.franchise.roster,
 				defense.effective_ratings,
-				_config.tuning
+				_config.tuning,
+				offense.is_back_to_back,
+				defense.is_back_to_back
 			)
 			_resolve_live_rebound(offense_side, offense, defense_side, defense, orb_prob, zone, draft)
 		draft.summary = "%s misses %s (%s)." % [shooter_stats.player.player_name, ShotZone.to_label(zone), ShotQuality.to_label(openness)]
@@ -1009,6 +1095,7 @@ func _resolve_shooting_foul(
 			fg_points = 3
 		else:
 			fg_points = 2
+		shooter_stats.record_fg_make()
 		var ast_prob: float = PossessionMath.compute_assist_probability(
 			zone,
 			creation,
@@ -1118,8 +1205,9 @@ func _record_defensive_foul(defense: _FranchiseState, fouler_id: String, draft: 
 	if fouler_stats.personal_fouls < _config.foul_out_limit:
 		return
 	var replacement_id: String = _find_eligible_replacement(defense, fouler_stats.player.primary_position)
-	defense.lineup = defense.lineup.replace(fouler_id, replacement_id)
-	defense.refresh_effective_ratings(_config.tuning)
+	if not replacement_id.is_empty():
+		defense.lineup = defense.lineup.replace(fouler_id, replacement_id)
+		defense.refresh_effective_ratings(_config.tuning)
 	draft.foul_out_occurred = true
 	draft.fouled_out_player_id = fouler_id
 	draft.replacement_player_id = replacement_id
@@ -1134,7 +1222,7 @@ func _find_eligible_replacement(state: _FranchiseState, preferred_position: Prim
 		if state.lineup.contains(candidate.id):
 			continue
 		var stats: _PlayerAccumulator = state.stats_by_player_id[candidate.id]
-		if candidate.is_out() or stats.personal_fouls >= _config.foul_out_limit:
+		if candidate.is_out() or stats.injured_out or stats.personal_fouls >= _config.foul_out_limit:
 			continue
 		if _is_queued_incoming(state, candidate.id):
 			if queued_fallback_id.is_empty():
@@ -1179,7 +1267,9 @@ func _resolve_ft_miss_rebound(
 		defense.lineup,
 		defense.franchise.roster,
 		defense.effective_ratings,
-		_config.tuning
+		_config.tuning,
+		offense.is_back_to_back,
+		defense.is_back_to_back
 	)
 	_resolve_live_rebound(offense_side, offense, defense_side, defense, ft_orb_prob, ShotZone.Zone.AT_RIM, draft)
 
@@ -1187,6 +1277,151 @@ func _resolve_ft_miss_rebound(
 func _reset_live_carryover() -> void:
 	_pending_orb_rebounder_id = ""
 	_previous_possession_trigger = PossessionMath.TRIGGER_NONE
+
+
+func _home_court_foul_multiplier(offense_side: FranchiseSide.Side) -> float:
+	if _config.neutral_site:
+		return 1.0
+	var tilt: float = float(_config.tuning.get_value("home_court.foul_rate_tilt"))
+	return (1.0 + tilt) if offense_side == FranchiseSide.Side.HOME else maxf(0.5, 1.0 - tilt)
+
+
+func _home_court_shooting_delta_z(offense_side: FranchiseSide.Side) -> float:
+	if _config.neutral_site:
+		return 0.0
+	var half_dz: float = 0.5 * float(_config.tuning.get_value("home_court.shooting_delta_z"))
+	return half_dz if offense_side == FranchiseSide.Side.HOME else -half_dz
+
+
+func _build_hot_player_ids(state: _FranchiseState) -> Dictionary:
+	var hot_makes: int = int(_config.tuning.get_value("rhythm.hot_streak_makes"))
+	var hot: Dictionary = {}
+	for pid in state.lineup.player_ids:
+		var acc: _PlayerAccumulator = state.stats_by_player_id[pid]
+		if acc.consecutive_fg_makes >= hot_makes:
+			hot[pid] = true
+	return hot
+
+
+func _update_energy(state: _FranchiseState, elapsed_seconds: int) -> void:
+	for player in state.franchise.roster.players:
+		var acc: _PlayerAccumulator = state.stats_by_player_id[player.id]
+		if acc.injured_out or player.is_out():
+			continue
+		if state.lineup.contains(player.id):
+			var eff: EffectiveRatings = state.effective_ratings[player.id]
+			var drain: float = PossessionMath.compute_energy_drain(
+				elapsed_seconds,
+				eff.get_by_key("stamina"),
+				player.has_trait(Trait.Id.IRONMAN),
+				state.is_back_to_back,
+				_config.tuning
+			)
+			acc.energy = clampf(acc.energy - drain, 0.0, 1.0)
+		else:
+			var rec: float = PossessionMath.compute_bench_recovery(elapsed_seconds, float(player.attributes.stamina), _config.tuning)
+			acc.energy = clampf(acc.energy + rec, 0.0, 1.0)
+
+
+func _apply_on_court_energy_burst(state: _FranchiseState, burst: float) -> void:
+	for pid in state.lineup.player_ids:
+		var acc: _PlayerAccumulator = state.stats_by_player_id[pid]
+		if not acc.injured_out:
+			acc.energy = clampf(acc.energy + burst, 0.0, 1.0)
+
+
+func _apply_quarter_break(state: _FranchiseState, recovery: float) -> void:
+	state.ato_bonus_pending = false
+	state.half_court_advance_pending = false
+	for player in state.franchise.roster.players:
+		var acc: _PlayerAccumulator = state.stats_by_player_id[player.id]
+		acc.reset_streak()
+		if not acc.injured_out and not player.is_out():
+			acc.energy = clampf(acc.energy + recovery, 0.0, 1.0)
+
+
+func _reset_streaks(state: _FranchiseState) -> void:
+	for player in state.franchise.roster.players:
+		var acc: _PlayerAccumulator = state.stats_by_player_id[player.id]
+		acc.reset_streak()
+
+
+func _check_in_match_acute_injury(
+	offense_side: FranchiseSide.Side,
+	offense: _FranchiseState,
+	defense_side: FranchiseSide.Side,
+	defense: _FranchiseState,
+	elapsed_seconds: int,
+	period_before: int,
+	clock_after: int,
+	draft: _PossessionDraft
+) -> void:
+	if draft.injury_occurred:
+		return
+	var pairs: Array = [[offense_side, offense], [defense_side, defense]]
+	for pair in pairs:
+		var side: FranchiseSide.Side = pair[0]
+		var state: _FranchiseState = pair[1]
+		for pid in state.lineup.player_ids:
+			var acc: _PlayerAccumulator = state.stats_by_player_id[pid]
+			if acc.injured_out or acc.player.is_out():
+				continue
+			var prob: float = PossessionMath.compute_acute_injury_probability(
+				elapsed_seconds,
+				float(acc.player.attributes.durability),
+				acc.energy,
+				state.is_back_to_back,
+				acc.player.has_trait(Trait.Id.IRONMAN),
+				acc.player.is_playing_hurt(),
+				_config.tuning
+			)
+			if _rng.chance(prob):
+				var sev_roll: float = _rng.next_double()
+				var severity: InjuryEvent.Severity = InjuryEvent.Severity.MINOR
+				var status: InjuryStatus.Status = InjuryStatus.Status.DAY_TO_DAY
+				if sev_roll >= 0.90:
+					severity = InjuryEvent.Severity.SEVERE
+					status = InjuryStatus.Status.OUT
+				elif sev_roll >= 0.65:
+					severity = InjuryEvent.Severity.MODERATE
+					status = InjuryStatus.Status.OUT
+				acc.injured_out = true
+				var replacement_id: String = _find_eligible_replacement(state, acc.player.primary_position)
+				if not replacement_id.is_empty():
+					state.lineup = state.lineup.replace(pid, replacement_id)
+					state.refresh_effective_ratings(_config.tuning)
+				var ev := InjuryEvent.new(pid, side, severity, InjuryEvent.Cause.ACUTE_IN_MATCH, period_before, clock_after, status, replacement_id)
+				_injury_events.append(ev)
+				draft.injury_occurred = true
+				draft.injury_event = ev
+				draft.ended_on_dead_ball = true
+				draft.summary += " INJURY: %s (%s)." % [acc.player.player_name, InjuryEvent.severity_label(severity)]
+				return
+
+
+func _run_post_match_aggravation_checks() -> void:
+	var sides: Array = [[FranchiseSide.Side.HOME, _home_state], [FranchiseSide.Side.AWAY, _away_state]]
+	for pair in sides:
+		var side: FranchiseSide.Side = pair[0]
+		var state: _FranchiseState = pair[1]
+		for player in state.franchise.roster.players:
+			if not player.is_playing_hurt():
+				continue
+			var acc: _PlayerAccumulator = state.stats_by_player_id[player.id]
+			if acc.injured_out or acc.seconds_played <= 0:
+				continue
+			var prob: float = PossessionMath.compute_play_hurt_aggravation_probability(
+				acc.seconds_played,
+				float(player.attributes.durability),
+				state.is_back_to_back,
+				player.has_trait(Trait.Id.IRONMAN),
+				_config.tuning
+			)
+			if _rng.chance(prob):
+				var severity: InjuryEvent.Severity = InjuryEvent.Severity.SEVERE if _rng.chance(0.25) else InjuryEvent.Severity.MODERATE
+				acc.injured_out = true
+				var ev := InjuryEvent.new(player.id, side, severity, InjuryEvent.Cause.PLAY_HURT_AGGRAVATION, _period, 0, InjuryStatus.Status.OUT, "")
+				_injury_events.append(ev)
 
 
 func _update_lead_and_ties() -> void:
@@ -1323,7 +1558,16 @@ func _build_match_state() -> MatchState:
 		_timeouts,
 		_lead_changes,
 		_ties,
-		_quarter_margins
+		_quarter_margins,
+		_home_state.build_energy_snapshot(),
+		_away_state.build_energy_snapshot(),
+		_home_state.build_streak_snapshot(),
+		_away_state.build_streak_snapshot(),
+		_home_state.build_form_snapshot(),
+		_away_state.build_form_snapshot(),
+		_injury_events,
+		_home_state.ato_bonus_pending,
+		_away_state.ato_bonus_pending
 	)
 
 
@@ -1354,6 +1598,9 @@ class _FranchiseState:
 	var franchise: Franchise
 	var lineup: Lineup
 	var timeouts: TimeoutBudget
+	var is_back_to_back: bool = false
+	var ato_bonus_pending: bool = false
+	var half_court_advance_pending: bool = false
 	var period_fouls: int = 0
 	var points: int = 0
 	var missed_live_shots: int = 0
@@ -1361,16 +1608,38 @@ class _FranchiseState:
 	var effective_ratings: Dictionary = {}
 	var pending_substitutions: Array[PendingSubstitution] = []
 
-	func _init(p_franchise: Franchise, p_timeouts: TimeoutBudget, tuning: SimulationTuningConfig) -> void:
+	func _init(p_franchise: Franchise, p_timeouts: TimeoutBudget, tuning: SimulationTuningConfig, p_is_back_to_back: bool = false) -> void:
 		franchise = p_franchise
 		lineup = p_franchise.starting_lineup
 		timeouts = p_timeouts
+		is_back_to_back = p_is_back_to_back
 		for player in p_franchise.roster.players:
 			stats_by_player_id[player.id] = _PlayerAccumulator.new(player)
 		refresh_effective_ratings(tuning)
 
 	func refresh_effective_ratings(tuning: SimulationTuningConfig) -> void:
 		effective_ratings = EffectiveRatings.compute_for_lineup(lineup, franchise.roster, tuning)
+
+	func build_energy_snapshot() -> Dictionary:
+		var snap: Dictionary = {}
+		for player in franchise.roster.players:
+			var acc: _PlayerAccumulator = stats_by_player_id[player.id]
+			snap[player.id] = acc.energy
+		return snap
+
+	func build_streak_snapshot() -> Dictionary:
+		var snap: Dictionary = {}
+		for player in franchise.roster.players:
+			var acc: _PlayerAccumulator = stats_by_player_id[player.id]
+			snap[player.id] = acc.consecutive_fg_makes if acc.consecutive_fg_makes > 0 else -acc.consecutive_fg_misses
+		return snap
+
+	func build_form_snapshot() -> Dictionary:
+		var snap: Dictionary = {}
+		for player in franchise.roster.players:
+			var acc: _PlayerAccumulator = stats_by_player_id[player.id]
+			snap[player.id] = acc.match_form_delta_z
+		return snap
 
 	func build_box_score() -> FranchiseBoxScore:
 		var box_scores: Array[PlayerBoxScore] = []
@@ -1396,9 +1665,26 @@ class _PlayerAccumulator:
 	var blocks: int = 0
 	var turnovers: int = 0
 	var personal_fouls: int = 0
+	var energy: float = 1.0
+	var match_form_delta_z: float = 0.0
+	var consecutive_fg_makes: int = 0
+	var consecutive_fg_misses: int = 0
+	var injured_out: bool = false
 
 	func _init(p_player: Player) -> void:
 		player = p_player
+
+	func record_fg_make() -> void:
+		consecutive_fg_makes += 1
+		consecutive_fg_misses = 0
+
+	func record_fg_miss() -> void:
+		consecutive_fg_misses += 1
+		consecutive_fg_makes = 0
+
+	func reset_streak() -> void:
+		consecutive_fg_makes = 0
+		consecutive_fg_misses = 0
 
 	func to_box_score() -> PlayerBoxScore:
 		return PlayerBoxScore.new(
@@ -1457,4 +1743,6 @@ class _PossessionDraft:
 	var is_putback: bool = false
 	var primary_defender_player_id: String = ""
 	var was_weak_link_hunted: bool = false
+	var injury_occurred: bool = false
+	var injury_event: InjuryEvent = null
 	var summary: String = ""

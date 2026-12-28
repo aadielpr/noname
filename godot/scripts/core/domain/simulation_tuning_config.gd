@@ -286,6 +286,10 @@ static func _default_data() -> Dictionary:
 			"ato_delta_z": 0.08,
 			"ato_open_tilt": 0.10,
 		},
+		"injuries": {
+			"acute_base_rate_per_min": 0.00010,
+			"play_hurt_aggravation_base_rate": 0.12,
+		},
 		"traits": {
 			"floor_general_aura": 2.5,
 			"floor_general_tov_multiplier": 0.92,

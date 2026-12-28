@@ -23,6 +23,15 @@ var timeouts: Array[Timeout] = []
 var lead_changes: int
 var ties: int
 var quarter_margins: Dictionary = {}
+var home_player_energy: Dictionary = {}
+var away_player_energy: Dictionary = {}
+var home_player_streaks: Dictionary = {}
+var away_player_streaks: Dictionary = {}
+var home_player_form: Dictionary = {}
+var away_player_form: Dictionary = {}
+var injury_events: Array[InjuryEvent] = []
+var home_ato_bonus_pending: bool
+var away_ato_bonus_pending: bool
 
 
 func _init(
@@ -47,7 +56,16 @@ func _init(
 	p_timeouts: Array[Timeout] = [],
 	p_lead_changes: int = 0,
 	p_ties: int = 0,
-	p_quarter_margins: Dictionary = {}
+	p_quarter_margins: Dictionary = {},
+	p_home_player_energy: Dictionary = {},
+	p_away_player_energy: Dictionary = {},
+	p_home_player_streaks: Dictionary = {},
+	p_away_player_streaks: Dictionary = {},
+	p_home_player_form: Dictionary = {},
+	p_away_player_form: Dictionary = {},
+	p_injury_events: Array[InjuryEvent] = [],
+	p_home_ato_bonus_pending: bool = false,
+	p_away_ato_bonus_pending: bool = false
 ) -> void:
 	config = p_config
 	home_franchise = p_home_franchise
@@ -71,3 +89,12 @@ func _init(
 	lead_changes = p_lead_changes
 	ties = p_ties
 	quarter_margins = p_quarter_margins.duplicate()
+	home_player_energy = p_home_player_energy.duplicate()
+	away_player_energy = p_away_player_energy.duplicate()
+	home_player_streaks = p_home_player_streaks.duplicate()
+	away_player_streaks = p_away_player_streaks.duplicate()
+	home_player_form = p_home_player_form.duplicate()
+	away_player_form = p_away_player_form.duplicate()
+	injury_events = p_injury_events.duplicate()
+	home_ato_bonus_pending = p_home_ato_bonus_pending
+	away_ato_bonus_pending = p_away_ato_bonus_pending
