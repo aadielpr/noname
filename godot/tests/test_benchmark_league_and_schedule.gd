@@ -47,10 +47,16 @@ func test_canonical_league_structural_invariants_across_seeds() -> void:
 		var seen_franchise_ids: Dictionary = {}
 
 		for f in league.franchises:
-			assert_false(seen_franchise_ids.has(f.id), "Duplicate franchise id '%s'." % f.id)
+			if seen_franchise_ids.has(f.id):
+				fail_test("Duplicate franchise id '%s'." % f.id)
+				return
 			seen_franchise_ids[f.id] = true
-			assert_eq(league.get_franchise_by_id(f.id), f)
-			assert_eq(f.roster.players.size(), 14, "Franchise '%s' must have 14 players." % f.id)
+			if league.get_franchise_by_id(f.id) != f:
+				fail_test("Franchise lookup failed for '%s'." % f.id)
+				return
+			if f.roster.players.size() != 14:
+				fail_test("Franchise '%s' must have 14 players (got %d)." % [f.id, f.roster.players.size()])
+				return
 			total_players += f.roster.players.size()
 
 			var tier: String = str(league.tiers.get(f.id, ""))
@@ -65,13 +71,25 @@ func test_canonical_league_structural_invariants_across_seeds() -> void:
 					fail_test("Unexpected tier '%s' for franchise '%s'." % [tier, f.id])
 					return
 
-			assert_not_null(f.rotation, "Franchise '%s' must have a Rotation." % f.id)
-			assert_eq(f.rotation.validate(f.roster), "", "Rotation invalid for '%s': %s" % [f.id, f.rotation.validate(f.roster)])
+			if f.rotation == null:
+				fail_test("Franchise '%s' must have a Rotation." % f.id)
+				return
+			var rot_err: String = f.rotation.validate(f.roster)
+			if not rot_err.is_empty():
+				fail_test("Rotation invalid for '%s': %s" % [f.id, rot_err])
+				return
 			var rot_size: int = f.rotation.get_rotation_player_ids().size()
-			assert_between(rot_size, 9, 10, "Franchise '%s' must have a 9- or 10-player Rotation (got %d)." % [f.id, rot_size])
+			if rot_size < 9 or rot_size > 10:
+				fail_test("Franchise '%s' must have a 9- or 10-player Rotation (got %d)." % [f.id, rot_size])
+				return
 
-			assert_not_null(f.gameplan, "Franchise '%s' must have a Gameplan." % f.id)
-			assert_eq(f.gameplan.validate(f.roster), "", "Gameplan invalid for '%s': %s" % [f.id, f.gameplan.validate(f.roster)])
+			if f.gameplan == null:
+				fail_test("Franchise '%s' must have a Gameplan." % f.id)
+				return
+			var gp_err: String = f.gameplan.validate(f.roster)
+			if not gp_err.is_empty():
+				fail_test("Gameplan invalid for '%s': %s" % [f.id, gp_err])
+				return
 			off_schemes[f.gameplan.offensive_scheme] = true
 			def_schemes[f.gameplan.defensive_scheme] = true
 
@@ -162,10 +180,12 @@ func test_calibration_schedule_builder_invariants_and_determinism() -> void:
 			var h: int = int(home_counts[f.id])
 			var a: int = int(away_counts[f.id])
 			var b2b: int = int(b2b_counts[f.id])
-			assert_eq(h, 41, "Seed %d: Franchise '%s' home count %d != 41." % [seed_val, f.id, h])
-			assert_eq(a, 41, "Seed %d: Franchise '%s' away count %d != 41." % [seed_val, f.id, a])
-			assert_eq(h + a, 82, "Seed %d: Franchise '%s' total matches %d != 82." % [seed_val, f.id, h + a])
-			assert_between(b2b, 8, 22, "Seed %d: Franchise '%s' B2B count %d outside 8..22." % [seed_val, f.id, b2b])
+			if h != 41 or a != 41 or (h + a) != 82:
+				fail_test("Seed %d: Franchise '%s' home/away=%d/%d expected 41/41." % [seed_val, f.id, h, a])
+				return
+			if b2b < 8 or b2b > 22:
+				fail_test("Seed %d: Franchise '%s' B2B count %d outside 8..22." % [seed_val, f.id, b2b])
+				return
 
 			# Verify B2B flags match actual consecutive days
 			var f_days: Dictionary = days_played[f.id]
@@ -173,7 +193,9 @@ func test_calibration_schedule_builder_invariants_and_determinism() -> void:
 			for d in f_days.keys():
 				if f_days.has(int(d) - 1):
 					actual_b2b += 1
-			assert_eq(b2b, actual_b2b, "Seed %d: Franchise '%s' B2B flag count %d != consecutive-day count %d." % [seed_val, f.id, b2b, actual_b2b])
+			if b2b != actual_b2b:
+				fail_test("Seed %d: Franchise '%s' B2B flag count %d != consecutive-day count %d." % [seed_val, f.id, b2b, actual_b2b])
+				return
 
 
 func test_all_micro_fixtures_are_valid_and_match_specifications() -> void:

@@ -35,31 +35,31 @@ static func std_dev(values: Array[float], sample: bool = false) -> float:
 static func morey_pythagorean_expected_wins(
 	points_for: float,
 	points_against: float,
-	games_played: int,
+	matches_played: int,
 	exponent: float = 13.91
 ) -> float:
-	if games_played <= 0:
+	if matches_played <= 0:
 		return 0.0
 	if points_for <= 0.0 and points_against <= 0.0:
 		return 0.0
 	if points_for <= 0.0:
 		return 0.0
 	if points_against <= 0.0:
-		return float(games_played)
+		return float(matches_played)
 	var scale: float = maxf(points_for, points_against)
 	var pf_pow: float = pow(points_for / scale, exponent)
 	var pa_pow: float = pow(points_against / scale, exponent)
 	var denom: float = pf_pow + pa_pow
 	if denom <= 0.0:
 		return 0.0
-	return float(games_played) * (pf_pow / denom)
+	return float(matches_played) * (pf_pow / denom)
 
 
 static func morey_pythagorean_rmsd(
 	actual_wins: Array[float],
 	points_for: Array[float],
 	points_against: Array[float],
-	games_played: int = 82,
+	matches_played: int = 82,
 	exponent: float = 13.91
 ) -> float:
 	var n: int = mini(actual_wins.size(), mini(points_for.size(), points_against.size()))
@@ -70,7 +70,7 @@ static func morey_pythagorean_rmsd(
 		var expected: float = morey_pythagorean_expected_wins(
 			points_for[i],
 			points_against[i],
-			games_played,
+			matches_played,
 			exponent
 		)
 		var diff: float = actual_wins[i] - expected
@@ -118,10 +118,20 @@ static func compute_margin_variance_r_squared(
 	var xs: Array[float] = [12.0, 24.0, 36.0, 46.0]
 	var ys: Array[float] = [var_q1, var_half, var_q3, var_q4_2m]
 	var r_sq: float = linear_regression_r_squared(xs, ys)
+	var x_mean: float = mean(xs)
+	var y_mean: float = mean(ys)
+	var ss_xx: float = 0.0
+	var ss_xy: float = 0.0
+	for i in range(xs.size()):
+		var dx: float = xs[i] - x_mean
+		ss_xx += dx * dx
+		ss_xy += dx * (ys[i] - y_mean)
+	var slope: float = (ss_xy / ss_xx) if ss_xx > 1e-12 else 0.0
 	return {
 		"var_q1": var_q1,
 		"var_half": var_half,
 		"var_q3": var_q3,
 		"var_q4_2m": var_q4_2m,
+		"slope": slope,
 		"r_squared": r_sq,
 	}

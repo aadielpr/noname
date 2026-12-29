@@ -560,16 +560,26 @@ static func _run_season_mode(
 						bench_games_sum += 1
 
 		# Season summaries
-		var max_team_gp: int = 0
+		var max_franchise_gp: int = 0
 		var wins_arr: Array[float] = []
+		var pf_arr: Array[float] = []
+		var pa_arr: Array[float] = []
+		var all_same_gp: bool = true
+		var first_gp: int = -1
 		var pyth_sq_sum: float = 0.0
 		var pyth_count: int = 0
 		for f in league.franchises:
 			var gp: int = int(team_games[f.id])
-			max_team_gp = maxi(max_team_gp, gp)
+			max_franchise_gp = maxi(max_franchise_gp, gp)
 			var w: float = float(team_wins[f.id])
 			wins_arr.append(w)
 			if gp > 0:
+				if first_gp == -1:
+					first_gp = gp
+				elif gp != first_gp:
+					all_same_gp = false
+				pf_arr.append(float(team_pf[f.id]))
+				pa_arr.append(float(team_pa[f.id]))
 				var exp_w: float = CalibrationStats.morey_pythagorean_expected_wins(
 					float(team_pf[f.id]),
 					float(team_pa[f.id]),
@@ -588,9 +598,14 @@ static func _run_season_mode(
 		season_top_wins.append(top_w)
 		season_bottom_wins.append(bot_w)
 		season_win_std_devs.append(CalibrationStats.std_dev(wins_arr, false))
-		season_pyth_rmsds.append(sqrt(pyth_sq_sum / float(pyth_count)) if pyth_count > 0 else 0.0)
+		var season_rmsd: float = 0.0
+		if all_same_gp and first_gp > 0 and pf_arr.size() == wins_arr.size():
+			season_rmsd = CalibrationStats.morey_pythagorean_rmsd(wins_arr, pf_arr, pa_arr, first_gp, MOREY_PYTHAGOREAN_EXPONENT)
+		elif pyth_count > 0:
+			season_rmsd = sqrt(pyth_sq_sum / float(pyth_count))
+		season_pyth_rmsds.append(season_rmsd)
 
-		var min_gp_qualifier: int = maxi(1, int(floor(float(max_team_gp) * 0.5)))
+		var min_gp_qualifier: int = maxi(1, int(floor(float(max_franchise_gp) * 0.5)))
 		var best_ppg: float = 0.0
 		var best_ppg_pid: String = ""
 		var best_rpg: float = 0.0
@@ -644,8 +659,8 @@ static func _run_season_mode(
 	report.checks.append(CalibrationReport.MetricCheck.make_range("B", "margin_std_dev", "Margin Std Dev", margin_sd, 12.5, 15.5, 14.0, "pts"))
 	report.checks.append(CalibrationReport.MetricCheck.make_range("B", "blowout_20_plus_pct", "20+ Pt Blowouts", blowout_pct, 18.0, 26.0, 22.0, "%"))
 	report.checks.append(CalibrationReport.MetricCheck.make_range("B", "clutch_5_or_less_pct", "Clutch Finishes <=5 Pts", clutch_pct, 20.0, 28.0, 24.0, "%"))
-	report.checks.append(CalibrationReport.MetricCheck.make_range("B", "games_50_plus_per_season", "Individual 50+ Pt Games/Season", games_50_per_s, 10.0, 30.0, 20.0))
-	report.checks.append(CalibrationReport.MetricCheck.make_range("B", "games_40_plus_per_season", "Individual 40+ Pt Games/Season", games_40_per_s, 90.0, 200.0, 145.0))
+	report.checks.append(CalibrationReport.MetricCheck.make_range("B", "matches_50_plus_per_season", "Individual 50+ Pt Matches/Season", games_50_per_s, 10.0, 30.0, 20.0))
+	report.checks.append(CalibrationReport.MetricCheck.make_range("B", "matches_40_plus_per_season", "Individual 40+ Pt Matches/Season", games_40_per_s, 90.0, 200.0, 145.0))
 	report.checks.append(CalibrationReport.MetricCheck.make_range("B", "scoring_leader_ppg", "Scoring Leader PPG", CalibrationStats.mean(season_scoring_leaders), 28.0, 34.5, 31.2, "pts"))
 	report.checks.append(CalibrationReport.MetricCheck.make_range("B", "scoring_leader_usage_pct", "Scoring Leader Usage", CalibrationStats.mean(season_scoring_usages), 30.0, 36.0, 33.0, "%"))
 	report.checks.append(CalibrationReport.MetricCheck.make_range("B", "rebound_leader_rpg", "Rebound Leader RPG", CalibrationStats.mean(season_rebound_leaders), 11.5, 14.5, 13.0, "reb"))
@@ -699,8 +714,7 @@ static func _run_tactics_mode(
 	report.matches_simulated += counter_res.matches
 
 	var counter_base_fix: Dictionary = BenchmarkLeagueFactory.create_counter_scheme_vs_contender_fixture()
-	var base_home: Franchise = (BenchmarkLeagueFactory.create_mirror_72_fixture()["home"] as Franchise)
-	counter_base_fix["home"] = base_home
+	(counter_base_fix["home"] as Franchise).gameplan = Gameplan.default_gameplan()
 	var counter_base_res: _FixtureBatchResult = _run_fixture_batch(counter_base_fix, tuning, n, seed_cursor)
 	seed_cursor += n
 	report.matches_simulated += counter_base_res.matches
@@ -807,9 +821,24 @@ static func _run_tactics_mode(
 	var hurt_fix: Dictionary = BenchmarkLeagueFactory.create_day_to_day_play_hurt_fixture()
 	var hurt_star_id: String = (hurt_fix["home"] as Franchise).roster.players[0].id
 	var hurt_res: _FixtureBatchResult = _run_fixture_batch(hurt_fix, tuning, n, seed_cursor, hurt_star_id)
+	seed_cursor += n
 	report.matches_simulated += hurt_res.matches
 	var play_hurt_fg_drop: float = mvp_res.tracked_home_fg_pct() - hurt_res.tracked_home_fg_pct()
 	report.checks.append(CalibrationReport.MetricCheck.make_range("D", "play_hurt_fg_drop", "Day-to-Day Play-Hurt Star FG% Drop", play_hurt_fg_drop, 4.0, 7.0, 5.5, "pp"))
+
+	# 12. Lockdown Defender vs Shot Creator check
+	var lockdown_fix: Dictionary = BenchmarkLeagueFactory.create_lockdown_vs_shot_creator_fixture()
+	var shot_creator_id: String = (lockdown_fix["away"] as Franchise).roster.players[1].id
+	var lockdown_res: _FixtureBatchResult = _run_fixture_batch(lockdown_fix, tuning, n, seed_cursor, "", shot_creator_id)
+	seed_cursor += n
+	report.matches_simulated += lockdown_res.matches
+
+	var lockdown_base_fix: Dictionary = BenchmarkLeagueFactory.create_lockdown_vs_shot_creator_fixture()
+	(lockdown_base_fix["home"] as Franchise).roster.players[1].traits = []
+	var lockdown_base_res: _FixtureBatchResult = _run_fixture_batch(lockdown_base_fix, tuning, n, seed_cursor, "", shot_creator_id)
+	report.matches_simulated += lockdown_base_res.matches
+	var lockdown_fg_cut: float = lockdown_base_res.tracked_away_efg_pct() - lockdown_res.tracked_away_efg_pct()
+	report.checks.append(CalibrationReport.MetricCheck.make_min("D", "lockdown_vs_shot_creator_efg_cut", "Lockdown Defender vs Shot Creator eFG% Cut", lockdown_fg_cut, 0.5, 2.5, "pp"))
 
 
 # ---------------------------------------------------------------------------
@@ -985,7 +1014,9 @@ static func _append_tier_c_checks(report: CalibrationReport, agg: _AggregateAccu
 		agg.q3_margins,
 		agg.q4_2m_margins
 	)
-	var r_sq: float = float(margin_var["r_squared"])
+	var raw_r_sq: float = float(margin_var["r_squared"])
+	var slope: float = float(margin_var.get("slope", 0.0))
+	var r_sq: float = raw_r_sq if slope > 0.0 else 0.0
 	var lead_changes_pg: float = float(agg.total_lead_changes) / n_matches
 	var ties_pg: float = float(agg.total_ties) / n_matches
 	var rubber_gap: float = agg.compute_q4_rubber_banding_efg_gap()

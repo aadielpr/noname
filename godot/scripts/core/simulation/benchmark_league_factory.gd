@@ -234,14 +234,11 @@ static func create_mvp_plus_72_vs_mirror_fixture() -> Dictionary:
 
 
 static func create_counter_scheme_vs_contender_fixture() -> Dictionary:
-	var home_overrides: Dictionary = {}
-	for i in range(9):
-		home_overrides[i] = {"attrs": {"three_point": 78, "passing": 76, "interior_defense": 76}}
 	var home_gp := Gameplan.new(
 		OffensiveScheme.Scheme.PACE_AND_SPACE,
 		DefensiveScheme.Scheme.PACK_THE_PAINT
 	)
-	var home: Franchise = _build_uniform_franchise("counter-72", "Tactical Counters", "TCT", 72, home_overrides, home_gp)
+	var home: Franchise = _build_uniform_franchise("counter-72", "Tactical Counters", "TCT", 72, {}, home_gp)
 
 	var away_gp := Gameplan.new(
 		OffensiveScheme.Scheme.PAINT_POST,

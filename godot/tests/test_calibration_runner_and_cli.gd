@@ -107,8 +107,8 @@ func test_season_mode_emits_tier_a_b_c_with_matches_override() -> void:
 		"margin_std_dev",
 		"blowout_20_plus_pct",
 		"clutch_5_or_less_pct",
-		"games_50_plus_per_season",
-		"games_40_plus_per_season",
+		"matches_50_plus_per_season",
+		"matches_40_plus_per_season",
 		"scoring_leader_ppg",
 		"scoring_leader_usage_pct",
 		"rebound_leader_rpg",
@@ -165,6 +165,7 @@ func test_tactics_mode_emits_all_tier_d_checks() -> void:
 		"zero_sub_net_loss",
 		"ironman_energy_advantage",
 		"play_hurt_fg_drop",
+		"lockdown_vs_shot_creator_efg_cut",
 	]
 	for key in expected_tier_d:
 		var check: CalibrationReport.MetricCheck = _find_check(report, key)
@@ -239,3 +240,40 @@ func test_sweep_1d_and_2d_and_rejects_unknown_key() -> void:
 	var sweep_bad: CalibrationReport.SweepReport = CalibrationRunner.run_sweep(args_bad)
 	assert_eq(sweep_bad.points.size(), 0)
 	assert_true(sweep_bad.metadata.has("error"))
+
+
+func test_cli_runner_executes_with_config_json_and_report_formats() -> void:
+	var cfg_path: String = OS.get_user_data_dir().path_join("test_cli_tuning_override.json")
+	var custom_tuning: SimulationTuningConfig = SimulationTuningConfig.default_config().with_overrides({"rating.alpha_off": 0.025})
+	var file: FileAccess = FileAccess.open(cfg_path, FileAccess.WRITE)
+	assert_not_null(file, "Must be able to write temporary tuning JSON")
+	if file != null:
+		file.store_string(custom_tuning.to_json())
+		file.close()
+
+	var godot_bin: String = OS.get_executable_path()
+	var project_dir: String = ProjectSettings.globalize_path("res://")
+	var out_json: Array = []
+	var exit_json: int = OS.execute(
+		godot_bin,
+		PackedStringArray([
+			"--headless", "--path", project_dir,
+			"-s", "res://scripts/cli/cli_runner.gd",
+			"--", "calibrate", "--mode", "mirror", "--matches", "2", "--seed", "1",
+			"--config", cfg_path, "--format", "json"
+		]),
+		out_json,
+		true
+	)
+	assert_true(exit_json == 0 or exit_json == 1, "CLI calibrate must exit 0 or 1 (got %d)" % exit_json)
+	var joined: String = "\n".join(out_json)
+	var brace_idx: int = joined.find("{")
+	assert_gte(brace_idx, 0, "CLI JSON output must contain a JSON object")
+	if brace_idx >= 0:
+		var parsed: Variant = JSON.parse_string(joined.substr(brace_idx))
+		assert_true(parsed is Dictionary, "CLI JSON output must parse cleanly")
+		if parsed is Dictionary:
+			assert_eq(str(parsed["mode"]), "mirror")
+			assert_eq(int(parsed["matches_simulated"]), 2)
+
+	DirAccess.remove_absolute(cfg_path)
