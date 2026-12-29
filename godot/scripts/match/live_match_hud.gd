@@ -23,6 +23,8 @@ signal play_pause_toggled
 signal speed_selected(speed_multiplier: float)
 signal timeout_requested
 signal substitution_requested(outgoing_player_id: String, incoming_player_id: String)
+signal sim_quarter_requested
+signal sim_clutch_requested
 signal sim_to_end_requested
 signal new_seeded_match_requested
 
@@ -53,6 +55,8 @@ var _beat_labels: Array[Label] = []
 var _speed_buttons: Array[Button] = []
 var _play_pause_btn: Button
 var _timeout_btn: Button
+var _sim_qtr_btn: Button
+var _sim_clutch_btn: Button
 var _sim_end_btn: Button
 var _new_match_btn: Button
 var _feedback_lbl: Label
@@ -141,7 +145,8 @@ func bind_match(home: Franchise, away: Franchise, foul_out_limit: int) -> void:
 		_home_players_by_id[p.id] = p
 
 	for child in _pbp_list.get_children():
-		child.queue_free()
+		_pbp_list.remove_child(child)
+		child.free()
 	_pbp_count_lbl.text = "0"
 
 	_rebuild_box_table(home, true)
@@ -204,6 +209,8 @@ func apply_state(
 	_play_pause_btn.disabled = sb.is_complete
 	_timeout_btn.text = "TIMEOUT (%d)" % sb.home_timeouts.remaining
 	_timeout_btn.disabled = sb.is_complete or sb.home_timeouts.remaining <= 0
+	_sim_qtr_btn.disabled = sb.is_complete
+	_sim_clutch_btn.disabled = sb.is_complete
 	_sim_end_btn.disabled = sb.is_complete
 
 	for i in range(SPEED_OPTIONS.size()):
@@ -523,6 +530,14 @@ func _build_left_column(parent: HBoxContainer) -> void:
 	_timeout_btn.pressed.connect(func() -> void: timeout_requested.emit())
 	ctrl_row.add_child(_timeout_btn)
 
+	_sim_qtr_btn = _make_button("SIM QTR", Color("#1E293B"), Color.WHITE)
+	_sim_qtr_btn.pressed.connect(func() -> void: sim_quarter_requested.emit())
+	ctrl_row.add_child(_sim_qtr_btn)
+
+	_sim_clutch_btn = _make_button("SIM CLUTCH", Color("#1E293B"), Color.WHITE)
+	_sim_clutch_btn.pressed.connect(func() -> void: sim_clutch_requested.emit())
+	ctrl_row.add_child(_sim_clutch_btn)
+
 	_sim_end_btn = _make_button("SIM TO END", Color("#1E293B"), Color.WHITE)
 	_sim_end_btn.pressed.connect(func() -> void: sim_to_end_requested.emit())
 	ctrl_row.add_child(_sim_end_btn)
@@ -662,7 +677,7 @@ func _rebuild_box_table(franchise: Franchise, is_home: bool) -> void:
 	if box_vb.has_node(section_name):
 		var old: Node = box_vb.get_node(section_name)
 		box_vb.remove_child(old)
-		old.queue_free()
+		old.free()
 
 	var sec := VBoxContainer.new()
 	sec.name = section_name
@@ -725,9 +740,11 @@ func _update_box_table(box: FranchiseBoxScore, lineup: Lineup, is_home: bool) ->
 func _rebuild_home_lineup_rows(home: Franchise) -> void:
 	_home_lineup_btns.clear()
 	for child in _lineup_court_list.get_children():
-		child.queue_free()
+		_lineup_court_list.remove_child(child)
+		child.free()
 	for child in _lineup_bench_list.get_children():
-		child.queue_free()
+		_lineup_bench_list.remove_child(child)
+		child.free()
 
 	for p in home.roster.players:
 		var pid: String = p.id
