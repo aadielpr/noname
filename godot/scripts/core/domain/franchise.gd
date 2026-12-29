@@ -7,6 +7,7 @@ var abbreviation: String
 var roster: Roster
 var starting_lineup: Lineup
 var gameplan: Gameplan
+var rotation: Rotation
 
 
 func _init(
@@ -15,7 +16,8 @@ func _init(
 	p_abbreviation: String,
 	p_roster: Roster,
 	p_starting_lineup: Lineup,
-	p_gameplan: Gameplan = null
+	p_gameplan: Gameplan = null,
+	p_rotation: Rotation = null
 ) -> void:
 	if p_id.strip_edges().is_empty():
 		push_error("Franchise id cannot be empty.")
@@ -37,3 +39,9 @@ func _init(
 	roster = p_roster
 	starting_lineup = p_starting_lineup
 	gameplan = p_gameplan.clone() if p_gameplan != null else Gameplan.default_gameplan()
+	if p_rotation != null:
+		rotation = p_rotation.clone()
+	elif p_roster != null and p_roster.players.size() >= Lineup.REQUIRED_SIZE:
+		rotation = Rotation.auto_generate(p_roster, p_starting_lineup)
+	else:
+		rotation = null

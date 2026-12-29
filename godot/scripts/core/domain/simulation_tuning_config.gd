@@ -438,6 +438,19 @@ static func _default_data() -> Dictionary:
 				"foul_up_three_max_clock_seconds": 10,
 			},
 		},
+		"auto_coach": {
+			"energy_sub_out_threshold": 0.72,
+			"energy_reenter_threshold": 0.84,
+			"manual_lock_seconds": 210,
+			"manual_lock_critical_energy": 0.60,
+			"closing_lineup_clock_seconds": 330,
+			"closing_lineup_max_margin": 15,
+			"garbage_time_early_clock_seconds": 300,
+			"garbage_time_early_margin": 20,
+			"garbage_time_late_clock_seconds": 180,
+			"garbage_time_late_margin": 15,
+			"run_timeout_threshold": 8,
+		},
 	}
 
 

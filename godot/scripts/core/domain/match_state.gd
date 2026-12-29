@@ -34,6 +34,14 @@ var home_ato_bonus_pending: bool
 var away_ato_bonus_pending: bool
 var home_gameplan: Gameplan
 var away_gameplan: Gameplan
+var home_rotation: Rotation
+var away_rotation: Rotation
+var home_auto_subs_enabled: bool
+var away_auto_subs_enabled: bool
+var home_manual_locks: Dictionary = {}
+var away_manual_locks: Dictionary = {}
+var home_injured_out_ids: Dictionary = {}
+var away_injured_out_ids: Dictionary = {}
 
 
 func _init(
@@ -69,7 +77,15 @@ func _init(
 	p_home_ato_bonus_pending: bool = false,
 	p_away_ato_bonus_pending: bool = false,
 	p_home_gameplan: Gameplan = null,
-	p_away_gameplan: Gameplan = null
+	p_away_gameplan: Gameplan = null,
+	p_home_rotation: Rotation = null,
+	p_away_rotation: Rotation = null,
+	p_home_auto_subs_enabled: bool = true,
+	p_away_auto_subs_enabled: bool = true,
+	p_home_manual_locks: Dictionary = {},
+	p_away_manual_locks: Dictionary = {},
+	p_home_injured_out_ids: Dictionary = {},
+	p_away_injured_out_ids: Dictionary = {}
 ) -> void:
 	config = p_config
 	home_franchise = p_home_franchise
@@ -104,3 +120,11 @@ func _init(
 	away_ato_bonus_pending = p_away_ato_bonus_pending
 	home_gameplan = p_home_gameplan.clone() if p_home_gameplan != null else Gameplan.default_gameplan()
 	away_gameplan = p_away_gameplan.clone() if p_away_gameplan != null else Gameplan.default_gameplan()
+	home_rotation = p_home_rotation.clone() if p_home_rotation != null else null
+	away_rotation = p_away_rotation.clone() if p_away_rotation != null else null
+	home_auto_subs_enabled = p_home_auto_subs_enabled
+	away_auto_subs_enabled = p_away_auto_subs_enabled
+	home_manual_locks = p_home_manual_locks.duplicate()
+	away_manual_locks = p_away_manual_locks.duplicate()
+	home_injured_out_ids = p_home_injured_out_ids.duplicate()
+	away_injured_out_ids = p_away_injured_out_ids.duplicate()

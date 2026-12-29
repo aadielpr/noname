@@ -140,7 +140,7 @@ func get_pending_substitutions(side: FranchiseSide.Side) -> Array[PendingSubstit
 	var pending: Array[PendingSubstitution] = _get_state(side).pending_substitutions
 	var snapshot: Array[PendingSubstitution] = []
 	for item in pending:
-		snapshot.append(PendingSubstitution.new(item.outgoing_player_id, item.incoming_player_id))
+		snapshot.append(PendingSubstitution.new(item.outgoing_player_id, item.incoming_player_id, item.apply_manual_lock))
 	return snapshot
 
 
@@ -156,9 +156,11 @@ func submit_command(command: CoachCommand) -> CoachCommandResult:
 		CoachCommand.Type.CALL_TIMEOUT:
 			return _handle_call_timeout(command.side)
 		CoachCommand.Type.QUEUE_SUBSTITUTION:
-			return _handle_queue_substitution(command.side, command.outgoing_player_id, command.incoming_player_id)
+			return _handle_queue_substitution(command.side, command.outgoing_player_id, command.incoming_player_id, command.apply_manual_lock)
 		CoachCommand.Type.UPDATE_GAMEPLAN:
 			return _handle_update_gameplan(command.side, command.gameplan)
+		CoachCommand.Type.SET_AUTO_SUBS:
+			return _handle_set_auto_subs(command.side, command.auto_subs_enabled)
 		_:
 			return CoachCommandResult.reject("Unsupported CoachCommand type.")
 
@@ -265,6 +267,8 @@ func step_possession() -> PossessionResult:
 
 	_credit_minutes(_home_state, elapsed)
 	_credit_minutes(_away_state, elapsed)
+	_home_state.tick_manual_locks(elapsed)
+	_away_state.tick_manual_locks(elapsed)
 	_update_energy(_home_state, elapsed, offense_side == FranchiseSide.Side.HOME)
 	_update_energy(_away_state, elapsed, offense_side == FranchiseSide.Side.AWAY)
 
@@ -467,7 +471,8 @@ func _handle_call_timeout(side: FranchiseSide.Side) -> CoachCommandResult:
 func _handle_queue_substitution(
 	side: FranchiseSide.Side,
 	outgoing_player_id: String,
-	incoming_player_id: String
+	incoming_player_id: String,
+	apply_manual_lock: bool = true
 ) -> CoachCommandResult:
 	if outgoing_player_id.strip_edges().is_empty():
 		return CoachCommandResult.reject("Outgoing player id cannot be empty.")
@@ -501,13 +506,20 @@ func _handle_queue_substitution(
 		return CoachCommandResult.reject("Incoming player '%s' is already in the active Lineup." % incoming_player_id)
 
 	if _is_dead_ball:
-		state.lineup = state.lineup.replace(outgoing_player_id, incoming_player_id)
+		_apply_substitution(state, outgoing_player_id, incoming_player_id, apply_manual_lock)
 		state.refresh_effective_ratings(_config.tuning)
 		_current_match = _build_match_state()
 		return CoachCommandResult.accept(null, true)
 
-	state.pending_substitutions.append(PendingSubstitution.new(outgoing_player_id, incoming_player_id))
+	state.pending_substitutions.append(PendingSubstitution.new(outgoing_player_id, incoming_player_id, apply_manual_lock))
 	return CoachCommandResult.accept(null, false)
+
+
+func _handle_set_auto_subs(side: FranchiseSide.Side, enabled: bool) -> CoachCommandResult:
+	var state: _FranchiseState = _get_state(side)
+	state.auto_subs_enabled = enabled
+	_current_match = _build_match_state()
+	return CoachCommandResult.accept(null, true)
 
 
 func _build_ineligible_ids(state: _FranchiseState) -> Dictionary:
@@ -547,11 +559,23 @@ func _flush_pending_substitutions(state: _FranchiseState) -> void:
 		var incoming_stats: _PlayerAccumulator = state.stats_by_player_id[queued.incoming_player_id]
 		if incoming_stats.player.is_out() or incoming_stats.injured_out or incoming_stats.personal_fouls >= _config.foul_out_limit:
 			continue
-		state.lineup = state.lineup.replace(queued.outgoing_player_id, queued.incoming_player_id)
+		_apply_substitution(state, queued.outgoing_player_id, queued.incoming_player_id, queued.apply_manual_lock)
 		changed = true
 	state.pending_substitutions.clear()
 	if changed:
 		state.refresh_effective_ratings(_config.tuning)
+
+
+func _apply_substitution(
+	state: _FranchiseState,
+	outgoing_player_id: String,
+	incoming_player_id: String,
+	apply_manual_lock: bool
+) -> void:
+	state.lineup = state.lineup.replace(outgoing_player_id, incoming_player_id)
+	state.manual_locks.erase(outgoing_player_id)
+	if apply_manual_lock:
+		state.manual_locks[incoming_player_id] = int(_config.tuning.get_value("auto_coach.manual_lock_seconds"))
 
 
 func _roll_clock_phase_and_elapsed(
@@ -1406,11 +1430,24 @@ func _record_defensive_foul(defense: _FranchiseState, fouler_id: String, draft: 
 
 
 func _find_eligible_replacement(state: _FranchiseState, preferred_position: PrimaryPosition.Position) -> String:
+	var ordered_candidates: Array[Player] = []
+	var seen: Dictionary = {}
+	if state.rotation != null:
+		for pid in state.rotation.depth_chart:
+			if state.franchise.roster.contains(pid) and not seen.has(pid):
+				seen[pid] = true
+				ordered_candidates.append(state.franchise.roster.get_player(pid))
+	for p in state.franchise.roster.players:
+		if not seen.has(p.id):
+			seen[p.id] = true
+			ordered_candidates.append(p)
+
 	var preferred_match: String = ""
+	var secondary_match: String = ""
 	var fallback_id: String = ""
 	var queued_fallback_id: String = ""
 
-	for candidate in state.franchise.roster.players:
+	for candidate in ordered_candidates:
 		if state.lineup.contains(candidate.id):
 			continue
 		var stats: _PlayerAccumulator = state.stats_by_player_id[candidate.id]
@@ -1422,11 +1459,15 @@ func _find_eligible_replacement(state: _FranchiseState, preferred_position: Prim
 			continue
 		if candidate.primary_position == preferred_position and preferred_match.is_empty():
 			preferred_match = candidate.id
+		if candidate.has_secondary_position(preferred_position) and secondary_match.is_empty():
+			secondary_match = candidate.id
 		if fallback_id.is_empty():
 			fallback_id = candidate.id
 
 	if not preferred_match.is_empty():
 		return preferred_match
+	if not secondary_match.is_empty():
+		return secondary_match
 	if not fallback_id.is_empty():
 		return fallback_id
 	if not queued_fallback_id.is_empty():
@@ -1771,7 +1812,15 @@ func _build_match_state() -> MatchState:
 		_home_state.ato_bonus_pending,
 		_away_state.ato_bonus_pending,
 		_home_state.gameplan,
-		_away_state.gameplan
+		_away_state.gameplan,
+		_home_state.rotation,
+		_away_state.rotation,
+		_home_state.auto_subs_enabled,
+		_away_state.auto_subs_enabled,
+		_home_state.manual_locks,
+		_away_state.manual_locks,
+		_home_state.build_injured_out_snapshot(),
+		_away_state.build_injured_out_snapshot()
 	)
 
 
@@ -1803,6 +1852,9 @@ class _FranchiseState:
 	var lineup: Lineup
 	var timeouts: TimeoutBudget
 	var gameplan: Gameplan
+	var rotation: Rotation
+	var auto_subs_enabled: bool = true
+	var manual_locks: Dictionary = {}
 	var is_back_to_back: bool = false
 	var ato_bonus_pending: bool = false
 	var half_court_advance_pending: bool = false
@@ -1818,10 +1870,33 @@ class _FranchiseState:
 		lineup = p_franchise.starting_lineup
 		timeouts = p_timeouts
 		gameplan = p_franchise.gameplan.clone() if p_franchise.gameplan != null else Gameplan.default_gameplan()
+		rotation = p_franchise.rotation.clone() if p_franchise.rotation != null else null
 		is_back_to_back = p_is_back_to_back
 		for player in p_franchise.roster.players:
 			stats_by_player_id[player.id] = _PlayerAccumulator.new(player)
 		refresh_effective_ratings(tuning)
+
+	func tick_manual_locks(elapsed_seconds: int) -> void:
+		if manual_locks.is_empty():
+			return
+		var expired: Array[String] = []
+		for raw_pid in manual_locks.keys():
+			var pid: String = str(raw_pid)
+			var rem: int = int(manual_locks[raw_pid]) - elapsed_seconds
+			if rem <= 0:
+				expired.append(pid)
+			else:
+				manual_locks[raw_pid] = rem
+		for pid in expired:
+			manual_locks.erase(pid)
+
+	func build_injured_out_snapshot() -> Dictionary:
+		var snap: Dictionary = {}
+		for player in franchise.roster.players:
+			var acc: _PlayerAccumulator = stats_by_player_id[player.id]
+			if acc.injured_out or player.is_out():
+				snap[player.id] = true
+		return snap
 
 	func refresh_effective_ratings(tuning: SimulationTuningConfig) -> void:
 		effective_ratings = EffectiveRatings.compute_for_lineup(lineup, franchise.roster, tuning)
