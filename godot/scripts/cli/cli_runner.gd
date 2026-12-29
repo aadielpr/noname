@@ -2,21 +2,79 @@ extends SceneTree
 
 
 func _init() -> void:
-	var matches: int = 50
-	var start_seed: int = 1
+	var parsed: CalibrationCliArgs = CalibrationCliArgs.parse(OS.get_cmdline_user_args())
+	if not parsed.is_valid():
+		printerr("CLI argument error: %s" % parsed.error)
+		quit(1)
+		return
 
-	var args: PackedStringArray = OS.get_cmdline_user_args()
-	var i: int = 0
-	while i < args.size():
-		if args[i] == "--matches" and i + 1 < args.size():
-			matches = maxi(1, int(args[i + 1]))
-			i += 2
-		elif args[i] == "--seed" and i + 1 < args.size():
-			start_seed = int(args[i + 1])
-			i += 2
-		else:
-			i += 1
+	match parsed.command:
+		"smoke":
+			_run_smoke(parsed.matches, parsed.seed_value)
+		"calibrate":
+			_run_calibrate(parsed)
+		"sweep":
+			_run_sweep(parsed)
+		_:
+			printerr("Unsupported command: '%s'" % parsed.command)
+			quit(1)
 
+
+func _load_tuning_config(config_path: String) -> SimulationTuningConfig:
+	if config_path.is_empty():
+		return SimulationTuningConfig.default_config()
+	if not FileAccess.file_exists(config_path):
+		printerr("Config file not found: '%s'" % config_path)
+		return null
+	var json_text: String = FileAccess.get_file_as_string(config_path)
+	if json_text.is_empty():
+		printerr("Config file is empty or unreadable: '%s'" % config_path)
+		return null
+	var tuning: SimulationTuningConfig = SimulationTuningConfig.from_json(json_text)
+	if tuning == null:
+		printerr("Failed to parse SimulationTuningConfig JSON from '%s'" % config_path)
+		return null
+	return tuning
+
+
+func _run_calibrate(parsed: CalibrationCliArgs) -> void:
+	var tuning: SimulationTuningConfig = _load_tuning_config(parsed.config_path)
+	if tuning == null:
+		quit(1)
+		return
+
+	var report: CalibrationReport = CalibrationRunner.run_calibrate(
+		parsed.mode,
+		tuning,
+		parsed.seasons,
+		parsed.seed_value,
+		parsed.matches
+	)
+	print(report.format(parsed.output_format))
+	quit(0 if report.is_all_passed() else 1)
+
+
+func _run_sweep(parsed: CalibrationCliArgs) -> void:
+	var tuning: SimulationTuningConfig = _load_tuning_config(parsed.config_path)
+	if tuning == null:
+		quit(1)
+		return
+
+	if not tuning.has_key(parsed.param1):
+		printerr("Unknown SimulationTuningConfig key: '%s'" % parsed.param1)
+		quit(1)
+		return
+	if parsed.has_param2 and not tuning.has_key(parsed.param2):
+		printerr("Unknown SimulationTuningConfig key: '%s'" % parsed.param2)
+		quit(1)
+		return
+
+	var sweep_report: CalibrationReport.SweepReport = CalibrationRunner.run_sweep(parsed, tuning)
+	print(sweep_report.format(parsed.output_format))
+	quit(0 if sweep_report.has_passing_point() else 1)
+
+
+func _run_smoke(matches: int, start_seed: int) -> void:
 	var config := MatchConfig.default_config()
 	var total_points: int = 0
 	var total_possessions: int = 0
