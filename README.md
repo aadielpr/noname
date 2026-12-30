@@ -9,5 +9,6 @@ A personal, offline, single-player, NBA-inspired basketball franchise manager si
 ### Quick Commands (Godot 4.8)
 
 - Run game directly (no Godot Editor): `/Applications/Godot.app/Contents/MacOS/Godot --path godot`
-- Run GUT headless tests: `/Applications/Godot.app/Contents/MacOS/Godot --headless --path godot -s addons/gut/gut_cmdln.gd -gexit`
+- Run fast GUT tests (default): `/Applications/Godot.app/Contents/MacOS/Godot --headless --path godot -s addons/gut/gut_cmdln.gd -gexit`
+- Run slow Monte Carlo / soak GUT tests (match-sim / balance changes): `/Applications/Godot.app/Contents/MacOS/Godot --headless --path godot -s addons/gut/gut_cmdln.gd -gconfig= -gdir=res://tests_slow -gexit`
 - Run headless CLI benchmark: `/Applications/Godot.app/Contents/MacOS/Godot --headless --path godot -s scripts/cli/cli_runner.gd -- --matches 50 --seed 1`

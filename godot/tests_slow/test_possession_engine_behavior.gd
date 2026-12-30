@@ -377,11 +377,13 @@ func test_asymmetric_skilled_rosters_pass_invariants_and_determinism() -> void:
 
 			if r.outcome == PossessionResult.Outcome.MISSED_TWO_POINT or r.outcome == PossessionResult.Outcome.MISSED_THREE_POINT:
 				if r.clock_seconds_after > 0:
-					assert_false(r.rebounder_player_id.is_empty())
-					assert_true(r.has_rebound_side)
+					if r.rebounder_player_id.is_empty() or not r.has_rebound_side:
+						fail_test("Seed %d poss %d: live missed FG missing rebound." % [seed_val, r.possession_number])
+						return
 				else:
-					assert_true(r.rebounder_player_id.is_empty())
-					assert_false(r.has_rebound_side)
+					if not r.rebounder_player_id.is_empty() or r.has_rebound_side:
+						fail_test("Seed %d poss %d: buzzer missed FG should not have rebound." % [seed_val, r.possession_number])
+						return
 					if r.offense_side == FranchiseSide.Side.HOME:
 						home_buzzer_missed_fgs += 1
 					else:
@@ -401,12 +403,17 @@ func test_asymmetric_skilled_rosters_pass_invariants_and_determinism() -> void:
 					away_reb_events += 1
 
 			if r.outcome == PossessionResult.Outcome.NON_SHOOTING_FOUL and not r.period_ended:
-				assert_eq(sim_step.current_match.shot_clock_seconds_remaining, maxi(config.offensive_rebound_shot_clock_seconds, pre_shot_clock - r.clock_elapsed_seconds))
+				var expected_sc: int = maxi(config.offensive_rebound_shot_clock_seconds, pre_shot_clock - r.clock_elapsed_seconds)
+				if sim_step.current_match.shot_clock_seconds_remaining != expected_sc:
+					fail_test("Seed %d poss %d: shot clock %d != expected %d." % [seed_val, r.possession_number, sim_step.current_match.shot_clock_seconds_remaining, expected_sc])
+					return
 			if r.outcome == PossessionResult.Outcome.BONUS_FOUL:
-				assert_gte(pre_def_fouls, config.quarter_bonus_foul_threshold - 1)
-				assert_eq(r.free_throws_attempted, 2)
-			if not r.assister_player_id.is_empty():
-				assert_ne(r.assister_player_id, r.shooter_player_id)
+				if pre_def_fouls < config.quarter_bonus_foul_threshold - 1 or r.free_throws_attempted != 2:
+					fail_test("Seed %d poss %d: invalid bonus foul state." % [seed_val, r.possession_number])
+					return
+			if not r.assister_player_id.is_empty() and r.assister_player_id == r.shooter_player_id:
+				fail_test("Seed %d poss %d: shooter assisted own basket." % [seed_val, r.possession_number])
+				return
 			if r.foul_out_occurred:
 				if r.offense_side == FranchiseSide.Side.HOME:
 					away_fouled_out[r.fouled_out_player_id] = true
@@ -417,13 +424,15 @@ func test_asymmetric_skilled_rosters_pass_invariants_and_determinism() -> void:
 				var lu: Lineup = pair[0]
 				var ro: Roster = pair[1]
 				var fo: Dictionary = pair[2]
-				assert_eq(lu.player_ids.size(), Lineup.REQUIRED_SIZE)
+				if lu.player_ids.size() != Lineup.REQUIRED_SIZE:
+					fail_test("Seed %d poss %d: illegal lineup size %d." % [seed_val, r.possession_number, lu.player_ids.size()])
+					return
 				var seen: Dictionary = {}
 				for pid in lu.player_ids:
-					assert_false(seen.has(pid))
+					if seen.has(pid) or not ro.contains(pid) or fo.has(pid):
+						fail_test("Seed %d poss %d: illegal player %s in lineup." % [seed_val, r.possession_number, pid])
+						return
 					seen[pid] = true
-					assert_true(ro.contains(pid))
-					assert_false(fo.has(pid))
 
 		var quick_end: MatchState = sim_quick.simulate_to_end()
 		var box: MatchBoxScore = quick_end.box_score

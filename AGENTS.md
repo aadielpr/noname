@@ -11,3 +11,7 @@ Uses the default five canonical triage labels (`needs-triage`, `needs-info`, `re
 ### Domain docs
 
 Single-context layout (`CONTEXT.md` and `docs/adr/` at the repo root). See `docs/agents/domain.md`.
+
+### Testing
+
+GUT tests are split into a fast default suite (`godot/tests/`) and an opt-in slow Monte Carlo suite (`godot/tests_slow/`). Read `docs/agents/testing.md` before running tests, adding simulation tests, or changing match-sim/tuning code.
