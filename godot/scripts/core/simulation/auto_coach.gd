@@ -7,6 +7,7 @@ class _SideMemory extends RefCounted:
 	var last_timeout_possession: int = -100
 	var has_base_dials: bool = false
 	var base_pace: Gameplan.PaceDial = Gameplan.PaceDial.NORMAL
+	var base_glass: Gameplan.OffensiveGlassDial = Gameplan.OffensiveGlassDial.BALANCED
 	var base_pressure: Gameplan.DefensivePressureDial = Gameplan.DefensivePressureDial.NORMAL
 
 	func reset() -> void:
@@ -14,6 +15,7 @@ class _SideMemory extends RefCounted:
 		last_timeout_possession = -100
 		has_base_dials = false
 		base_pace = Gameplan.PaceDial.NORMAL
+		base_glass = Gameplan.OffensiveGlassDial.BALANCED
 		base_pressure = Gameplan.DefensivePressureDial.NORMAL
 
 
@@ -266,7 +268,8 @@ func _decide_substitution_commands(
 
 	var own_pts: int = state.box_score.home.points if side == FranchiseSide.Side.HOME else state.box_score.away.points
 	var opp_pts: int = state.box_score.away.points if side == FranchiseSide.Side.HOME else state.box_score.home.points
-	var margin_abs: int = absi(own_pts - opp_pts)
+	var signed_margin: int = own_pts - opp_pts
+	var margin_abs: int = absi(signed_margin)
 
 	var tuning: SimulationTuningConfig = state.config.tuning
 	var energy_out_threshold: float = float(tuning.get_value("auto_coach.energy_sub_out_threshold"))
@@ -274,6 +277,10 @@ func _decide_substitution_commands(
 	var lock_critical_energy: float = float(tuning.get_value("auto_coach.manual_lock_critical_energy"))
 
 	var garbage: bool = is_garbage_time(state.period, state.config.regulation_periods, state.clock_seconds_remaining, margin_abs, tuning)
+	if not garbage and state.period == state.config.regulation_periods and signed_margin >= 15 and state.clock_seconds_remaining <= 360:
+		garbage = true
+	if garbage and signed_margin <= -15 and signed_margin > -22 and state.clock_seconds_remaining > 150:
+		garbage = false
 	var closing: bool = is_closing_time(state.period, state.config.regulation_periods, state.clock_seconds_remaining, margin_abs, tuning)
 
 	var busy_ids: Dictionary = {}
@@ -350,15 +357,30 @@ func _decide_substitution_commands(
 
 		var out_target_sec: float = float(rotation.get_target_minutes(out_id) * 60)
 		var out_pace_delta: float = float(out_box.seconds_played) - (out_target_sec * progress)
+		var own_margin: int = own_pts - opp_pts
+		var effective_energy_out: float = energy_out_threshold
+		var effective_pace_delta_out: float = 120.0
+		if state.period >= 2 and own_margin >= 10:
+			effective_energy_out = minf(0.86, energy_out_threshold + 0.12)
+			effective_pace_delta_out = 45.0
+		elif state.period >= 2 and own_margin <= -10:
+			effective_energy_out = maxf(0.50, energy_out_threshold - 0.18)
+			effective_pace_delta_out = 240.0
+
+		var out_player: Player = franchise.roster.get_player(out_id)
+		var slot_pos: PrimaryPosition.Position = PrimaryPosition.slot_position(i)
+		var out_fits: bool = out_player.primary_position == slot_pos or out_player.has_secondary_position(slot_pos)
 
 		var should_sub_out: bool = false
 		if in_foul_trouble:
 			should_sub_out = true
-		elif out_energy <= energy_out_threshold:
+		elif not out_fits:
+			should_sub_out = true
+		elif out_energy <= effective_energy_out:
 			should_sub_out = true
 		elif out_target_sec <= 0.0:
 			should_sub_out = true
-		elif out_pace_delta >= 120.0:
+		elif out_pace_delta >= effective_pace_delta_out:
 			should_sub_out = true
 		elif is_quarter_start and out_pace_delta >= 45.0:
 			should_sub_out = true
@@ -366,12 +388,11 @@ func _decide_substitution_commands(
 		if not should_sub_out:
 			continue
 
-		var out_player: Player = franchise.roster.get_player(out_id)
 		var incoming_id: String = _pick_best_replacement(
 			franchise.roster,
 			rotation,
 			working_lineup,
-			out_player.primary_position,
+			slot_pos,
 			energy_map,
 			injured_out,
 			stats_by_id,
@@ -379,13 +400,21 @@ func _decide_substitution_commands(
 			state,
 			progress,
 			energy_reenter_threshold,
-			in_foul_trouble or out_energy <= energy_out_threshold
+			in_foul_trouble or out_energy <= effective_energy_out or not out_fits
 		)
 		if incoming_id.is_empty():
 			continue
 
+		# Never replace an in-position player with an out-of-position player unless foul trouble or exhausted
+		var in_player: Player = franchise.roster.get_player(incoming_id)
+		var in_fits: bool = in_player.primary_position == slot_pos or in_player.has_secondary_position(slot_pos)
+		if out_fits and not in_fits and not in_foul_trouble and out_energy > 0.45:
+			continue
+		if not out_fits and not in_fits and not in_foul_trouble and out_energy > effective_energy_out:
+			continue
+
 		# For pure pace-based swaps (not fatigue or foul trouble), require incoming player to be meaningfully behind pace
-		if not in_foul_trouble and out_energy > energy_out_threshold and out_target_sec > 0.0:
+		if not in_foul_trouble and out_energy > effective_energy_out and out_target_sec > 0.0:
 			var in_box: PlayerBoxScore = stats_by_id[incoming_id]
 			var in_target_sec: float = float(rotation.get_target_minutes(incoming_id) * 60)
 			var in_pace_delta: float = float(in_box.seconds_played) - (in_target_sec * progress)
@@ -441,12 +470,12 @@ func _plan_target_lineup_swaps(
 		if _is_protected_by_manual_lock(manual_locks, out_id, out_energy, in_foul_trouble, lock_critical_energy):
 			continue
 
-		var out_pos: PrimaryPosition.Position = roster.get_player(out_id).primary_position
+		var slot_pos: PrimaryPosition.Position = PrimaryPosition.slot_position(i)
 		var best_idx: int = 0
 		var best_score: int = -1
 		for j in range(missing_desired.size()):
 			var cand: Player = roster.get_player(missing_desired[j])
-			var score: int = 2 if cand.primary_position == out_pos else (1 if cand.has_secondary_position(out_pos) else 0)
+			var score: int = 2 if cand.primary_position == slot_pos else (1 if cand.has_secondary_position(slot_pos) else 0)
 			if score > best_score:
 				best_score = score
 				best_idx = j
@@ -524,8 +553,31 @@ func _pick_garbage_time_five(
 	)
 
 	var desired := PackedStringArray()
-	for i in range(mini(Lineup.REQUIRED_SIZE, candidates.size())):
-		desired.append(candidates[i])
+	var used: Dictionary = {}
+	for slot_idx in range(Lineup.REQUIRED_SIZE):
+		var slot_pos: PrimaryPosition.Position = PrimaryPosition.slot_position(slot_idx)
+		var picked: String = ""
+		for pid in candidates:
+			if used.has(pid):
+				continue
+			if roster.get_player(pid).primary_position == slot_pos:
+				picked = pid
+				break
+		if picked.is_empty():
+			for pid in candidates:
+				if used.has(pid):
+					continue
+				if roster.get_player(pid).has_secondary_position(slot_pos):
+					picked = pid
+					break
+		if picked.is_empty():
+			for pid in candidates:
+				if not used.has(pid):
+					picked = pid
+					break
+		if not picked.is_empty():
+			used[picked] = true
+			desired.append(picked)
 	return desired
 
 
@@ -546,6 +598,22 @@ func _pick_best_replacement(
 	var best_id: String = ""
 	var best_score: float = -1e9
 
+	var has_positional_rotation_candidate: bool = false
+	for pid in rotation.depth_chart:
+		if working_lineup.has(pid) or busy_ids.has(pid):
+			continue
+		if not _is_eligible_for_court(roster, pid, stats_by_id, injured_out, state.config.foul_out_limit):
+			continue
+		var pbox_check: PlayerBoxScore = stats_by_id[pid]
+		if _player_in_foul_trouble(rotation, pid, pbox_check.personal_fouls, state):
+			continue
+		if rotation.get_target_minutes(pid) > 0:
+			var p_check: Player = roster.get_player(pid)
+			var e_check: float = float(energy_map.get(pid, 1.0))
+			if (urgent or e_check >= 0.76) and (p_check.primary_position == needed_position or p_check.has_secondary_position(needed_position)):
+				has_positional_rotation_candidate = true
+				break
+
 	for pid in rotation.depth_chart:
 		if working_lineup.has(pid) or busy_ids.has(pid):
 			continue
@@ -556,14 +624,15 @@ func _pick_best_replacement(
 		if _player_in_foul_trouble(rotation, pid, pbox.personal_fouls, state):
 			continue
 
+		var p: Player = roster.get_player(pid)
+		var fits_position: bool = p.primary_position == needed_position or p.has_secondary_position(needed_position)
 		var energy: float = float(energy_map.get(pid, 1.0))
-		if not urgent and target_mins <= 0:
+		if not urgent and target_mins <= 0 and (has_positional_rotation_candidate or not fits_position):
 			continue
 		if not urgent and energy < 0.76:
 			continue
 
-		var p: Player = roster.get_player(pid)
-		var pos_bonus: float = 35.0 if p.primary_position == needed_position else (18.0 if p.has_secondary_position(needed_position) else 0.0)
+		var pos_bonus: float = 220.0 if p.primary_position == needed_position else (140.0 if p.has_secondary_position(needed_position) else 0.0)
 		var target_sec: float = float(target_mins * 60)
 		var pace_deficit_mins: float = ((target_sec * progress) - float(pbox.seconds_played)) / 60.0
 		var rot_bonus: float = 30.0 if target_mins > 0 else -40.0
@@ -589,10 +658,11 @@ func _decide_endgame_command(state: MatchState, side: FranchiseSide.Side) -> Coa
 	var opp_pts: int = state.box_score.away.points if side == FranchiseSide.Side.HOME else state.box_score.home.points
 	var margin: int = own_pts - opp_pts
 
-	if not in_final_2m or absi(margin) > 12:
-		if mem.has_base_dials and (gp.pace != mem.base_pace or gp.defensive_pressure != mem.base_pressure):
+	if not in_final_2m:
+		if mem.has_base_dials and (gp.pace != mem.base_pace or gp.offensive_glass != mem.base_glass or gp.defensive_pressure != mem.base_pressure):
 			var restored: Gameplan = gp.clone()
 			restored.pace = mem.base_pace
+			restored.offensive_glass = mem.base_glass
 			restored.defensive_pressure = mem.base_pressure
 			mem.has_base_dials = false
 			return CoachCommand.update_gameplan(side, restored)
@@ -601,10 +671,12 @@ func _decide_endgame_command(state: MatchState, side: FranchiseSide.Side) -> Coa
 
 	if not mem.has_base_dials:
 		mem.base_pace = gp.pace
+		mem.base_glass = gp.offensive_glass
 		mem.base_pressure = gp.defensive_pressure
 		mem.has_base_dials = true
 
 	var desired_pace: Gameplan.PaceDial = mem.base_pace
+	var desired_glass: Gameplan.OffensiveGlassDial = mem.base_glass
 	var desired_pressure: Gameplan.DefensivePressureDial = mem.base_pressure
 
 	if margin > 0 and margin <= 8 and gp.bleed_clock == Gameplan.EndgameToggle.AUTO:
@@ -614,9 +686,10 @@ func _decide_endgame_command(state: MatchState, side: FranchiseSide.Side) -> Coa
 		if gp.intentional_foul == Gameplan.EndgameToggle.AUTO:
 			desired_pressure = Gameplan.DefensivePressureDial.AGGRESSIVE
 
-	if desired_pace != gp.pace or desired_pressure != gp.defensive_pressure:
+	if desired_pace != gp.pace or desired_glass != gp.offensive_glass or desired_pressure != gp.defensive_pressure:
 		var updated: Gameplan = gp.clone()
 		updated.pace = desired_pace
+		updated.offensive_glass = desired_glass
 		updated.defensive_pressure = desired_pressure
 		return CoachCommand.update_gameplan(side, updated)
 

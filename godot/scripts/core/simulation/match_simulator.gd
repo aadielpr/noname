@@ -680,7 +680,12 @@ func _roll_clock_phase_and_elapsed(
 
 	var elapsed: int = _sample_phase_seconds(phase, shot_clock_remaining, clock_remaining, is_orb_clock)
 	if tactics != null and tactics.pace_seconds_delta != 0.0 and phase == ShotClockPhase.Phase.HALF_COURT:
-		elapsed = clampi(int(roundf(float(elapsed) + tactics.pace_seconds_delta)), 1, max_allowed)
+		var delta_f: float = tactics.pace_seconds_delta
+		var delta_i: int = int(delta_f)
+		var frac: float = absf(delta_f - float(delta_i))
+		if frac > 0.0 and _rng.chance(frac):
+			delta_i += 1 if delta_f > 0.0 else -1
+		elapsed = clampi(elapsed + delta_i, 1, max_allowed)
 	if advanced_from_timeout:
 		elapsed = maxi(1, elapsed - 2)
 	return {
@@ -797,7 +802,8 @@ func _resolve_possession(
 		draft.summary = "%s 24-second shot-clock violation." % violator_stats.player.player_name
 		return draft
 
-	var usage_shares: Dictionary = PossessionMath.compute_usage_shares(offense.lineup, offense.effective_ratings, _config.tuning, hot_ids, tactics)
+	var hot_usage_ids: Dictionary = _build_hot_usage_ids(offense, hot_ids)
+	var usage_shares: Dictionary = PossessionMath.compute_usage_shares(offense.lineup, offense.effective_ratings, _config.tuning, hot_usage_ids, tactics)
 
 	# Immediate ORB putback jumps straight to Stages 4-6
 	if is_putback:
@@ -837,7 +843,13 @@ func _resolve_possession(
 		_config.tuning,
 		tactics
 	)
-	if _rng.chance(float(tov_info["tov_prob"])):
+	var off_score_margin: int = offense.points - defense.points
+	var tov_prob: float = float(tov_info["tov_prob"])
+	if absi(off_score_margin) >= 6:
+		var urgency: float = clampf((float(absi(off_score_margin)) - 5.0) / 15.0, 0.0, 1.0)
+		var tov_shift: float = 0.022 * urgency
+		tov_prob = clampf(tov_prob + (tov_shift if off_score_margin > 0 else -tov_shift), 0.02, 0.45)
+	if _rng.chance(tov_prob):
 		_resolve_turnover(offense, defense, handler_id, float(tov_info["steal_share"]), draft)
 		return draft
 
@@ -882,6 +894,19 @@ func _resolve_possession(
 		_config.tuning,
 		tactics
 	)
+	if is_clutch and clock_after <= 45 and (offense.points - defense.points) == -2:
+		var w_rim_c: float = float(zone_probs[ShotZone.Zone.AT_RIM]) * 1.8
+		var w_sm_c: float = float(zone_probs[ShotZone.Zone.SHORT_MID]) * 1.4
+		var w_lm_c: float = float(zone_probs[ShotZone.Zone.LONG_MID])
+		var w_c3_c: float = float(zone_probs[ShotZone.Zone.CORNER_3]) * 0.4
+		var w_ab3_c: float = float(zone_probs[ShotZone.Zone.ABOVE_BREAK_3]) * 0.4
+		var tot_c: float = w_rim_c + w_sm_c + w_lm_c + w_c3_c + w_ab3_c
+		if tot_c > 0.0:
+			zone_probs[ShotZone.Zone.AT_RIM] = w_rim_c / tot_c
+			zone_probs[ShotZone.Zone.SHORT_MID] = w_sm_c / tot_c
+			zone_probs[ShotZone.Zone.LONG_MID] = w_lm_c / tot_c
+			zone_probs[ShotZone.Zone.CORNER_3] = w_c3_c / tot_c
+			zone_probs[ShotZone.Zone.ABOVE_BREAK_3] = w_ab3_c / tot_c
 	var zone: ShotZone.Zone = _roll_shot_zone(zone_probs)
 
 	_resolve_shot_stages_4_to_6(
@@ -956,6 +981,10 @@ func _resolve_shot_stages_4_to_6(
 
 	var def_energy_map: Dictionary = defense.build_energy_snapshot()
 	var ato_open_tilt: float = float(_config.tuning.get_value("timeout.ato_open_tilt")) if used_ato_bonus else 0.0
+	if is_clutch and clock_after <= 45:
+		var clutch_diff: int = offense.points - defense.points
+		if clutch_diff < 0 and clutch_diff >= -3:
+			ato_open_tilt += 0.45
 	var open_probs: Array[float] = PossessionMath.compute_openness_probabilities(
 		zone,
 		clock_phase,
@@ -1105,7 +1134,13 @@ func _resolve_shot_stages_4_to_6(
 			tactics_dz += tactics.blitz_star_dz
 		if not tactics.active_double_team_target_id.is_empty() and shooter_id == tactics.active_double_team_target_id:
 			tactics_dz += tactics.double_team_target_dz
+		if tactics.pace_vs_pack_dz != 0.0:
+			tactics_dz += tactics.pace_vs_pack_dz
 	var extra_dz: float = shooter_fatigue_dz + defender_fatigue_relief_dz + rhythm_dz + b2b_dz + hca_dz + ato_dz + tactics_dz
+	if is_clutch and clock_after <= 45:
+		var clutch_diff_s: int = offense.points - defense.points
+		if clutch_diff_s < 0 and clutch_diff_s >= -3:
+			extra_dz += 0.56
 
 	var make_prob: float = PossessionMath.compute_shot_make_probability(
 		zone,
@@ -1173,6 +1208,11 @@ func _resolve_shot_stages_4_to_6(
 				defense.is_back_to_back,
 				tactics
 			)
+			var reb_margin: int = offense.points - defense.points
+			if absi(reb_margin) >= 6:
+				var reb_urg: float = clampf((float(absi(reb_margin)) - 5.0) / 15.0, 0.0, 1.0)
+				var orb_shift: float = 0.036 * reb_urg
+				orb_prob = clampf(orb_prob + (-orb_shift if reb_margin > 0 else orb_shift), 0.05, 0.65)
 			_resolve_live_rebound(offense_side, offense, defense_side, defense, orb_prob, zone, draft)
 		draft.summary = "%s misses %s (%s)." % [shooter_stats.player.player_name, ShotZone.to_label(zone), ShotQuality.to_label(openness)]
 
@@ -1237,13 +1277,12 @@ func _resolve_non_shooting_foul(
 	if is_bonus:
 		draft.outcome = PossessionResult.Outcome.BONUS_FOUL
 		var ft_prob: float = PossessionMath.compute_free_throw_probability(fouled_player, fouled_eff, is_clutch, _config.tuning)
-		var ft_res: Dictionary = _shoot_free_throws(fouled_stats, 2, ft_prob)
+		var ft_res: Dictionary = _shoot_free_throws(offense, fouled_stats, 2, ft_prob)
 		var made: int = int(ft_res["made"])
 		var last_missed: bool = bool(ft_res["last_missed"])
 		draft.free_throws_made = made
 		draft.free_throws_attempted = 2
 		draft.points_scored = made
-		offense.points += made
 
 		if last_missed and clock_after > 0:
 			_resolve_ft_miss_rebound(offense_side, offense, defense_side, defense, draft)
@@ -1309,6 +1348,8 @@ func _resolve_shooting_foul(
 		else:
 			fg_points = 2
 		shooter_stats.record_fg_make()
+		offense.points += fg_points
+		_update_lead_and_ties()
 		var ast_prob: float = PossessionMath.compute_assist_probability(
 			zone,
 			creation,
@@ -1326,11 +1367,10 @@ func _resolve_shooting_foul(
 			draft.assister_player_id = assister_id
 
 	var ft_prob: float = PossessionMath.compute_free_throw_probability(shooter, shooter_eff, is_clutch, _config.tuning)
-	var ft_res: Dictionary = _shoot_free_throws(shooter_stats, ft_attempts, ft_prob)
+	var ft_res: Dictionary = _shoot_free_throws(offense, shooter_stats, ft_attempts, ft_prob)
 	var ft_made: int = int(ft_res["made"])
 	var last_missed: bool = bool(ft_res["last_missed"])
 	var total_points: int = fg_points + ft_made
-	offense.points += total_points
 	draft.points_scored = total_points
 	draft.free_throws_made = ft_made
 	draft.free_throws_attempted = ft_attempts
@@ -1344,13 +1384,15 @@ func _resolve_shooting_foul(
 		draft.summary = "%s fouled shooting, makes %d/%d FTs." % [shooter_stats.player.player_name, ft_made, ft_attempts]
 
 
-func _shoot_free_throws(shooter: _PlayerAccumulator, attempts: int, make_prob: float) -> Dictionary:
+func _shoot_free_throws(offense: _FranchiseState, shooter: _PlayerAccumulator, attempts: int, make_prob: float) -> Dictionary:
 	var made: int = 0
 	var last_missed: bool = false
 	for _i in range(attempts):
 		shooter.free_throws_attempted += 1
 		if _rng.chance(make_prob):
 			shooter.free_throws_made += 1
+			offense.points += 1
+			_update_lead_and_ties()
 			made += 1
 			last_missed = false
 		else:
@@ -1533,6 +1575,15 @@ func _build_hot_player_ids(state: _FranchiseState) -> Dictionary:
 	for pid in state.lineup.player_ids:
 		var acc: _PlayerAccumulator = state.stats_by_player_id[pid]
 		if acc.consecutive_fg_makes >= hot_makes:
+			hot[pid] = true
+	return hot
+
+
+func _build_hot_usage_ids(state: _FranchiseState, hot_streak_ids: Dictionary) -> Dictionary:
+	var hot: Dictionary = hot_streak_ids.duplicate()
+	for pid in state.lineup.player_ids:
+		var acc: _PlayerAccumulator = state.stats_by_player_id[pid]
+		if acc.match_form_delta_z >= 0.075:
 			hot[pid] = true
 	return hot
 

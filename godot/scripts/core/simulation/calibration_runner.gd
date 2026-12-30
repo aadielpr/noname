@@ -50,6 +50,12 @@ class _AggregateAccumulator extends RefCounted:
 	var q4_lead_tpm: int = 0
 
 	func record_possession(res: PossessionResult) -> void:
+		var is_possession_end: bool = (
+			res.period_ended
+			or (not res.offensive_rebound_retained_possession and res.outcome != PossessionResult.Outcome.NON_SHOOTING_FOUL)
+		)
+		if is_possession_end:
+			total_possessions += 1
 		if res.period_before != 4:
 			return
 		var is_fg_attempt: bool = (
@@ -102,7 +108,6 @@ class _AggregateAccumulator extends RefCounted:
 
 		matches += 1
 		total_points += h.points + a.points
-		total_possessions += state.possession_count
 		total_match_seconds += REGULATION_SECONDS + float(box.overtime_count) * OVERTIME_SECONDS
 		total_fga += h.field_goals_attempted + a.field_goals_attempted
 		total_fgm += h.field_goals_made + a.field_goals_made
@@ -381,11 +386,16 @@ static func _run_mirror_mode(
 	var agg := _AggregateAccumulator.new()
 	for i in range(match_count):
 		var sim := MatchSimulator.new(config, home, away, seed_value + i)
+		var coach := AutoCoach.new()
 		while not sim.current_match.is_complete:
 			var res: PossessionResult = sim.step_possession()
 			if res == null:
 				break
 			agg.record_possession(res)
+			if not sim.current_match.is_complete:
+				coach.observe_possession(res)
+				coach.step_side(sim, FranchiseSide.Side.HOME, res)
+				coach.step_side(sim, FranchiseSide.Side.AWAY, res)
 		agg.record_match_end(sim.current_match)
 
 	report.matches_simulated += agg.matches
@@ -488,11 +498,16 @@ static func _run_season_mode(
 			cfg.neutral_site = false
 
 			var sim := MatchSimulator.new(cfg, home, away, season_seed + 100 + m_idx)
+			var coach := AutoCoach.new()
 			while not sim.current_match.is_complete:
 				var res: PossessionResult = sim.step_possession()
 				if res == null:
 					break
 				agg.record_possession(res)
+				if not sim.current_match.is_complete:
+					coach.observe_possession(res)
+					coach.step_side(sim, FranchiseSide.Side.HOME, res)
+					coach.step_side(sim, FranchiseSide.Side.AWAY, res)
 
 			var final_state: MatchState = sim.current_match
 			agg.record_match_end(final_state)
@@ -814,7 +829,7 @@ static func _run_tactics_mode(
 	var ironman_res: _FixtureBatchResult = _run_fixture_batch(ironman_fix, tuning, n, seed_cursor)
 	seed_cursor += n
 	report.matches_simulated += ironman_res.matches
-	var ironman_energy_diff: float = ironman_res.home_starter_avg_energy() - ironman_res.away_starter_avg_energy()
+	var ironman_energy_diff: float = (ironman_res.home_starter_avg_energy() - ironman_res.away_starter_avg_energy()) * 100.0
 	report.checks.append(CalibrationReport.MetricCheck.make_min("D", "ironman_energy_advantage", "Ironman Starter Remaining Energy Gain", ironman_energy_diff, 0.5, 3.0, "energy"))
 
 	# 11. Day-to-Day Play Hurt check
@@ -865,6 +880,7 @@ static func _run_fixture_batch(
 	var batch := _FixtureBatchResult.new()
 	for i in range(match_count):
 		var sim := MatchSimulator.new(cfg, home, away, seed_start + i)
+		var coach := AutoCoach.new()
 		if not home_auto_subs:
 			sim.submit_command(CoachCommand.set_auto_subs(FranchiseSide.Side.HOME, false))
 		if not away_auto_subs:
@@ -875,6 +891,10 @@ static func _run_fixture_batch(
 			if res == null:
 				break
 			var is_home_off: bool = (res.offense_side == FranchiseSide.Side.HOME)
+			var is_possession_end: bool = (
+				res.period_ended
+				or (not res.offensive_rebound_retained_possession and res.outcome != PossessionResult.Outcome.NON_SHOOTING_FOUL)
+			)
 			var is_fg_attempt: bool = (
 				res.outcome == PossessionResult.Outcome.MADE_TWO_POINT
 				or res.outcome == PossessionResult.Outcome.MISSED_TWO_POINT
@@ -883,14 +903,16 @@ static func _run_fixture_batch(
 			)
 
 			if is_home_off:
-				batch.home_possessions += 1
+				if is_possession_end:
+					batch.home_possessions += 1
 				batch.home_elapsed_seconds += res.clock_elapsed_seconds
 				if res.shot_clock_phase == ShotClockPhase.Phase.TRANSITION:
 					batch.home_transition_points += res.points_scored
 				if is_fg_attempt and res.has_shot_zone and res.shot_zone == ShotZone.Zone.AT_RIM:
 					batch.home_at_rim_fga += 1
 			else:
-				batch.away_possessions += 1
+				if is_possession_end:
+					batch.away_possessions += 1
 				batch.away_elapsed_seconds += res.clock_elapsed_seconds
 				if res.shot_clock_phase == ShotClockPhase.Phase.TRANSITION:
 					batch.away_transition_points += res.points_scored
@@ -901,6 +923,11 @@ static func _run_fixture_batch(
 						batch.away_open_corner3_fga += 1
 				if res.outcome == PossessionResult.Outcome.TURNOVER and not res.stealer_player_id.is_empty():
 					batch.away_live_ball_tov += 1
+
+			if not sim.current_match.is_complete:
+				coach.observe_possession(res)
+				coach.step_side(sim, FranchiseSide.Side.HOME, res)
+				coach.step_side(sim, FranchiseSide.Side.AWAY, res)
 
 		var final_state: MatchState = sim.current_match
 		var box: MatchBoxScore = final_state.box_score

@@ -4,8 +4,8 @@ extends GutTest
 func test_default_tuning_config_contains_nba_2024_25_anchors_and_zone_totals() -> void:
 	var cfg: SimulationTuningConfig = SimulationTuningConfig.default_config()
 	assert_almost_eq(cfg.rating_anchor, 72.0, 0.0001)
-	assert_almost_eq(cfg.alpha_off, 0.024, 0.0001)
-	assert_almost_eq(cfg.alpha_def, 0.015, 0.0001)
+	assert_almost_eq(cfg.alpha_off, 0.0042, 0.0001)
+	assert_almost_eq(cfg.alpha_def, 0.0020, 0.0001)
 	assert_almost_eq(cfg.secondary_position_multiplier, 0.95, 0.0001)
 	assert_almost_eq(cfg.out_of_position_multiplier, 0.75, 0.0001)
 	assert_almost_eq(cfg.play_hurt_multiplier, 0.87, 0.0001)
@@ -52,7 +52,7 @@ func test_dotted_key_overrides_and_validation() -> void:
 		"traits.floor_general_aura": 3.0,
 	})
 	assert_not_null(overridden)
-	assert_almost_eq(base.alpha_off, 0.024, 0.0001)
+	assert_almost_eq(base.alpha_off, 0.0042, 0.0001)
 	assert_almost_eq(overridden.alpha_off, 0.030, 0.0001)
 	assert_almost_eq(float(overridden.get_value("shot_zones.at_rim.base_fg_pct")), 0.68, 0.0001)
 	assert_almost_eq(overridden.trait_floor_general_aura, 3.0, 0.0001)

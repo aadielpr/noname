@@ -38,6 +38,7 @@ class TacticsContext extends RefCounted:
 	var iso_shot_creator_bonus_dz: float = 0.0
 	var blitz_star_dz: float = 0.0
 	var blitz_rim_dump_openness_shift: float = 0.0
+	var pace_vs_pack_dz: float = 0.0
 
 	var active_double_team_target_id: String = ""
 	var double_team_target_openness_shift: float = 0.0
@@ -90,8 +91,9 @@ static func build_context(
 	var anchor: float = tuning.rating_anchor
 	var avg_passing: float = _avg_lineup_rating(off_lineup, off_eff, "passing")
 	var avg_oiq: float = _avg_lineup_rating(off_lineup, off_eff, "offensive_iq")
+	var avg_three: float = _avg_lineup_rating(off_lineup, off_eff, "three_point")
 
-	_apply_offensive_scheme(ctx, effective_off_gp.offensive_scheme, effective_def_gp.defensive_scheme, top_scorer_id, pnr_handler_id, pnr_roll_id, avg_passing, avg_oiq, anchor, tuning)
+	_apply_offensive_scheme(ctx, effective_off_gp.offensive_scheme, effective_def_gp.defensive_scheme, top_scorer_id, pnr_handler_id, pnr_roll_id, avg_passing, avg_oiq, avg_three, anchor, tuning)
 	_apply_defensive_scheme(ctx, effective_def_gp.defensive_scheme, top_scorer_id, avg_passing, anchor, tuning)
 	_apply_dials(ctx, effective_off_gp, effective_def_gp, off_lineup, prev_off_glass_active, prev_off_glass_dial, tuning)
 	_apply_double_team(ctx, effective_def_gp, off_lineup, top_scorer_id, hot_off_ids, tuning)
@@ -190,7 +192,7 @@ static func evaluate_endgame_action(
 
 	if not is_putback and e_off.hurry_up_three != Gameplan.EndgameToggle.FORCE_OFF:
 		var force_hurry: bool = e_off.hurry_up_three == Gameplan.EndgameToggle.FORCE_ON
-		var auto_hurry: bool = e_off.hurry_up_three == Gameplan.EndgameToggle.AUTO and off_margin < 0 and off_margin >= -12
+		var auto_hurry: bool = e_off.hurry_up_three == Gameplan.EndgameToggle.AUTO and off_margin <= -3 and off_margin >= -12
 		if force_hurry or auto_hurry:
 			return Gameplan.EndgameAction.HURRY_UP_THREE
 
@@ -218,6 +220,7 @@ static func _apply_offensive_scheme(
 	pnr_roll_id: String,
 	avg_passing: float,
 	avg_oiq: float,
+	avg_three: float,
 	anchor: float,
 	tuning: SimulationTuningConfig
 ) -> void:
@@ -230,6 +233,11 @@ static func _apply_offensive_scheme(
 			ctx.add_zone_mult(ShotZone.Zone.SHORT_MID, float(tuning.get_value(p + "short_mid_weight_mult")))
 			ctx.add_zone_mult(ShotZone.Zone.LONG_MID, float(tuning.get_value(p + "long_mid_weight_mult")))
 			ctx.add_openness_shift_all(float(tuning.get_value(p + "openness_shift")))
+			if def_scheme == DefensiveScheme.Scheme.PACK_THE_PAINT:
+				var spacing_punish: float = 0.110 * maxf(0.0, avg_three - anchor)
+				ctx.add_openness_shift(ShotZone.Zone.CORNER_3, spacing_punish)
+				ctx.add_openness_shift(ShotZone.Zone.ABOVE_BREAK_3, spacing_punish)
+				ctx.pace_vs_pack_dz = 0.005 + 0.0038 * maxf(0.0, avg_three - anchor)
 			ctx.orb_rate_delta += float(tuning.get_value(p + "orb_delta"))
 			ctx.dead_ball_tov_z_delta += float(tuning.get_value(p + "weak_passing_tov_slope")) * maxf(0.0, anchor - avg_passing)
 		OffensiveScheme.Scheme.PICK_AND_ROLL:
@@ -317,6 +325,8 @@ static func _apply_defensive_scheme(
 			ctx.rim_deterrence_bonus += float(tuning.get_value(p + "rim_deterrence_bonus"))
 			ctx.interior_block_mult *= float(tuning.get_value(p + "block_mult"))
 			ctx.orb_rate_delta -= float(tuning.get_value(p + "drb_bonus"))
+			ctx.add_openness_shift(ShotZone.Zone.AT_RIM, -0.21)
+			ctx.add_openness_shift(ShotZone.Zone.SHORT_MID, -0.14)
 			var tp_mult: float = float(tuning.get_value(p + "three_point_weight_mult"))
 			ctx.add_zone_mult(ShotZone.Zone.CORNER_3, tp_mult)
 			ctx.add_zone_mult(ShotZone.Zone.ABOVE_BREAK_3, tp_mult)

@@ -55,19 +55,21 @@ func test_streak_bounds_and_match_form_distribution() -> void:
 	assert_almost_eq(PossessionMath.compute_streak_delta_z(0, 4, tuning), -0.05, 0.0001)
 	assert_almost_eq(PossessionMath.compute_streak_delta_z(0, 10, tuning), -0.05, 0.0001)
 
+	var sigma_cfg: float = float(tuning.get_value("rhythm.match_form_sigma"))
+	var clamp_bound: float = 3.0 * sigma_cfg + 0.0001
 	var rng := Xoshiro256PlusPlus.new(2026)
 	var sum: float = 0.0
 	var sq_sum: float = 0.0
 	var n: int = 500
 	for _i in range(n):
 		var v: float = PossessionMath.sample_match_form_delta_z(rng, tuning)
-		assert_between(v, -0.1801, 0.1801)
+		assert_between(v, -clamp_bound, clamp_bound)
 		sum += v
 		sq_sum += v * v
 	var mean: float = sum / float(n)
 	var std: float = sqrt((sq_sum / float(n)) - (mean * mean))
 	assert_between(mean, -0.015, 0.015)
-	assert_between(std, 0.045, 0.075)
+	assert_between(std, sigma_cfg * 0.75, sigma_cfg * 1.25)
 
 
 func test_injury_probabilities_scale_with_durability_fatigue_b2b_and_ironman() -> void:

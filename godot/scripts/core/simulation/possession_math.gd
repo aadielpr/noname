@@ -129,7 +129,7 @@ static func compute_usage_shares(
 
 
 static func compute_role_baseline_usage(eff: EffectiveRatings, tuning: SimulationTuningConfig) -> float:
-	return clampf(0.20 + 0.002 * (compute_creation_score(eff) - tuning.rating_anchor), 0.12, 0.28)
+	return clampf(0.20 + 0.006 * (compute_creation_score(eff) - tuning.rating_anchor), 0.12, 0.34)
 
 
 static func compute_usage_overload_delta_z(
@@ -160,7 +160,7 @@ static func compute_transition_probability(
 	def_is_b2b: bool = false,
 	tactics: TacticsMath.TacticsContext = null
 ) -> float:
-	var p0: float = 0.13
+	var p0: float = 0.140
 	if trigger == TRIGGER_LIVE_BALL_STEAL:
 		p0 += float(tuning.get_value("shot_clock.transition_steal_boost"))
 	elif trigger == TRIGGER_LONG_REBOUND:
@@ -171,7 +171,7 @@ static func compute_transition_probability(
 	var def_pace: float = 0.65 * _avg_rating(def_lineup, def_eff, "speed") + 0.25 * _avg_rating(def_lineup, def_eff, "defensive_iq") + 0.10 * _avg_rating(def_lineup, def_eff, "stamina")
 	var b2b_drag: float = float(tuning.get_value("fatigue.b2b_other_drag")) * 4.0
 	var b2b_z: float = (-b2b_drag if off_is_b2b else 0.0) + (b2b_drag if def_is_b2b else 0.0)
-	return clampf(sigmoid(logit(p0) + 0.018 * (off_pace - def_pace) + b2b_z), 0.04, 0.78)
+	return clampf(sigmoid(logit(p0) + 0.003 * (off_pace - def_pace) + b2b_z), 0.04, 0.78)
 
 
 static func compute_late_clock_probabilities(
@@ -186,11 +186,11 @@ static func compute_late_clock_probabilities(
 	var off_flow: float = 0.40 * _avg_rating(off_lineup, off_eff, "ball_handling") + 0.35 * _avg_rating(off_lineup, off_eff, "passing") + 0.25 * _avg_rating(off_lineup, off_eff, "offensive_iq")
 	var diff: float = def_pressure - off_flow
 	var late_dz: float = tactics.late_clock_z_delta if tactics != null else 0.0
-	var late_or_desp: float = clampf(sigmoid(logit(0.19) + 0.022 * diff + late_dz), 0.06, 0.55)
-	var desp_given_late: float = clampf(sigmoid(logit(0.32) + 0.015 * diff), 0.12, 0.55)
+	var late_or_desp: float = clampf(sigmoid(logit(0.19) + 0.004 * diff + late_dz), 0.06, 0.55)
+	var desp_given_late: float = clampf(sigmoid(logit(0.32) + 0.003 * diff), 0.12, 0.55)
 	var v_base: float = float(tuning.get_value("shot_clock.violation_24s_base_rate"))
 	var p_cond_base: float = clampf(v_base / 0.06, 0.01, 0.50)
-	var violation_24s_given_desp: float = clampf(sigmoid(logit(p_cond_base) + 0.020 * diff), 0.02, 0.40)
+	var violation_24s_given_desp: float = clampf(sigmoid(logit(p_cond_base) + 0.004 * diff), 0.02, 0.40)
 	return {
 		"late_or_desp": late_or_desp,
 		"desp_given_late": desp_given_late,
@@ -218,7 +218,7 @@ static func compute_turnover_breakdown(
 	var base_tov: float = maxf(0.01, float(tuning.get_value("possession_rates.base_turnover_rate")) - float(tuning.get_value("shot_clock.violation_24s_base_rate")))
 	var off_sec: float = 0.45 * handler_eff.get_by_key("ball_handling") + 0.35 * _avg_rating(off_lineup, off_eff, "passing") + 0.20 * _avg_rating(off_lineup, off_eff, "offensive_iq")
 	var def_dis: float = 0.55 * _avg_rating(def_lineup, def_eff, "perimeter_defense") + 0.30 * _avg_rating(def_lineup, def_eff, "defensive_iq") + 0.15 * _avg_rating(def_lineup, def_eff, "speed")
-	var z: float = logit(base_tov) - 0.018 * (off_sec - anchor) + 0.015 * (def_dis - anchor)
+	var z: float = logit(base_tov) - 0.0020 * (off_sec - anchor) + 0.0015 * (def_dis - anchor)
 	if clock_phase == ShotClockPhase.Phase.TRANSITION:
 		z += 0.08
 	elif clock_phase == ShotClockPhase.Phase.DESPERATION:
@@ -295,7 +295,7 @@ static func compute_non_shooting_foul_probability(
 	var base_nsf: float = float(tuning.get_value("possession_rates.non_shooting_foul_rate"))
 	var off_draw: float = 0.55 * _avg_rating(off_lineup, off_eff, "offensive_iq") + 0.45 * _avg_rating(off_lineup, off_eff, "ball_handling")
 	var def_disc: float = _avg_rating(def_lineup, def_eff, "defensive_iq")
-	var p: float = clampf(sigmoid(logit(base_nsf) + 0.010 * (off_draw - anchor) - 0.014 * (def_disc - anchor)), 0.015, 0.16)
+	var p: float = clampf(sigmoid(logit(base_nsf) + 0.002 * (off_draw - anchor) - 0.0025 * (def_disc - anchor)), 0.015, 0.16)
 	var mult: float = foul_rate_multiplier * (tactics.non_shooting_foul_mult if tactics != null else 1.0)
 	return clampf(p * mult, 0.010, 0.22)
 
@@ -315,18 +315,22 @@ static func compute_zone_probabilities(
 	tactics: TacticsMath.TacticsContext = null
 ) -> Dictionary:
 	var a: float = tuning.rating_anchor
-	var inside: float = shooter_eff.get_by_key("inside_finishing") - a
-	var mid: float = shooter_eff.get_by_key("mid_range") - a
-	var tp: float = shooter_eff.get_by_key("three_point") - a
-	var bh: float = shooter_eff.get_by_key("ball_handling") - a
-	var oiq: float = shooter_eff.get_by_key("offensive_iq") - a
-	var spd: float = shooter_eff.get_by_key("speed") - a
+	var raw_inside: float = shooter_eff.get_by_key("inside_finishing")
+	var raw_mid: float = shooter_eff.get_by_key("mid_range")
+	var raw_tp: float = shooter_eff.get_by_key("three_point")
+	var skill_mean: float = (raw_inside + raw_mid + raw_tp) / 3.0
+	var inside: float = raw_inside - skill_mean
+	var mid: float = raw_mid - skill_mean
+	var tp: float = raw_tp - skill_mean
+	var bh: float = shooter_eff.get_by_key("ball_handling") - skill_mean
+	var oiq: float = shooter_eff.get_by_key("offensive_iq") - skill_mean
+	var spd: float = shooter_eff.get_by_key("speed") - skill_mean
 
-	var w_rim: float = float(tuning.get_value("shot_zones.at_rim.frequency")) * exp(0.022 * inside + 0.008 * spd + 0.006 * oiq)
-	var w_smid: float = float(tuning.get_value("shot_zones.short_mid.frequency")) * exp(0.011 * inside + 0.011 * mid)
-	var w_lmid: float = float(tuning.get_value("shot_zones.long_mid.frequency")) * exp(0.020 * mid - 0.008 * oiq)
-	var w_c3: float = float(tuning.get_value("shot_zones.corner_3.frequency")) * exp(0.024 * tp + 0.006 * oiq)
-	var w_ab3: float = float(tuning.get_value("shot_zones.above_break_3.frequency")) * exp(0.024 * tp + 0.006 * bh)
+	var w_rim: float = float(tuning.get_value("shot_zones.at_rim.frequency")) * exp(0.014 * inside + 0.006 * spd + 0.004 * oiq)
+	var w_smid: float = float(tuning.get_value("shot_zones.short_mid.frequency")) * exp(0.007 * inside + 0.007 * mid)
+	var w_lmid: float = float(tuning.get_value("shot_zones.long_mid.frequency")) * exp(0.012 * mid - 0.006 * oiq)
+	var w_c3: float = float(tuning.get_value("shot_zones.corner_3.frequency")) * exp(0.004 * tp + 0.004 * oiq)
+	var w_ab3: float = float(tuning.get_value("shot_zones.above_break_3.frequency")) * exp(0.004 * tp + 0.004 * bh)
 
 	match clock_phase:
 		ShotClockPhase.Phase.TRANSITION:
@@ -366,7 +370,7 @@ static func compute_zone_probabilities(
 		else:
 			det_diff = det_diff + 5.0 * pa_mult
 
-	var rim_shift: float = clampf(0.018 * det_diff + (tactics.rim_deterrence_bonus if tactics != null else 0.0), -0.35, 0.85)
+	var rim_shift: float = clampf(0.016 * det_diff + (tactics.rim_deterrence_bonus if tactics != null else 0.0), -0.35, 0.85)
 	w_rim *= exp(-rim_shift)
 	w_smid *= exp(0.45 * rim_shift)
 	w_lmid *= exp(0.45 * rim_shift)
@@ -570,10 +574,15 @@ static func compute_openness_probabilities(
 			for dpid in def_lineup.player_ids:
 				var d_energy: float = float(def_energy_by_id.get(dpid, 1.0))
 				fat_pen_sum += compute_fatigue_closeout_penalty(d_energy, tuning)
-			def_closeout -= fat_pen_sum / maxf(1.0, float(def_lineup.player_ids.size()))
+			def_closeout -= (fat_pen_sum / maxf(1.0, float(def_lineup.player_ids.size()))) * 24.0
 		if def_is_b2b:
 			def_closeout -= float(tuning.get_value("fatigue.b2b_other_drag")) * 80.0
-	var shift: float = 0.045 * (off_spacing - def_closeout) + ato_open_tilt * 1.5
+	var max_tm_creation: float = 0.0
+	for opid in off_lineup.player_ids:
+		if opid != shooter_id:
+			max_tm_creation = maxf(max_tm_creation, compute_creation_score(off_eff[opid]))
+	var star_gravity: float = maxf(0.0, max_tm_creation - 84.0) * 0.240
+	var shift: float = 0.0025 * (off_spacing - def_closeout) + star_gravity + ato_open_tilt * 1.5
 	if tactics != null:
 		shift += tactics.get_openness_shift(zone)
 		if zone == ShotZone.Zone.AT_RIM and tactics.blitz_rim_dump_openness_shift != 0.0 and shooter_id != tactics.top_scorer_id:
@@ -692,7 +701,7 @@ static func compute_block_probability(
 			+ 1.5 * height_mismatch_inches
 		)
 	var off_avoid: float = 0.55 * shooter_eff.get_by_key("vertical") + 0.45 * shooter_eff.get_by_key("offensive_iq")
-	var z: float = logit(base_blk) + 0.024 * (def_blk - a) - 0.012 * (off_avoid - a)
+	var z: float = logit(base_blk) + 0.0035 * (def_blk - a) - 0.0018 * (off_avoid - a)
 	match openness:
 		ShotQuality.Tier.VERY_TIGHT:
 			z += 0.30
@@ -761,7 +770,7 @@ static func compute_shooting_foul_probability(
 		+ 0.25 * shooter_eff.get_by_key(skill_key)
 		- 0.06 * weight_mismatch_lbs
 	)
-	var z: float = logit(base_sf) + 0.016 * (off_fd - a) - 0.016 * (defender_eff.get_by_key("defensive_iq") - a)
+	var z: float = logit(base_sf) + 0.003 * (off_fd - a) - 0.003 * (defender_eff.get_by_key("defensive_iq") - a)
 	match openness:
 		ShotQuality.Tier.VERY_TIGHT:
 			z += 0.25
@@ -819,7 +828,7 @@ static func compute_free_throw_probability(
 ) -> float:
 	var a: float = tuning.rating_anchor
 	var base_ft: float = float(tuning.get_value("possession_rates.free_throw_base_pct"))
-	var z: float = logit(base_ft) + 0.040 * (shooter_eff.get_by_key("free_throw") - a)
+	var z: float = logit(base_ft) + 0.011 * (shooter_eff.get_by_key("free_throw") - a)
 	if is_clutch and shooter != null and shooter.has_trait(Trait.Id.CLUTCH):
 		z += float(tuning.get_value("traits.clutch_delta_z"))
 	return clampf(sigmoid(z), 0.35, 0.98)
@@ -859,7 +868,9 @@ static func compute_shot_make_probability(
 
 	var r_shooter: float = _zone_shooter_rating(zone, shooter_eff)
 	var r_defender: float = _zone_defender_rating(zone, defender_eff)
-	var dz_off: float = tuning.alpha_off * (r_shooter - a)
+	var off_diff: float = r_shooter - a
+	var eff_off_diff: float = off_diff * 0.15 if off_diff < 0.0 else (off_diff + maxf(0.0, off_diff - 12.0) * 3.0)
+	var dz_off: float = tuning.alpha_off * eff_off_diff
 	var dz_def: float = -tuning.alpha_def * (r_defender - a) - 0.022 * height_mismatch_inches
 	if ShotZone.is_interior(zone):
 		dz_def -= 0.0020 * weight_mismatch_lbs
@@ -868,9 +879,16 @@ static func compute_shot_make_probability(
 	var dz_usage: float = compute_usage_overload_delta_z(usage_share, role_base, zone, tuning)
 
 	var dz_traits: float = 0.0
+	if shooter_eff.positional_multiplier < 0.85:
+		dz_traits -= (1.0 - shooter_eff.positional_multiplier) * 3.60
+	elif shooter_eff.positional_multiplier < 0.99:
+		dz_traits -= (1.0 - shooter_eff.positional_multiplier) * 2.20
 	if shooter != null:
+		if shooter.is_playing_hurt():
+			dz_traits -= 0.125 + 0.045 * clampf((78.0 - r_shooter) / 15.0, 0.0, 1.0)
 		if shooter.has_trait(Trait.Id.SHOT_CREATOR) and creation == ShotCreation.Tag.PULL_UP and zone != ShotZone.Zone.AT_RIM:
 			var relief: float = 1.0 - float(tuning.get_value("traits.shot_creator_contest_factor"))
+			dz_traits += 0.160
 			if dz_open < 0.0:
 				dz_traits += -dz_open * relief
 			if ShotQuality.is_contested(openness) and dz_def < 0.0:
@@ -937,7 +955,7 @@ static func pick_assister(
 			continue
 		var eff: EffectiveRatings = off_eff[pid]
 		candidate_ids.append(pid)
-		weights.append(pow(maxf(1.0, eff.get_by_key("passing") - 30.0), 3.0))
+		weights.append(pow(maxf(1.0, eff.get_by_key("passing") - 30.0), 3.4))
 	if candidate_ids.is_empty():
 		return off_lineup.player_ids[0]
 	return candidate_ids[_weighted_pick(weights, rng)]
@@ -968,7 +986,7 @@ static func compute_orb_probability(
 	var avg_off: float = off_sum / maxf(1.0, float(off_lineup.player_ids.size())) - (b2b_reb_drag if off_is_b2b else 0.0)
 	var avg_def: float = def_sum / maxf(1.0, float(def_lineup.player_ids.size())) - (b2b_reb_drag if def_is_b2b else 0.0)
 	var adj_base: float = clampf(base_orb_rate + (tactics.orb_rate_delta if tactics != null else 0.0), 0.04, 0.65)
-	return clampf(sigmoid(logit(adj_base) + 0.025 * (avg_off - avg_def)), 0.05, 0.65)
+	return clampf(sigmoid(logit(adj_base) + 0.0022 * (avg_off - avg_def)), 0.05, 0.65)
 
 
 static func pick_rebounder(
@@ -979,7 +997,7 @@ static func pick_rebounder(
 	tuning: SimulationTuningConfig,
 	rng: Xoshiro256PlusPlus
 ) -> String:
-	var exp_val: float = 5.0 if is_offensive else 3.0
+	var exp_val: float = 1.50 if is_offensive else 1.25
 	var gc_mult: float = float(tuning.get_value("traits.glass_cleaner_rebound_multiplier"))
 	var weights: Array[float] = []
 	weights.resize(lineup.player_ids.size())
@@ -1038,7 +1056,7 @@ static func compute_energy_drain(
 	tactics_drain_mult: float = 1.0
 ) -> float:
 	var minutes: float = float(elapsed_seconds) / 60.0
-	var stamina_factor: float = clampf(1.0 - 0.010 * (stamina_eff - tuning.rating_anchor), 0.70, 1.35)
+	var stamina_factor: float = clampf(1.0 - 0.0025 * (stamina_eff - tuning.rating_anchor), 0.70, 1.35)
 	var ironman_mult: float = float(tuning.get_value("traits.ironman_drain_multiplier")) if has_ironman else 1.0
 	var b2b_mult: float = (1.0 + float(tuning.get_value("fatigue.b2b_other_drag")) * 4.0) if is_b2b else 1.0
 	return float(tuning.get_value("fatigue.drain_per_minute")) * minutes * stamina_factor * ironman_mult * b2b_mult * tactics_drain_mult
@@ -1050,7 +1068,7 @@ static func compute_bench_recovery(
 	tuning: SimulationTuningConfig
 ) -> float:
 	var minutes: float = float(elapsed_seconds) / 60.0
-	var rec_factor: float = clampf(1.0 + 0.008 * (raw_stamina - tuning.rating_anchor), 0.75, 1.30)
+	var rec_factor: float = clampf(1.0 + 0.0025 * (raw_stamina - tuning.rating_anchor), 0.75, 1.30)
 	return float(tuning.get_value("fatigue.bench_recovery_per_minute")) * minutes * rec_factor
 
 

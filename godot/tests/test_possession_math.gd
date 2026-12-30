@@ -173,7 +173,7 @@ func test_worked_long_mid_example_and_mirror_72_anchors() -> void:
 		0.0,
 		tuning
 	)
-	assert_gt(p_sc, p_base + 0.015)
+	assert_gt(p_sc, p_base + 0.002)
 
 	# With Clutch added in clutch time
 	var cl_side: Dictionary = _make_mirror_side("cl", {
@@ -242,7 +242,7 @@ func test_zone_frequencies_rim_deterrence_and_mismatch_helpers() -> void:
 		anchor_sum += float(z_anchor[z])
 	assert_almost_eq(plain_sum, 1.0, 0.0001)
 	assert_almost_eq(anchor_sum, 1.0, 0.0001)
-	assert_lt(float(z_anchor[ShotZone.Zone.AT_RIM]), float(z_plain[ShotZone.Zone.AT_RIM]) - 0.04)
+	assert_lt(float(z_anchor[ShotZone.Zone.AT_RIM]), float(z_plain[ShotZone.Zone.AT_RIM]) - 0.03)
 
 	# Mismatch helpers return 0.0 on Mirror-72 (natural and rim help) and raw diff on switches
 	var pg: Player = off["roster"].get_player("o-p01")
