@@ -1128,13 +1128,15 @@ static func _run_fixture_batch(
 		batch.away_drb += a.defensive_rebounds
 		batch.away_total_player_seconds += a.total_seconds_played
 
+		var home_energy: Dictionary = final_state.home.player_energy
 		for pid in home.starting_lineup.player_ids:
-			if final_state.home_player_energy.has(pid):
-				batch.home_starter_energy_sum += float(final_state.home_player_energy[pid])
+			if home_energy.has(pid):
+				batch.home_starter_energy_sum += float(home_energy[pid])
 				batch.home_starter_energy_samples += 1
+		var away_energy: Dictionary = final_state.away.player_energy
 		for pid in away.starting_lineup.player_ids:
-			if final_state.away_player_energy.has(pid):
-				batch.away_starter_energy_sum += float(final_state.away_player_energy[pid])
+			if away_energy.has(pid):
+				batch.away_starter_energy_sum += float(away_energy[pid])
 				batch.away_starter_energy_samples += 1
 
 		if not tracked_home_player_id.is_empty():

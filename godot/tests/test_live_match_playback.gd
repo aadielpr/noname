@@ -183,8 +183,8 @@ func test_two_way_jump_in_attaches_cleanly_to_in_progress_simulator() -> void:
 	assert_eq(playback.current_frame.scorebug.clock_seconds_remaining, sim_jump.current_match.clock_seconds_remaining)
 	assert_eq(playback.current_frame.scorebug.home_score, sim_jump.current_match.box_score.home.points)
 	assert_eq(playback.current_frame.scorebug.away_score, sim_jump.current_match.box_score.away.points)
-	assert_eq(playback.committed_home_lineup.player_ids, sim_jump.current_match.home_lineup.player_ids)
-	assert_eq(playback.committed_away_lineup.player_ids, sim_jump.current_match.away_lineup.player_ids)
+	assert_eq(playback.committed_home_lineup.player_ids, sim_jump.current_match.home.lineup.player_ids)
+	assert_eq(playback.committed_away_lineup.player_ids, sim_jump.current_match.away.lineup.player_ids)
 	assert_eq(playback.current_frame.players.size(), 10)
 
 	# Advance live for several possessions, then hand back to simulate_to_end
@@ -215,15 +215,15 @@ func test_live_dispatch_of_all_expanded_coach_commands() -> void:
 		CoachCommand.update_gameplan(FranchiseSide.Side.HOME, gp)
 	)
 	assert_true(gp_res.command_result.accepted)
-	assert_eq(sim.current_match.home_gameplan.offensive_scheme, OffensiveScheme.Scheme.PACE_AND_SPACE)
-	assert_eq(sim.current_match.home_gameplan.defensive_scheme, DefensiveScheme.Scheme.ZONE_2_3)
+	assert_eq(sim.current_match.home.gameplan.offensive_scheme, OffensiveScheme.Scheme.PACE_AND_SPACE)
+	assert_eq(sim.current_match.home.gameplan.defensive_scheme, DefensiveScheme.Scheme.ZONE_2_3)
 
 	# 2. SET_AUTO_SUBS
 	var auto_res: LiveMatchPlayback.LiveCoachCommandResult = playback.submit_command(
 		CoachCommand.set_auto_subs(FranchiseSide.Side.HOME, false)
 	)
 	assert_true(auto_res.command_result.accepted)
-	assert_false(sim.current_match.home_auto_subs_enabled)
+	assert_false(sim.current_match.home.auto_subs_enabled)
 
 	# 3. CALL_TIMEOUT + 4. QUEUE_SUBSTITUTION with Manual Lock
 	var to_res: LiveMatchPlayback.LiveCoachCommandResult = playback.submit_command(
@@ -240,7 +240,7 @@ func test_live_dispatch_of_all_expanded_coach_commands() -> void:
 	assert_true(sub_res.command_result.accepted)
 	assert_true(sub_res.command_result.applied_immediately)
 	assert_true(playback.committed_home_lineup.contains(in_id))
-	assert_gt(int(sim.current_match.home_manual_locks.get(in_id, 0)), 0)
+	assert_gt(int(sim.current_match.home.manual_locks.get(in_id, 0)), 0)
 	assert_true(rng_before.equals(sim.current_match.rng_state), "CoachCommands must never mutate simulation RNG.")
 
 

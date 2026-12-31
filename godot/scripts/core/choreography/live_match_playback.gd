@@ -99,11 +99,11 @@ var committed_away_lineup: Lineup:
 
 var committed_home_gameplan: Gameplan:
 	get:
-		return _simulator.current_match.home_gameplan
+		return _simulator.current_match.home.gameplan
 
 var committed_away_gameplan: Gameplan:
 	get:
-		return _simulator.current_match.away_gameplan
+		return _simulator.current_match.away.gameplan
 
 var play_by_play_log: Array[PlayByPlayEntry]:
 	get:
@@ -138,12 +138,12 @@ func _init(
 	_home_auto_coach_subs_only = p_home_auto_coach_subs_only
 	_away_auto_coach_subs_only = p_away_auto_coach_subs_only
 	_auto_pause_config = p_auto_pause_config.clone() if p_auto_pause_config != null else null
-	_players_by_id = _index_players(_simulator.current_match.home_franchise, _simulator.current_match.away_franchise)
+	_players_by_id = _index_players(_simulator.current_match.home.franchise, _simulator.current_match.away.franchise)
 
 	_committed_scorebug = _capture_scorebug(_simulator.current_match)
 	_committed_box_score = _simulator.current_match.box_score
-	_committed_home_lineup = _simulator.current_match.home_lineup
-	_committed_away_lineup = _simulator.current_match.away_lineup
+	_committed_home_lineup = _simulator.current_match.home.lineup
+	_committed_away_lineup = _simulator.current_match.away.lineup
 	_is_complete = _committed_scorebug.is_complete
 	_seed_foul_trouble_baseline(_simulator.current_match)
 	_current_frame = _build_initial_frame(_simulator.current_match, _committed_scorebug)
@@ -462,7 +462,7 @@ func _seed_foul_trouble_baseline(match_state: MatchState) -> void:
 	if _auto_pause_config == null or match_state == null:
 		return
 	var side: FranchiseSide.Side = _auto_pause_config.watched_side
-	var franchise_box: FranchiseBoxScore = match_state.box_score.home if side == FranchiseSide.Side.HOME else match_state.box_score.away
+	var franchise_box: FranchiseBoxScore = match_state.get_box_score(side)
 	for pbox in franchise_box.players:
 		if pbox.personal_fouls > 0:
 			_foul_trouble_notified_fouls[pbox.player_id] = pbox.personal_fouls
@@ -578,11 +578,12 @@ func _evaluate_auto_pause(possession: PossessionResult) -> AutoPauseConfig.AutoP
 
 
 func _find_new_foul_trouble_player(match_state: MatchState, side: FranchiseSide.Side) -> String:
-	var franchise: Franchise = match_state.home_franchise if side == FranchiseSide.Side.HOME else match_state.away_franchise
-	var rotation: Rotation = match_state.home_rotation if side == FranchiseSide.Side.HOME else match_state.away_rotation
+	var side_state: MatchSideState = match_state.get_side(side)
+	var franchise: Franchise = side_state.franchise
+	var rotation: Rotation = side_state.rotation
 	if rotation == null:
 		rotation = Rotation.auto_generate(franchise.roster, franchise.starting_lineup)
-	var franchise_box: FranchiseBoxScore = match_state.box_score.home if side == FranchiseSide.Side.HOME else match_state.box_score.away
+	var franchise_box: FranchiseBoxScore = match_state.get_box_score(side)
 
 	for pbox in franchise_box.players:
 		var prev_notified: int = int(_foul_trouble_notified_fouls.get(pbox.player_id, 0))
@@ -677,12 +678,12 @@ func _complete_active_possession(final_beat: ChoreographyBeat, run_auto_coach: b
 
 func _build_initial_frame(match_state: MatchState, scorebug: LiveScorebugState) -> LiveMatchFrame:
 	var players: Array[LivePlayerFrame] = []
-	for i in range(match_state.home_lineup.player_ids.size()):
-		var p: Player = _players_by_id[match_state.home_lineup.player_ids[i]]
+	for i in range(match_state.home.lineup.player_ids.size()):
+		var p: Player = _players_by_id[match_state.home.lineup.player_ids[i]]
 		var slot: Vector2 = HOME_TIP_OFF_SLOTS[i]
 		players.append(LivePlayerFrame.new(p.id, FranchiseSide.Side.HOME, p.jersey_number, p.player_name, CourtPoint.new(slot.x, slot.y), false))
-	for i in range(match_state.away_lineup.player_ids.size()):
-		var p: Player = _players_by_id[match_state.away_lineup.player_ids[i]]
+	for i in range(match_state.away.lineup.player_ids.size()):
+		var p: Player = _players_by_id[match_state.away.lineup.player_ids[i]]
 		var slot: Vector2 = AWAY_TIP_OFF_SLOTS[i]
 		players.append(LivePlayerFrame.new(p.id, FranchiseSide.Side.AWAY, p.jersey_number, p.player_name, CourtPoint.new(slot.x, slot.y), false))
 
@@ -834,8 +835,8 @@ func _sync_committed_state_from_simulator() -> void:
 	var match_state: MatchState = _simulator.current_match
 	_committed_scorebug = _capture_scorebug(match_state)
 	_committed_box_score = match_state.box_score
-	_committed_home_lineup = match_state.home_lineup
-	_committed_away_lineup = match_state.away_lineup
+	_committed_home_lineup = match_state.home.lineup
+	_committed_away_lineup = match_state.away.lineup
 	_is_complete = match_state.is_complete
 
 
@@ -886,10 +887,10 @@ func _sync_side_to_lineup(
 
 static func _create_pbp_entry(possession: PossessionResult, match_state: MatchState) -> PlayByPlayEntry:
 	var score_text: String = "%s %d - %d %s" % [
-		match_state.away_franchise.abbreviation,
+		match_state.away.franchise.abbreviation,
 		possession.away_score,
 		possession.home_score,
-		match_state.home_franchise.abbreviation,
+		match_state.home.franchise.abbreviation,
 	]
 	return PlayByPlayEntry.new(
 		possession.possession_number,
@@ -910,11 +911,11 @@ static func _capture_scorebug(match_state: MatchState) -> LiveScorebugState:
 		match_state.shot_clock_seconds_remaining,
 		match_state.box_score.home.points,
 		match_state.box_score.away.points,
-		match_state.home_period_fouls,
-		match_state.away_period_fouls,
+		match_state.home.period_fouls,
+		match_state.away.period_fouls,
 		match_state.config.quarter_bonus_foul_threshold,
-		match_state.home_timeouts,
-		match_state.away_timeouts,
+		match_state.home.timeouts,
+		match_state.away.timeouts,
 		match_state.offense_side,
 		match_state.is_complete
 	)

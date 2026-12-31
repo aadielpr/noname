@@ -240,7 +240,7 @@ func jump_in(
 		p_auto_pause_config,
 		p_start_paused
 	)
-	_hud.bind_match(state.home_franchise, state.away_franchise, state.config.foul_out_limit)
+	_hud.bind_match(state.home.franchise, state.away.franchise, state.config.foul_out_limit)
 	_hud.court_view.render_frame(_playback.current_frame)
 	_apply_hud_state()
 

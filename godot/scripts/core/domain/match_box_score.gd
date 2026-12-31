@@ -23,3 +23,7 @@ func _init(
 	overtime_count = p_overtime_count
 	home_missed_live_shots = p_home_missed_live_shots
 	away_missed_live_shots = p_away_missed_live_shots
+
+
+func get_side(side: FranchiseSide.Side) -> FranchiseBoxScore:
+	return home if side == FranchiseSide.Side.HOME else away

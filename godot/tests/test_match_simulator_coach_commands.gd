@@ -12,15 +12,15 @@ func test_call_timeout_decrements_budget_and_rejects_when_exhausted() -> void:
 		assert_true(res.accepted)
 		assert_true(res.applied_immediately)
 		assert_not_null(res.timeout_recorded)
-		assert_eq(sim.current_match.home_timeouts.remaining, config.regulation_timeouts_per_franchise - i)
-		assert_eq(sim.current_match.home_timeouts.used, i)
+		assert_eq(sim.current_match.home.timeouts.remaining, config.regulation_timeouts_per_franchise - i)
+		assert_eq(sim.current_match.home.timeouts.used, i)
 		assert_eq(sim.current_match.timeouts.size(), i)
 		assert_true(initial_rng.equals(sim.current_match.rng_state))
 
 	var rejected: CoachCommandResult = sim.submit_command(CoachCommand.call_timeout(FranchiseSide.Side.HOME))
 	assert_false(rejected.accepted)
 	assert_false(rejected.rejection_reason.is_empty())
-	assert_eq(sim.current_match.home_timeouts.remaining, 0)
+	assert_eq(sim.current_match.home.timeouts.remaining, 0)
 	assert_true(initial_rng.equals(sim.current_match.rng_state))
 
 	sim.simulate_to_end()
@@ -32,11 +32,11 @@ func test_call_timeout_in_overtime_grants_two_additional_timeouts() -> void:
 	var ot_sim: MatchSimulator = _find_ot_sim(config)
 	assert_not_null(ot_sim)
 	var expected_total: int = config.regulation_timeouts_per_franchise + config.overtime_timeouts_per_franchise
-	assert_eq(ot_sim.current_match.home_timeouts.total_granted, expected_total)
-	assert_eq(ot_sim.current_match.home_timeouts.remaining, expected_total)
+	assert_eq(ot_sim.current_match.home.timeouts.total_granted, expected_total)
+	assert_eq(ot_sim.current_match.home.timeouts.remaining, expected_total)
 	for _i in range(expected_total):
 		assert_true(ot_sim.submit_command(CoachCommand.call_timeout(FranchiseSide.Side.HOME)).accepted)
-	assert_eq(ot_sim.current_match.home_timeouts.remaining, 0)
+	assert_eq(ot_sim.current_match.home.timeouts.remaining, 0)
 	assert_false(ot_sim.submit_command(CoachCommand.call_timeout(FranchiseSide.Side.HOME)).accepted)
 
 
@@ -53,7 +53,7 @@ func test_queue_substitution_executes_at_dead_ball_or_timeout() -> void:
 	var q_res: CoachCommandResult = sim.submit_command(CoachCommand.queue_substitution(FranchiseSide.Side.HOME, starter_out, bench_in))
 	assert_true(q_res.accepted)
 	assert_false(q_res.applied_immediately)
-	assert_true(sim.current_match.home_lineup.contains(starter_out))
+	assert_true(sim.current_match.home.lineup.contains(starter_out))
 	assert_eq(sim.get_pending_substitutions(FranchiseSide.Side.HOME).size(), 1)
 
 	var dead_ball_hit: bool = false
@@ -63,22 +63,22 @@ func test_queue_substitution_executes_at_dead_ball_or_timeout() -> void:
 			dead_ball_hit = true
 			break
 	assert_true(dead_ball_hit)
-	assert_false(sim.current_match.home_lineup.contains(starter_out))
-	assert_true(sim.current_match.home_lineup.contains(bench_in))
+	assert_false(sim.current_match.home.lineup.contains(starter_out))
+	assert_true(sim.current_match.home.lineup.contains(bench_in))
 	assert_eq(sim.get_pending_substitutions(FranchiseSide.Side.HOME).size(), 0)
 
 	# Timeout flushes queued sub and allows immediate swap while stopped
 	var away_out: String = away.starting_lineup.player_ids[1]
-	var away_in: String = _first_bench_id(away, sim.current_match.away_lineup)
+	var away_in: String = _first_bench_id(away, sim.current_match.away.lineup)
 	while not sim.current_match.is_complete and sim.step_possession().ended_on_dead_ball:
 		pass
 	assert_false(sim.submit_command(CoachCommand.queue_substitution(FranchiseSide.Side.AWAY, away_out, away_in)).applied_immediately)
 	assert_true(sim.submit_command(CoachCommand.call_timeout(FranchiseSide.Side.AWAY)).accepted)
-	assert_true(sim.current_match.away_lineup.contains(away_in))
+	assert_true(sim.current_match.away.lineup.contains(away_in))
 
-	var away_in2: String = _first_bench_id(away, sim.current_match.away_lineup)
+	var away_in2: String = _first_bench_id(away, sim.current_match.away.lineup)
 	assert_true(sim.submit_command(CoachCommand.queue_substitution(FranchiseSide.Side.AWAY, away_in, away_in2)).applied_immediately)
-	assert_true(sim.current_match.away_lineup.contains(away_in2))
+	assert_true(sim.current_match.away.lineup.contains(away_in2))
 
 
 func test_queue_substitution_rejects_illegal_swaps() -> void:
@@ -112,7 +112,7 @@ func test_queue_substitution_rejects_illegal_swaps() -> void:
 			var r: PossessionResult = foul_sim.step_possession()
 			if r.foul_out_occurred:
 				var fo_side: FranchiseSide.Side = FranchiseSide.Side.AWAY if r.offense_side == FranchiseSide.Side.HOME else FranchiseSide.Side.HOME
-				var active: Lineup = foul_sim.current_match.home_lineup if fo_side == FranchiseSide.Side.HOME else foul_sim.current_match.away_lineup
+				var active: Lineup = foul_sim.current_match.get_side(fo_side).lineup
 				assert_false(foul_sim.submit_command(CoachCommand.queue_substitution(fo_side, active.player_ids[0], r.fouled_out_player_id)).accepted)
 				found_foul_out = true
 				break
@@ -193,7 +193,7 @@ func test_match_simulator_rejects_out_players_in_substitutions_and_foul_out_repl
 		var fo_sim := MatchSimulator.new(config, h, a, seed_val)
 		while not fo_sim.current_match.is_complete:
 			var r: PossessionResult = fo_sim.step_possession()
-			for pid in fo_sim.current_match.home_lineup.player_ids:
+			for pid in fo_sim.current_match.home.lineup.player_ids:
 				assert_false(h.roster.get_player(pid).is_out(), "Out player entered lineup on seed %d" % seed_val)
 			if r.foul_out_occurred and r.offense_side == FranchiseSide.Side.AWAY:
 				assert_eq(r.replacement_player_id, last_bench_id)

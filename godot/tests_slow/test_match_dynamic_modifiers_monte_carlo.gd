@@ -190,21 +190,22 @@ func test_streaks_form_reset_and_zero_rubber_banding() -> void:
 	for seed_val in range(1, 21):
 		var m: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
 		var sim := MatchSimulator.new(cfg, m["home"], m["away"], seed_val)
-		for pid in sim.current_match.home_player_form.keys():
-			if absf(float(sim.current_match.home_player_form[pid])) > 0.0001:
+		var home_form: Dictionary = sim.current_match.home.player_form
+		for pid in home_form.keys():
+			if absf(float(home_form[pid])) > 0.0001:
 				saw_form = true
 		while not sim.current_match.is_complete:
 			var r: PossessionResult = sim.step_possession()
 			if not r.period_ended:
-				for v in sim.current_match.home_player_streaks.values():
+				for v in sim.current_match.home.player_streaks.values():
 					if int(v) != 0:
 						saw_nonzero_streak = true
 			elif not r.match_ended:
-				for v in sim.current_match.home_player_streaks.values():
+				for v in sim.current_match.home.player_streaks.values():
 					if int(v) != 0:
 						fail_test("Seed %d: home player streak was not reset at quarter break." % seed_val)
 						return
-				for v in sim.current_match.away_player_streaks.values():
+				for v in sim.current_match.away.player_streaks.values():
 					if int(v) != 0:
 						fail_test("Seed %d: away player streak was not reset at quarter break." % seed_val)
 						return

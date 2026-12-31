@@ -66,8 +66,8 @@ func test_update_gameplan_command_applies_immediately_without_rng_mutation_and_v
 	# Mutate caller object after submit -> simulator state remains isolated
 	gp.offensive_scheme = OffensiveScheme.Scheme.PAINT_POST
 	gp.key_matchups.clear()
-	assert_eq(sim.current_match.home_gameplan.offensive_scheme, OffensiveScheme.Scheme.PACE_AND_SPACE)
-	assert_eq(sim.current_match.home_gameplan.key_matchups.size(), 1)
+	assert_eq(sim.current_match.home.gameplan.offensive_scheme, OffensiveScheme.Scheme.PACE_AND_SPACE)
+	assert_eq(sim.current_match.home.gameplan.key_matchups.size(), 1)
 
 	# Very next possession reflects new scheme with zero delay
 	var saw_home: bool = false

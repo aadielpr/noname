@@ -56,7 +56,7 @@ func test_depth_chart_order_governs_foul_out_and_injury_replacements() -> void:
 		for _step in range(30):
 			if sim2.current_match.is_complete:
 				break
-			var was_on_bench: bool = not sim2.current_match.home_lineup.contains(preferred_deep_sg2)
+			var was_on_bench: bool = not sim2.current_match.home.lineup.contains(preferred_deep_sg2)
 			var r2: PossessionResult = sim2.step_possession()
 			if r2.injury_occurred and r2.injury_event != null and r2.injury_event.side == FranchiseSide.Side.HOME:
 				var inj_player: Player = h2.roster.get_player(r2.injury_event.player_id)
@@ -167,9 +167,9 @@ func test_auto_coach_deploys_closing_lineup_in_competitive_q4() -> void:
 				var margin_abs: int = absi(st.box_score.home.points - st.box_score.away.points)
 				if st.period == 4 and st.clock_seconds_remaining <= 240 and st.clock_seconds_remaining >= 60 and margin_abs <= 12 and sim.is_dead_ball:
 					var sixth_box: PlayerBoxScore = _find_player_box(st.box_score.home, sixth_man_id)
-					if sixth_box != null and sixth_box.personal_fouls < config.foul_out_limit and not st.home_injured_out_ids.has(sixth_man_id):
+					if sixth_box != null and sixth_box.personal_fouls < config.foul_out_limit and not st.home.injured_out_ids.has(sixth_man_id):
 						observed_closing_checks += 1
-						if st.home_lineup.contains(sixth_man_id):
+						if st.home.lineup.contains(sixth_man_id):
 							closing_sixth_man_on_court += 1
 
 	assert_gt(observed_closing_checks, 0, "Should observe competitive Q4 dead-ball checkpoints.")

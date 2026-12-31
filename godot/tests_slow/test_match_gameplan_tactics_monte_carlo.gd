@@ -169,10 +169,12 @@ func _collect_match_stats(
 		stats["away_fouls"] += fm.box_score.away.personal_fouls
 		stats["home_total_pts"] += fm.box_score.home.points
 		stats["away_total_pts"] += fm.box_score.away.points
-		for pid in fm.home_player_energy.keys():
-			stats["home_player_energy_end"][pid] = float(stats["home_player_energy_end"].get(pid, 0.0)) + float(fm.home_player_energy[pid])
-		for pid in fm.away_player_energy.keys():
-			stats["away_player_energy_end"][pid] = float(stats["away_player_energy_end"].get(pid, 0.0)) + float(fm.away_player_energy[pid])
+		var home_energy: Dictionary = fm.home.player_energy
+		for pid in home_energy.keys():
+			stats["home_player_energy_end"][pid] = float(stats["home_player_energy_end"].get(pid, 0.0)) + float(home_energy[pid])
+		var away_energy: Dictionary = fm.away.player_energy
+		for pid in away_energy.keys():
+			stats["away_player_energy_end"][pid] = float(stats["away_player_energy_end"].get(pid, 0.0)) + float(away_energy[pid])
 	return stats
 
 
@@ -309,7 +311,7 @@ func test_key_matchup_override_and_star_double_team() -> void:
 		var a1: Franchise = _make_franchise("a", "Away", "AWY", away_lock_ov, gp_ov)
 		var sim1 := MatchSimulator.new(cfg, h1, a1, s)
 		while not sim1.current_match.is_complete:
-			var pre_away_lineup: Lineup = sim1.current_match.away_lineup
+			var pre_away_lineup: Lineup = sim1.current_match.away.lineup
 			var r: PossessionResult = sim1.step_possession()
 			if r.offense_side == FranchiseSide.Side.HOME and r.shooter_player_id == "h-p01" and r.has_shot_zone and pre_away_lineup.contains("a-p03"):
 				if not r.was_key_matchup_override or r.primary_defender_player_id != "a-p03":
@@ -362,7 +364,7 @@ func test_key_matchup_override_and_star_double_team() -> void:
 	for s in range(1, 51):
 		var sim_hot := MatchSimulator.new(cfg, _make_franchise("h", "Home", "HOM", home_star_ov), _make_franchise("a", "Away", "AWY", {}, gp_hot_dt), s)
 		while not sim_hot.current_match.is_complete:
-			var pre_streak: int = int(sim_hot.current_match.home_player_streaks.get("h-p01", 0))
+			var pre_streak: int = int(sim_hot.current_match.home.player_streaks.get("h-p01", 0))
 			var r: PossessionResult = sim_hot.step_possession()
 			if r.offense_side == FranchiseSide.Side.HOME and r.shooter_player_id == "h-p01" and r.has_shot_zone:
 				if pre_streak >= 3:

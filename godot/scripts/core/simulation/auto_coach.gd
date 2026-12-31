@@ -71,7 +71,7 @@ func step_side(
 				mem.last_timeout_possession = sim.current_match.possession_count
 
 	# 2. Substitution decisions (strictly when auto_subs_enabled is true)
-	var auto_subs_on: bool = sim.current_match.home_auto_subs_enabled if side == FranchiseSide.Side.HOME else sim.current_match.away_auto_subs_enabled
+	var auto_subs_on: bool = sim.current_match.get_side(side).auto_subs_enabled
 	if auto_subs_on:
 		var pending: Array[PendingSubstitution] = sim.get_pending_substitutions(side)
 		var sub_cmds: Array[CoachCommand] = _decide_substitution_commands(sim.current_match, side, sim.is_dead_ball, pending)
@@ -211,12 +211,13 @@ func _decide_timeout_command(
 	side: FranchiseSide.Side,
 	is_dead_ball: bool
 ) -> CoachCommand:
-	var budget: TimeoutBudget = state.home_timeouts if side == FranchiseSide.Side.HOME else state.away_timeouts
+	var side_state: MatchSideState = state.get_side(side)
+	var budget: TimeoutBudget = side_state.timeouts
 	if not budget.can_call(state.period, state.config.regulation_periods, state.clock_seconds_remaining):
 		return null
 
-	var own_pts: int = state.box_score.home.points if side == FranchiseSide.Side.HOME else state.box_score.away.points
-	var opp_pts: int = state.box_score.away.points if side == FranchiseSide.Side.HOME else state.box_score.home.points
+	var own_pts: int = state.get_box_score(side).points
+	var opp_pts: int = state.get_box_score(FranchiseSide.opposite(side)).points
 	var margin: int = own_pts - opp_pts
 	var margin_abs: int = absi(margin)
 
@@ -230,7 +231,7 @@ func _decide_timeout_command(
 		return null
 
 	# Trigger 1: Late-match stoppage to advance the ball & gain ATO bonus
-	var ato_pending: bool = state.home_ato_bonus_pending if side == FranchiseSide.Side.HOME else state.away_ato_bonus_pending
+	var ato_pending: bool = side_state.ato_bonus_pending
 	if in_final_2m and state.offense_side == side and not ato_pending:
 		if (margin < 0 and margin >= -6 and state.clock_seconds_remaining <= 75) \
 			or (margin == 0 and state.clock_seconds_remaining <= 30):
@@ -252,22 +253,23 @@ func _decide_substitution_commands(
 	is_dead_ball: bool,
 	pending_subs: Array[PendingSubstitution]
 ) -> Array[CoachCommand]:
-	var franchise: Franchise = state.home_franchise if side == FranchiseSide.Side.HOME else state.away_franchise
-	var lineup: Lineup = state.home_lineup if side == FranchiseSide.Side.HOME else state.away_lineup
-	var rotation: Rotation = state.home_rotation if side == FranchiseSide.Side.HOME else state.away_rotation
+	var side_state: MatchSideState = state.get_side(side)
+	var franchise: Franchise = side_state.franchise
+	var lineup: Lineup = side_state.lineup
+	var rotation: Rotation = side_state.rotation
 	if rotation == null:
 		rotation = Rotation.auto_generate(franchise.roster, franchise.starting_lineup)
-	var energy_map: Dictionary = state.home_player_energy if side == FranchiseSide.Side.HOME else state.away_player_energy
-	var manual_locks: Dictionary = state.home_manual_locks if side == FranchiseSide.Side.HOME else state.away_manual_locks
-	var injured_out: Dictionary = state.home_injured_out_ids if side == FranchiseSide.Side.HOME else state.away_injured_out_ids
-	var franchise_box: FranchiseBoxScore = state.box_score.home if side == FranchiseSide.Side.HOME else state.box_score.away
+	var energy_map: Dictionary = side_state.player_energy
+	var manual_locks: Dictionary = side_state.manual_locks
+	var injured_out: Dictionary = side_state.injured_out_ids
+	var franchise_box: FranchiseBoxScore = state.get_box_score(side)
 
 	var stats_by_id: Dictionary = {}
 	for pbox in franchise_box.players:
 		stats_by_id[pbox.player_id] = pbox
 
-	var own_pts: int = state.box_score.home.points if side == FranchiseSide.Side.HOME else state.box_score.away.points
-	var opp_pts: int = state.box_score.away.points if side == FranchiseSide.Side.HOME else state.box_score.home.points
+	var own_pts: int = franchise_box.points
+	var opp_pts: int = state.get_box_score(FranchiseSide.opposite(side)).points
 	var signed_margin: int = own_pts - opp_pts
 	var margin_abs: int = absi(signed_margin)
 
@@ -649,13 +651,13 @@ func _pick_best_replacement(
 
 func _decide_endgame_command(state: MatchState, side: FranchiseSide.Side) -> CoachCommand:
 	var in_final_2m: bool = state.period >= state.config.regulation_periods and state.clock_seconds_remaining <= 120
-	var gp: Gameplan = state.home_gameplan if side == FranchiseSide.Side.HOME else state.away_gameplan
+	var gp: Gameplan = state.get_side(side).gameplan
 	if gp == null:
 		return null
 
 	var mem: _SideMemory = _get_memory(side)
-	var own_pts: int = state.box_score.home.points if side == FranchiseSide.Side.HOME else state.box_score.away.points
-	var opp_pts: int = state.box_score.away.points if side == FranchiseSide.Side.HOME else state.box_score.home.points
+	var own_pts: int = state.get_box_score(side).points
+	var opp_pts: int = state.get_box_score(FranchiseSide.opposite(side)).points
 	var margin: int = own_pts - opp_pts
 
 	if not in_final_2m:

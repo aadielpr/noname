@@ -28,14 +28,14 @@ func test_multi_seed_batch_obeys_all_tier1_invariants() -> void:
 		var home_reb_events: int = 0
 		var away_reb_events: int = 0
 
-		if not _check_lineup_legal(sim.current_match.home_lineup, home.roster, home_fouled_out, seed_value, 0, "home pre"):
+		if not _check_lineup_legal(sim.current_match.home.lineup, home.roster, home_fouled_out, seed_value, 0, "home pre"):
 			return
-		if not _check_lineup_legal(sim.current_match.away_lineup, away.roster, away_fouled_out, seed_value, 0, "away pre"):
+		if not _check_lineup_legal(sim.current_match.away.lineup, away.roster, away_fouled_out, seed_value, 0, "away pre"):
 			return
 
 		while not sim.current_match.is_complete:
 			var pre_shot_clock: int = sim.current_match.shot_clock_seconds_remaining
-			var pre_def_fouls: int = sim.current_match.away_period_fouls if sim.current_match.offense_side == FranchiseSide.Side.HOME else sim.current_match.home_period_fouls
+			var pre_def_fouls: int = sim.current_match.get_side(FranchiseSide.opposite(sim.current_match.offense_side)).period_fouls
 
 			var res: PossessionResult = sim.step_possession()
 			var pnum: int = res.possession_number
@@ -109,8 +109,8 @@ func test_multi_seed_batch_obeys_all_tier1_invariants() -> void:
 			overtime_matches += 1
 
 		var expected_timeouts: int = config.regulation_timeouts_per_franchise + (config.overtime_timeouts_per_franchise * box.overtime_count)
-		assert_eq(final_match.home_timeouts.total_granted, expected_timeouts)
-		assert_eq(final_match.away_timeouts.total_granted, expected_timeouts)
+		assert_eq(final_match.home.timeouts.total_granted, expected_timeouts)
+		assert_eq(final_match.away.timeouts.total_granted, expected_timeouts)
 
 		if not _check_franchise_invariants(box.home, box.overtime_count, config, seed_value, "home"):
 			return

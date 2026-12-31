@@ -57,8 +57,8 @@ func test_energy_drains_recovers_and_ironman_slows_drain() -> void:
 	var sim := MatchSimulator.new(cfg, home, away, 101)
 
 	# Initial energy is 1.0 for all players
-	assert_almost_eq(float(sim.current_match.home_player_energy["h-p01"]), 1.0, 0.0001)
-	assert_almost_eq(float(sim.current_match.home_player_energy["h-p06"]), 1.0, 0.0001)
+	assert_almost_eq(float(sim.current_match.home.player_energy["h-p01"]), 1.0, 0.0001)
+	assert_almost_eq(float(sim.current_match.home.player_energy["h-p06"]), 1.0, 0.0001)
 
 	# Step through Q1 and verify on-court drains, Ironman drains slower, and bench stays fresh
 	var q1_end_energy_iron: float = 1.0
@@ -67,16 +67,16 @@ func test_energy_drains_recovers_and_ironman_slows_drain() -> void:
 	var checked_break: bool = false
 	var energy_before_q2_break: float = 1.0
 	while not sim.current_match.is_complete:
-		var pre_e: float = float(sim.current_match.home_player_energy["h-p01"])
+		var pre_e: float = float(sim.current_match.home.player_energy["h-p01"])
 		var r: PossessionResult = sim.step_possession()
 		if r.period_before == 1 and not r.period_ended:
-			q1_end_energy_iron = float(sim.current_match.home_player_energy["h-p01"])
-			q1_end_energy_plain = float(sim.current_match.home_player_energy["h-p02"])
+			q1_end_energy_iron = float(sim.current_match.home.player_energy["h-p01"])
+			q1_end_energy_plain = float(sim.current_match.home.player_energy["h-p02"])
 			assert_lt(q1_end_energy_iron, 1.0)
 			assert_lt(q1_end_energy_plain, q1_end_energy_iron)
 		if r.period_before == 1 and r.period_ended and not checked_break:
 			energy_before_q2_break = pre_e
-			post_break_iron = float(sim.current_match.home_player_energy["h-p01"])
+			post_break_iron = float(sim.current_match.home.player_energy["h-p01"])
 			assert_gt(post_break_iron, energy_before_q2_break)
 			checked_break = true
 			break
@@ -92,11 +92,11 @@ func test_energy_drains_recovers_and_ironman_slows_drain() -> void:
 		if sim.current_match.is_complete:
 			break
 		sim.step_possession()
-		if not subbed_out and not sim.current_match.home_lineup.contains(out_id):
+		if not subbed_out and not sim.current_match.home.lineup.contains(out_id):
 			subbed_out = true
-			energy_at_sub = float(sim.current_match.home_player_energy[out_id])
+			energy_at_sub = float(sim.current_match.home.player_energy[out_id])
 		elif subbed_out:
-			assert_gt(float(sim.current_match.home_player_energy[out_id]), energy_at_sub)
+			assert_gt(float(sim.current_match.home.player_energy[out_id]), energy_at_sub)
 			break
 	assert_true(subbed_out)
 
@@ -110,7 +110,7 @@ func test_full_nba_timeout_caps_and_all_five_effects() -> void:
 	var found_streak: bool = false
 	for _i in range(40):
 		sim.step_possession()
-		for v in sim.current_match.away_player_streaks.values():
+		for v in sim.current_match.away.player_streaks.values():
 			if int(v) != 0:
 				found_streak = true
 				break
@@ -118,18 +118,18 @@ func test_full_nba_timeout_caps_and_all_five_effects() -> void:
 			break
 	assert_true(found_streak)
 
-	var pre_e: float = float(sim.current_match.home_player_energy[sim.current_match.home_lineup.player_ids[0]])
+	var pre_e: float = float(sim.current_match.home.player_energy[sim.current_match.home.lineup.player_ids[0]])
 	assert_lt(pre_e, 1.0)
 
 	# Home calls Timeout -> Effect 1 (dead ball), Effect 2 (opp streak reset), Effect 3 (+7% energy burst), Effect 5 (ATO pending)
 	var res: CoachCommandResult = sim.submit_command(CoachCommand.call_timeout(FranchiseSide.Side.HOME))
 	assert_true(res.accepted)
 	assert_true(sim.is_dead_ball)
-	for v in sim.current_match.away_player_streaks.values():
+	for v in sim.current_match.away.player_streaks.values():
 		assert_eq(int(v), 0)
-	var post_e: float = float(sim.current_match.home_player_energy[sim.current_match.home_lineup.player_ids[0]])
+	var post_e: float = float(sim.current_match.home.player_energy[sim.current_match.home.lineup.player_ids[0]])
 	assert_almost_eq(post_e, minf(1.0, pre_e + 0.07), 0.0001)
-	assert_true(sim.current_match.home_ato_bonus_pending)
+	assert_true(sim.current_match.home.ato_bonus_pending)
 
 	# Next Home offensive possession consumes ATO bonus exactly once
 	var ato_consumed_count: int = 0
@@ -139,7 +139,7 @@ func test_full_nba_timeout_caps_and_all_five_effects() -> void:
 			assert_eq(pr.offense_side, FranchiseSide.Side.HOME)
 			ato_consumed_count += 1
 	assert_eq(ato_consumed_count, 1)
-	assert_false(sim.current_match.home_ato_bonus_pending)
+	assert_false(sim.current_match.home.ato_bonus_pending)
 
 	# Test final 2:00 advance flag + final 3:00 cap (max 2) and Q4 cap (max 4)
 	var m_late: Dictionary = ExhibitionFactory.create_mirror_72_matchup()

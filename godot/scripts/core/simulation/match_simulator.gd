@@ -1832,20 +1832,14 @@ func _build_match_state() -> MatchState:
 	)
 	return MatchState.new(
 		_config,
-		_home_franchise,
-		_away_franchise,
+		_home_state.build_side_state(),
+		_away_state.build_side_state(),
 		_seed,
 		_period,
 		_clock_seconds_remaining,
 		_shot_clock_seconds_remaining,
 		_is_complete,
 		_offense_side,
-		_home_state.lineup,
-		_away_state.lineup,
-		_home_state.period_fouls,
-		_away_state.period_fouls,
-		_home_state.timeouts,
-		_away_state.timeouts,
 		box_score,
 		_possession_count,
 		_rng.capture_state(),
@@ -1853,25 +1847,7 @@ func _build_match_state() -> MatchState:
 		_lead_changes,
 		_ties,
 		_quarter_margins,
-		_home_state.build_energy_snapshot(),
-		_away_state.build_energy_snapshot(),
-		_home_state.build_streak_snapshot(),
-		_away_state.build_streak_snapshot(),
-		_home_state.build_form_snapshot(),
-		_away_state.build_form_snapshot(),
-		_injury_events,
-		_home_state.ato_bonus_pending,
-		_away_state.ato_bonus_pending,
-		_home_state.gameplan,
-		_away_state.gameplan,
-		_home_state.rotation,
-		_away_state.rotation,
-		_home_state.auto_subs_enabled,
-		_away_state.auto_subs_enabled,
-		_home_state.manual_locks,
-		_away_state.manual_locks,
-		_home_state.build_injured_out_snapshot(),
-		_away_state.build_injured_out_snapshot()
+		_injury_events
 	)
 
 
@@ -1972,6 +1948,23 @@ class _FranchiseState:
 			var acc: _PlayerAccumulator = stats_by_player_id[player.id]
 			snap[player.id] = acc.match_form_delta_z
 		return snap
+
+	func build_side_state() -> MatchSideState:
+		return MatchSideState.new(
+			franchise,
+			lineup,
+			period_fouls,
+			timeouts,
+			build_energy_snapshot(),
+			build_streak_snapshot(),
+			build_form_snapshot(),
+			ato_bonus_pending,
+			gameplan,
+			rotation,
+			auto_subs_enabled,
+			manual_locks,
+			build_injured_out_snapshot()
+		)
 
 	func build_box_score() -> FranchiseBoxScore:
 		var box_scores: Array[PlayerBoxScore] = []

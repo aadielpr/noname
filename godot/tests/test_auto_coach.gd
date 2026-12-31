@@ -7,19 +7,19 @@ func test_set_auto_subs_command_toggles_state_without_rng_mutation() -> void:
 	var sim := MatchSimulator.new(config, matchup["home"], matchup["away"], 42)
 	var rng_before: Xoshiro256PlusPlusState = sim.current_match.rng_state
 
-	assert_true(sim.current_match.home_auto_subs_enabled)
-	assert_true(sim.current_match.away_auto_subs_enabled)
+	assert_true(sim.current_match.home.auto_subs_enabled)
+	assert_true(sim.current_match.away.auto_subs_enabled)
 
 	var off_res: CoachCommandResult = sim.submit_command(CoachCommand.set_auto_subs(FranchiseSide.Side.HOME, false))
 	assert_true(off_res.accepted)
 	assert_true(off_res.applied_immediately)
-	assert_false(sim.current_match.home_auto_subs_enabled)
-	assert_true(sim.current_match.away_auto_subs_enabled)
+	assert_false(sim.current_match.home.auto_subs_enabled)
+	assert_true(sim.current_match.away.auto_subs_enabled)
 	assert_true(rng_before.equals(sim.current_match.rng_state))
 
 	var on_res: CoachCommandResult = sim.submit_command(CoachCommand.set_auto_subs(FranchiseSide.Side.HOME, true))
 	assert_true(on_res.accepted)
-	assert_true(sim.current_match.home_auto_subs_enabled)
+	assert_true(sim.current_match.home.auto_subs_enabled)
 	assert_true(rng_before.equals(sim.current_match.rng_state))
 
 
@@ -41,7 +41,7 @@ func test_human_substitution_applies_manual_lock_that_ticks_down_with_match_cloc
 	assert_true(sub_res.applied_immediately)
 	var expected_lock: int = int(config.tuning.get_value("auto_coach.manual_lock_seconds"))
 	assert_between(expected_lock, 180, 240)
-	assert_eq(int(sim.current_match.home_manual_locks.get(bench_in, 0)), expected_lock)
+	assert_eq(int(sim.current_match.home.manual_locks.get(bench_in, 0)), expected_lock)
 
 	# AutoCoach-flagged substitution does NOT apply a manual lock
 	var starter_out2: String = home.starting_lineup.player_ids[1]
@@ -50,14 +50,14 @@ func test_human_substitution_applies_manual_lock_that_ticks_down_with_match_cloc
 		CoachCommand.queue_substitution(FranchiseSide.Side.HOME, starter_out2, bench_in2, false)
 	)
 	assert_true(auto_res.accepted)
-	assert_false(sim.current_match.home_manual_locks.has(bench_in2))
+	assert_false(sim.current_match.home.manual_locks.has(bench_in2))
 
 	# Advancing possessions ticks the manual lock down to expiration
 	var total_elapsed: int = 0
 	while not sim.current_match.is_complete and total_elapsed < expected_lock + 30:
 		var p: PossessionResult = sim.step_possession()
 		total_elapsed += p.clock_elapsed_seconds
-	assert_false(sim.current_match.home_manual_locks.has(bench_in))
+	assert_false(sim.current_match.home.manual_locks.has(bench_in))
 
 
 func test_auto_coach_foul_trouble_presets_and_final_4_min_retention() -> void:
@@ -111,19 +111,19 @@ func test_auto_coach_honors_set_auto_subs_off_and_manual_lock() -> void:
 	# Turn auto-subs back ON and apply a human manual sub with a deep bench player (0 target mins)
 	assert_true(sim.submit_command(CoachCommand.set_auto_subs(FranchiseSide.Side.HOME, true)).accepted)
 	assert_true(sim.submit_command(CoachCommand.call_timeout(FranchiseSide.Side.HOME)).accepted)
-	var out_id: String = sim.current_match.home_lineup.player_ids[0]
+	var out_id: String = sim.current_match.home.lineup.player_ids[0]
 	var deep_bench_id: String = home.roster.players[11].id
 	assert_eq(home.rotation.get_target_minutes(deep_bench_id), 0)
 	assert_true(sim.submit_command(CoachCommand.queue_substitution(FranchiseSide.Side.HOME, out_id, deep_bench_id, true)).accepted)
-	assert_true(sim.current_match.home_lineup.contains(deep_bench_id))
-	assert_gt(int(sim.current_match.home_manual_locks.get(deep_bench_id, 0)), 0)
+	assert_true(sim.current_match.home.lineup.contains(deep_bench_id))
+	assert_gt(int(sim.current_match.home.manual_locks.get(deep_bench_id, 0)), 0)
 
 	# AutoCoach must NOT immediately sub out the manually locked deep bench player while fresh and out of foul trouble
 	var cmds_after_lock: Array[CoachCommand] = coach.step_side(sim, FranchiseSide.Side.HOME)
 	for cmd in cmds_after_lock:
 		if cmd.type == CoachCommand.Type.QUEUE_SUBSTITUTION:
 			assert_ne(cmd.outgoing_player_id, deep_bench_id, "AutoCoach must respect active Manual Lock.")
-	assert_true(sim.current_match.home_lineup.contains(deep_bench_id))
+	assert_true(sim.current_match.home.lineup.contains(deep_bench_id))
 
 
 func test_manual_lock_yields_to_critical_fatigue_below_60_percent() -> void:
@@ -139,7 +139,7 @@ func test_manual_lock_yields_to_critical_fatigue_below_60_percent() -> void:
 
 	# Manually sub in bench player with a long lock (600s)
 	assert_true(sim.submit_command(CoachCommand.call_timeout(FranchiseSide.Side.HOME)).accepted)
-	var out_id: String = sim.current_match.home_lineup.player_ids[0]
+	var out_id: String = sim.current_match.home.lineup.player_ids[0]
 	var locked_id: String = home.roster.players[5].id
 	assert_true(sim.submit_command(CoachCommand.queue_substitution(FranchiseSide.Side.HOME, out_id, locked_id, true)).accepted)
 
@@ -148,8 +148,8 @@ func test_manual_lock_yields_to_critical_fatigue_below_60_percent() -> void:
 		var res: PossessionResult = sim.step_possession()
 		if res == null:
 			break
-		var still_locked: bool = int(sim.current_match.home_manual_locks.get(locked_id, 0)) > 0
-		var energy: float = float(sim.current_match.home_player_energy.get(locked_id, 1.0))
+		var still_locked: bool = int(sim.current_match.home.manual_locks.get(locked_id, 0)) > 0
+		var energy: float = float(sim.current_match.home.player_energy.get(locked_id, 1.0))
 		var cmds: Array[CoachCommand] = coach.step_side(sim, FranchiseSide.Side.HOME, res)
 		for cmd in cmds:
 			if cmd.type == CoachCommand.Type.QUEUE_SUBSTITUTION and cmd.outgoing_player_id == locked_id:

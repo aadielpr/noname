@@ -372,7 +372,7 @@ func test_asymmetric_skilled_rosters_pass_invariants_and_determinism() -> void:
 
 		while not sim_step.current_match.is_complete:
 			var pre_shot_clock: int = sim_step.current_match.shot_clock_seconds_remaining
-			var pre_def_fouls: int = sim_step.current_match.away_period_fouls if sim_step.current_match.offense_side == FranchiseSide.Side.HOME else sim_step.current_match.home_period_fouls
+			var pre_def_fouls: int = sim_step.current_match.get_side(FranchiseSide.opposite(sim_step.current_match.offense_side)).period_fouls
 			var r: PossessionResult = sim_step.step_possession()
 
 			if r.outcome == PossessionResult.Outcome.MISSED_TWO_POINT or r.outcome == PossessionResult.Outcome.MISSED_THREE_POINT:
@@ -443,8 +443,8 @@ func test_asymmetric_skilled_rosters_pass_invariants_and_determinism() -> void:
 
 		var expected_seconds: int = Lineup.REQUIRED_SIZE * ((config.regulation_periods * config.quarter_length_seconds) + (box.overtime_count * config.overtime_length_seconds))
 		var expected_timeouts: int = config.regulation_timeouts_per_franchise + (config.overtime_timeouts_per_franchise * box.overtime_count)
-		assert_eq(quick_end.home_timeouts.total_granted, expected_timeouts)
-		assert_eq(quick_end.away_timeouts.total_granted, expected_timeouts)
+		assert_eq(quick_end.home.timeouts.total_granted, expected_timeouts)
+		assert_eq(quick_end.away.timeouts.total_granted, expected_timeouts)
 
 		var home_live_missed_fgs: int = (box.home.field_goals_attempted - box.home.field_goals_made) - home_buzzer_missed_fgs
 		var away_live_missed_fgs: int = (box.away.field_goals_attempted - box.away.field_goals_made) - away_buzzer_missed_fgs
