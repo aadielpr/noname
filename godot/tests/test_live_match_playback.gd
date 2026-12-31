@@ -4,7 +4,8 @@ extends GutTest
 func test_initial_frame_shows_ten_starters_at_tip_off() -> void:
 	var matchup: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
 	var sim := MatchSimulator.new(MatchConfig.default_config(), matchup["home"], matchup["away"], 20260001)
-	var playback := LiveMatchPlayback.new(sim, ChoreographyBuilder.new(), 9001)
+	var options := LiveMatchPlayback.PlaybackOptions.new(sim, ChoreographyBuilder.new(), 9001)
+	var playback := LiveMatchPlayback.new(options)
 
 	var f: LiveMatchPlayback.LiveMatchFrame = playback.current_frame
 	assert_false(playback.is_complete)
@@ -23,7 +24,7 @@ func test_advance_commits_score_and_pbp_only_after_final_beat() -> void:
 	var matchup: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
 	var builder := ChoreographyBuilder.new()
 	var sim := MatchSimulator.new(MatchConfig.default_config(), matchup["home"], matchup["away"], 20260001)
-	var playback := LiveMatchPlayback.new(sim, builder, 9001)
+	var playback := LiveMatchPlayback.new(LiveMatchPlayback.PlaybackOptions.new(sim, builder, 9001))
 
 	var ref_sim := MatchSimulator.new(MatchConfig.default_config(), matchup["home"], matchup["away"], 20260001)
 	var ref_poss: PossessionResult = ref_sim.step_possession()
@@ -54,7 +55,8 @@ func test_pause_speed_timeout_and_simulate_to_end() -> void:
 	var matchup: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
 	var home: Franchise = matchup["home"]
 	var sim := MatchSimulator.new(MatchConfig.default_config(), home, matchup["away"], 42)
-	var playback := LiveMatchPlayback.new(sim, ChoreographyBuilder.new(), 9001)
+	var options := LiveMatchPlayback.PlaybackOptions.new(sim, ChoreographyBuilder.new(), 9001)
+	var playback := LiveMatchPlayback.new(options)
 
 	playback.set_paused(true)
 	assert_eq(playback.advance(5.0).newly_completed_entries.size(), 0)
@@ -91,8 +93,8 @@ func test_supported_speeds_1x_2x_4x_8x_scale_advance_rate() -> void:
 
 	var matchup_a: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
 	var matchup_b: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
-	var pb_1x := LiveMatchPlayback.new(MatchSimulator.new(MatchConfig.default_config(), matchup_a["home"], matchup_a["away"], 101), ChoreographyBuilder.new(), 9001)
-	var pb_8x := LiveMatchPlayback.new(MatchSimulator.new(MatchConfig.default_config(), matchup_b["home"], matchup_b["away"], 101), ChoreographyBuilder.new(), 9001)
+	var pb_1x := LiveMatchPlayback.new(LiveMatchPlayback.PlaybackOptions.new(MatchSimulator.new(MatchConfig.default_config(), matchup_a["home"], matchup_a["away"], 101), ChoreographyBuilder.new(), 9001))
+	var pb_8x := LiveMatchPlayback.new(LiveMatchPlayback.PlaybackOptions.new(MatchSimulator.new(MatchConfig.default_config(), matchup_b["home"], matchup_b["away"], 101), ChoreographyBuilder.new(), 9001))
 
 	pb_1x.set_speed(1.0)
 	pb_8x.set_speed(8.0)
@@ -109,7 +111,8 @@ func test_supported_speeds_1x_2x_4x_8x_scale_advance_rate() -> void:
 func test_simulate_quarter_advances_to_end_of_current_period() -> void:
 	var matchup: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
 	var sim := MatchSimulator.new(MatchConfig.default_config(), matchup["home"], matchup["away"], 202)
-	var playback := LiveMatchPlayback.new(sim, ChoreographyBuilder.new(), 9001)
+	var options := LiveMatchPlayback.PlaybackOptions.new(sim, ChoreographyBuilder.new(), 9001)
+	var playback := LiveMatchPlayback.new(options)
 
 	var q1_res: LiveMatchPlayback.LiveMatchAdvanceResult = playback.simulate_quarter()
 	assert_false(playback.is_complete)
@@ -138,7 +141,11 @@ func test_simulate_to_clutch_stops_at_q4_three_minutes_when_close_or_finishes_wh
 			break
 		var matchup: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
 		var sim := MatchSimulator.new(MatchConfig.default_config(), matchup["home"], matchup["away"], seed_val)
-		var playback := LiveMatchPlayback.new(sim, ChoreographyBuilder.new(), 9001, AutoCoach.new(), true, true)
+		var opts := LiveMatchPlayback.PlaybackOptions.new(sim, ChoreographyBuilder.new(), 9001)
+		opts.auto_coach = AutoCoach.new()
+		opts.home_auto_coach_enabled = true
+		opts.away_auto_coach_enabled = true
+		var playback := LiveMatchPlayback.new(opts)
 		var res: LiveMatchPlayback.LiveMatchAdvanceResult = playback.simulate_to_clutch()
 
 		if playback.is_complete:
@@ -169,14 +176,11 @@ func test_two_way_jump_in_attaches_cleanly_to_in_progress_simulator() -> void:
 			coach_jump.step_side(sim_jump, FranchiseSide.Side.HOME, p)
 			coach_jump.step_side(sim_jump, FranchiseSide.Side.AWAY, p)
 
-	var playback: LiveMatchPlayback = LiveMatchPlayback.jump_in(
-		sim_jump,
-		ChoreographyBuilder.new(),
-		9001,
-		coach_jump,
-		true,
-		true
-	)
+	var jump_opts := LiveMatchPlayback.PlaybackOptions.new(sim_jump, ChoreographyBuilder.new(), 9001)
+	jump_opts.auto_coach = coach_jump
+	jump_opts.home_auto_coach_enabled = true
+	jump_opts.away_auto_coach_enabled = true
+	var playback: LiveMatchPlayback = LiveMatchPlayback.jump_in(jump_opts)
 
 	assert_eq(playback.current_frame.possession_number, sim_jump.current_match.possession_count)
 	assert_eq(playback.current_frame.scorebug.period, sim_jump.current_match.period)
@@ -203,7 +207,8 @@ func test_live_dispatch_of_all_expanded_coach_commands() -> void:
 	var matchup: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
 	var home: Franchise = matchup["home"]
 	var sim := MatchSimulator.new(MatchConfig.default_config(), home, matchup["away"], 404)
-	var playback := LiveMatchPlayback.new(sim, ChoreographyBuilder.new(), 9001)
+	var options := LiveMatchPlayback.PlaybackOptions.new(sim, ChoreographyBuilder.new(), 9001)
+	var playback := LiveMatchPlayback.new(options)
 	var rng_before: Xoshiro256PlusPlusState = sim.current_match.rng_state
 
 	# 1. UPDATE_GAMEPLAN
@@ -256,7 +261,9 @@ func test_auto_pause_config_mandatory_injury_and_configurable_triggers() -> void
 	inj_tuning.set_override("injuries.acute_base_rate_per_min", 0.25)
 	var inj_matchup: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
 	var inj_sim := MatchSimulator.new(MatchConfig.with_tuning(inj_tuning), inj_matchup["home"], inj_matchup["away"], 505)
-	var inj_pb := LiveMatchPlayback.new(inj_sim, ChoreographyBuilder.new(), 9001, null, false, false, injury_only_cfg)
+	var inj_opts := LiveMatchPlayback.PlaybackOptions.new(inj_sim, ChoreographyBuilder.new(), 9001)
+	inj_opts.auto_pause_config = injury_only_cfg
+	var inj_pb := LiveMatchPlayback.new(inj_opts)
 	var inj_trigger: AutoPauseConfig.AutoPauseTrigger = null
 	for _i in range(80):
 		if inj_pb.is_complete:
@@ -273,7 +280,9 @@ func test_auto_pause_config_mandatory_injury_and_configurable_triggers() -> void
 	# 1b. Mandatory injury Auto-Pause also interrupts simulate_quarter() mid-quarter
 	var q_inj_matchup: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
 	var q_inj_sim := MatchSimulator.new(MatchConfig.with_tuning(inj_tuning), q_inj_matchup["home"], q_inj_matchup["away"], 505)
-	var q_inj_pb := LiveMatchPlayback.new(q_inj_sim, ChoreographyBuilder.new(), 9001, null, false, false, injury_only_cfg)
+	var q_inj_opts := LiveMatchPlayback.PlaybackOptions.new(q_inj_sim, ChoreographyBuilder.new(), 9001)
+	q_inj_opts.auto_pause_config = injury_only_cfg
+	var q_inj_pb := LiveMatchPlayback.new(q_inj_opts)
 	var q_inj_res: LiveMatchPlayback.LiveMatchAdvanceResult = q_inj_pb.simulate_quarter()
 	assert_not_null(q_inj_res.auto_pause_trigger, "Mandatory injury Auto-Pause should also interrupt simulate_quarter().")
 	assert_eq(q_inj_res.auto_pause_trigger.reason, AutoPauseConfig.TriggerReason.INJURY)
@@ -290,7 +299,12 @@ func test_auto_pause_config_mandatory_injury_and_configurable_triggers() -> void
 		var matchup: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
 		var sim := MatchSimulator.new(MatchConfig.default_config(), matchup["home"], matchup["away"], seed_val)
 		var cfg := AutoPauseConfig.default_config(FranchiseSide.Side.HOME)
-		var pb := LiveMatchPlayback.new(sim, ChoreographyBuilder.new(), 9001, AutoCoach.new(), true, true, cfg)
+		var opts := LiveMatchPlayback.PlaybackOptions.new(sim, ChoreographyBuilder.new(), 9001)
+		opts.auto_coach = AutoCoach.new()
+		opts.home_auto_coach_enabled = true
+		opts.away_auto_coach_enabled = true
+		opts.auto_pause_config = cfg
+		var pb := LiveMatchPlayback.new(opts)
 		while not pb.is_complete:
 			var adv: LiveMatchPlayback.LiveMatchAdvanceResult = pb.advance(10.0)
 			if adv.auto_pause_trigger != null:
@@ -317,7 +331,12 @@ func test_auto_pause_config_mandatory_injury_and_configurable_triggers() -> void
 	# 3. Verify disabling optional triggers suppresses them
 	var suppressed_matchup: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
 	var suppressed_sim := MatchSimulator.new(MatchConfig.default_config(), suppressed_matchup["home"], suppressed_matchup["away"], 1)
-	var suppressed_pb := LiveMatchPlayback.new(suppressed_sim, ChoreographyBuilder.new(), 9001, AutoCoach.new(), true, true, AutoPauseConfig.injury_only(FranchiseSide.Side.HOME))
+	var suppressed_opts := LiveMatchPlayback.PlaybackOptions.new(suppressed_sim, ChoreographyBuilder.new(), 9001)
+	suppressed_opts.auto_coach = AutoCoach.new()
+	suppressed_opts.home_auto_coach_enabled = true
+	suppressed_opts.away_auto_coach_enabled = true
+	suppressed_opts.auto_pause_config = AutoPauseConfig.injury_only(FranchiseSide.Side.HOME)
+	var suppressed_pb := LiveMatchPlayback.new(suppressed_opts)
 	while not suppressed_pb.is_complete:
 		var adv: LiveMatchPlayback.LiveMatchAdvanceResult = suppressed_pb.advance(10.0)
 		if adv.auto_pause_trigger != null:
@@ -332,7 +351,11 @@ func test_hands_off_live_2d_and_quick_sim_with_auto_coach_are_bit_for_bit_identi
 		var live_sim := MatchSimulator.new(MatchConfig.default_config(), m_live["home"], m_live["away"], seed_val)
 		var quick_sim := MatchSimulator.new(MatchConfig.default_config(), m_quick["home"], m_quick["away"], seed_val)
 
-		var live_pb := LiveMatchPlayback.new(live_sim, ChoreographyBuilder.new(), 9001 + seed_val, AutoCoach.new(), true, true)
+		var live_opts := LiveMatchPlayback.PlaybackOptions.new(live_sim, ChoreographyBuilder.new(), 9001 + seed_val)
+		live_opts.auto_coach = AutoCoach.new()
+		live_opts.home_auto_coach_enabled = true
+		live_opts.away_auto_coach_enabled = true
+		var live_pb := LiveMatchPlayback.new(live_opts)
 		live_pb.set_speed(8.0)
 		while not live_pb.is_complete:
 			live_pb.advance(0.5)
@@ -364,3 +387,66 @@ func test_hands_off_live_2d_and_quick_sim_with_auto_coach_are_bit_for_bit_identi
 				assert_eq(qp.assists, lp.assists)
 				assert_eq(qp.personal_fouls, lp.personal_fouls)
 				assert_eq(qp.seconds_played, lp.seconds_played)
+
+
+func test_state_revision_stays_stable_within_possession_and_bumps_on_state_changes() -> void:
+	var matchup: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
+	var home: Franchise = matchup["home"]
+	var sim := MatchSimulator.new(MatchConfig.default_config(), home, matchup["away"], 606)
+	var playback := LiveMatchPlayback.new(LiveMatchPlayback.PlaybackOptions.new(sim, ChoreographyBuilder.new(), 9001))
+
+	# Start first possession
+	playback.advance(0.05)
+	var rev_in_poss: int = playback.state_revision
+
+	# Subsequent 60 Hz frames inside the same possession must NOT bump state_revision
+	var saw_mid_poss_frame: bool = false
+	for _i in range(10):
+		var step: LiveMatchPlayback.LiveMatchAdvanceResult = playback.advance(0.016)
+		if not step.newly_completed_entries.is_empty():
+			break
+		saw_mid_poss_frame = true
+		if playback.state_revision != rev_in_poss:
+			fail_test("Intra-possession advance() frames must not bump state_revision (got %d, expected %d)." % [playback.state_revision, rev_in_poss])
+			return
+	assert_true(saw_mid_poss_frame)
+
+	# Queuing a mid-possession substitution must bump state_revision so lineup panel updates pending marker
+	var out_id: String = playback.committed_home_lineup.player_ids[0]
+	var bench_in: String = ""
+	for p in home.roster.players:
+		if not playback.committed_home_lineup.contains(p.id):
+			bench_in = p.id
+			break
+	var q_res: LiveMatchPlayback.LiveCoachCommandResult = playback.submit_command(
+		CoachCommand.queue_substitution(FranchiseSide.Side.HOME, out_id, bench_in)
+	)
+	assert_true(q_res.command_result.accepted)
+	var rev_after_queue: int = playback.state_revision
+	assert_gt(rev_after_queue, rev_in_poss, "Accepted queued substitution must bump state_revision.")
+
+	# Calling timeout finishes possession and enters stoppage -> bumps state_revision
+	var to_res: LiveMatchPlayback.LiveCoachCommandResult = playback.submit_command(CoachCommand.call_timeout(FranchiseSide.Side.HOME))
+	assert_true(to_res.command_result.accepted)
+	assert_true(playback.is_at_stoppage)
+	var rev_after_to: int = playback.state_revision
+	assert_gt(rev_after_to, rev_after_queue, "Accepted timeout must bump state_revision.")
+
+	# Leaving stoppage into the next possession bumps state_revision
+	playback.set_paused(false)
+	playback.advance(0.05)
+	assert_false(playback.is_at_stoppage)
+	var rev_after_resume: int = playback.state_revision
+	assert_gt(rev_after_resume, rev_after_to, "Transitioning out of stoppage into a possession must bump state_revision.")
+
+	# Fast-sim quarter bumps state_revision
+	playback.simulate_quarter()
+	assert_gt(playback.state_revision, rev_after_resume, "simulate_quarter must bump state_revision.")
+
+	# Verify start_paused via PlaybackOptions on jump_in
+	var paused_opts := LiveMatchPlayback.PlaybackOptions.new(sim, ChoreographyBuilder.new(), 9001)
+	paused_opts.start_paused = true
+	var paused_pb := LiveMatchPlayback.jump_in(paused_opts)
+	assert_true(paused_pb.is_paused)
+	assert_eq(paused_pb.current_frame.possession_number, sim.current_match.possession_count)
+

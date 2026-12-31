@@ -11,10 +11,6 @@ var is_paused: bool:
 	get:
 		return _playback.is_paused if _playback != null else false
 
-var speed_multiplier: float:
-	get:
-		return _playback.speed_multiplier if _playback != null else 1.0
-
 var is_complete: bool:
 	get:
 		return _playback.is_complete if _playback != null else false
@@ -35,21 +31,9 @@ var committed_home_lineup: Lineup:
 	get:
 		return _playback.committed_home_lineup if _playback != null else null
 
-var committed_away_lineup: Lineup:
-	get:
-		return _playback.committed_away_lineup if _playback != null else null
-
 var play_by_play_count: int:
 	get:
 		return _playback.play_by_play_log.size() if _playback != null else 0
-
-var last_auto_pause_trigger: AutoPauseConfig.AutoPauseTrigger:
-	get:
-		return _playback.last_auto_pause_trigger if _playback != null else null
-
-var hud: LiveMatchHud:
-	get:
-		return _hud
 
 
 func _ready() -> void:
@@ -78,33 +62,31 @@ func advance_playback(delta_seconds: float) -> void:
 	if _playback == null:
 		return
 	var result: LiveMatchPlayback.LiveMatchAdvanceResult = _playback.advance(delta_seconds)
-	_hud.court_view.render_frame(result.frame)
-	_apply_hud_state()
-	if not result.newly_completed_entries.is_empty():
-		_hud.append_play_by_play(result.newly_completed_entries)
+	var snapshot: LiveMatchHud.RenderSnapshot = _build_snapshot(result.frame).with_entries(result.newly_completed_entries)
 	if result.auto_pause_trigger != null:
-		_hud.show_coach_feedback("AUTO-PAUSE: %s" % result.auto_pause_trigger.description, false)
+		snapshot.with_feedback("AUTO-PAUSE: %s" % result.auto_pause_trigger.description, false)
+	_hud.render(snapshot)
 
 
 func toggle_pause() -> void:
 	if _playback == null:
 		return
 	_playback.toggle_pause()
-	_apply_hud_state()
+	_hud.render(_build_snapshot(_playback.current_frame))
 
 
 func set_paused(paused: bool) -> void:
 	if _playback == null:
 		return
 	_playback.set_paused(paused)
-	_apply_hud_state()
+	_hud.render(_build_snapshot(_playback.current_frame))
 
 
 func set_playback_speed(p_speed_multiplier: float) -> void:
 	if _playback == null:
 		return
 	_playback.set_speed(p_speed_multiplier)
-	_apply_hud_state()
+	_hud.render(_build_snapshot(_playback.current_frame))
 
 
 func call_home_timeout() -> CoachCommandResult:
@@ -113,17 +95,15 @@ func call_home_timeout() -> CoachCommandResult:
 	var result: LiveMatchPlayback.LiveCoachCommandResult = _playback.submit_command(
 		CoachCommand.call_timeout(FranchiseSide.Side.HOME)
 	)
-	if not result.newly_completed_entries.is_empty():
-		_hud.append_play_by_play(result.newly_completed_entries)
+	var snapshot: LiveMatchHud.RenderSnapshot = _build_snapshot(result.frame).with_entries(result.newly_completed_entries)
 	if result.command_result.accepted:
-		_hud.show_coach_feedback(
+		snapshot.with_feedback(
 			"TIMEOUT called (%d left) — substitutions apply immediately." % result.frame.scorebug.home_timeouts.remaining,
 			false
 		)
 	else:
-		_hud.show_coach_feedback(result.command_result.rejection_reason, true)
-	_hud.court_view.render_frame(result.frame)
-	_apply_hud_state()
+		snapshot.with_feedback(result.command_result.rejection_reason, true)
+	_hud.render(snapshot)
 	return result.command_result
 
 
@@ -133,16 +113,16 @@ func queue_home_substitution(outgoing_player_id: String, incoming_player_id: Str
 	var result: LiveMatchPlayback.LiveCoachCommandResult = _playback.submit_command(
 		CoachCommand.queue_substitution(FranchiseSide.Side.HOME, outgoing_player_id, incoming_player_id)
 	)
+	var snapshot: LiveMatchHud.RenderSnapshot = _build_snapshot(result.frame)
 	if result.command_result.accepted:
-		_hud.clear_substitution_selection()
-		_hud.show_coach_feedback(
+		snapshot.with_cleared_sub_selection()
+		snapshot.with_feedback(
 			"Substitution completed immediately." if result.command_result.applied_immediately else "Substitution queued for next dead ball or Timeout.",
 			false
 		)
 	else:
-		_hud.show_coach_feedback(result.command_result.rejection_reason, true)
-	_hud.court_view.render_frame(result.frame)
-	_apply_hud_state()
+		snapshot.with_feedback(result.command_result.rejection_reason, true)
+	_hud.render(snapshot)
 	return result.command_result
 
 
@@ -152,11 +132,12 @@ func update_home_gameplan(gameplan: Gameplan) -> CoachCommandResult:
 	var result: LiveMatchPlayback.LiveCoachCommandResult = _playback.submit_command(
 		CoachCommand.update_gameplan(FranchiseSide.Side.HOME, gameplan)
 	)
+	var snapshot: LiveMatchHud.RenderSnapshot = _build_snapshot(result.frame)
 	if result.command_result.accepted:
-		_hud.show_coach_feedback("Gameplan updated for next Possession.", false)
+		snapshot.with_feedback("Gameplan updated for next Possession.", false)
 	else:
-		_hud.show_coach_feedback(result.command_result.rejection_reason, true)
-	_apply_hud_state()
+		snapshot.with_feedback(result.command_result.rejection_reason, true)
+	_hud.render(snapshot)
 	return result.command_result
 
 
@@ -166,11 +147,12 @@ func set_home_auto_subs(enabled: bool) -> CoachCommandResult:
 	var result: LiveMatchPlayback.LiveCoachCommandResult = _playback.submit_command(
 		CoachCommand.set_auto_subs(FranchiseSide.Side.HOME, enabled)
 	)
+	var snapshot: LiveMatchHud.RenderSnapshot = _build_snapshot(result.frame)
 	if result.command_result.accepted:
-		_hud.show_coach_feedback("Auto-Subs %s." % ("ON" if enabled else "OFF"), false)
+		snapshot.with_feedback("Auto-Subs %s." % ("ON" if enabled else "OFF"), false)
 	else:
-		_hud.show_coach_feedback(result.command_result.rejection_reason, true)
-	_apply_hud_state()
+		snapshot.with_feedback(result.command_result.rejection_reason, true)
+	_hud.render(snapshot)
 	return result.command_result
 
 
@@ -185,7 +167,8 @@ func simulate_to_clutch() -> void:
 	if _playback == null:
 		return
 	var result: LiveMatchPlayback.LiveMatchAdvanceResult = _playback.simulate_to_clutch()
-	_apply_fast_sim_result(result, "Match simulated to final." if _playback.is_complete else "Jumped to Clutch (Q4 3:00).")
+	var msg: String = "Match simulated to final." if _playback.is_complete else "Jumped to Clutch (%s)." % LiveMatchPlayback.clutch_window_label()
+	_apply_fast_sim_result(result, msg)
 
 
 func simulate_to_end() -> void:
@@ -196,26 +179,18 @@ func simulate_to_end() -> void:
 
 
 func _apply_fast_sim_result(result: LiveMatchPlayback.LiveMatchAdvanceResult, default_message: String) -> void:
-	if not result.newly_completed_entries.is_empty():
-		_hud.append_play_by_play(result.newly_completed_entries)
+	var snapshot: LiveMatchHud.RenderSnapshot = _build_snapshot(result.frame).with_entries(result.newly_completed_entries)
 	if result.auto_pause_trigger != null:
-		_hud.show_coach_feedback("AUTO-PAUSE: %s" % result.auto_pause_trigger.description, false)
+		snapshot.with_feedback("AUTO-PAUSE: %s" % result.auto_pause_trigger.description, false)
 	else:
-		_hud.show_coach_feedback(default_message, false)
-	_hud.court_view.render_frame(result.frame)
-	_apply_hud_state()
+		snapshot.with_feedback(default_message, false)
+	_hud.render(snapshot)
 
 
 func start_new_seeded_match() -> void:
 	seed_value += 1
 	cosmetic_seed += 1
 	_start_match(seed_value, cosmetic_seed)
-
-
-func get_pending_home_substitutions() -> Array[PendingSubstitution]:
-	if _playback == null:
-		return []
-	return _playback.get_pending_substitutions(FranchiseSide.Side.HOME)
 
 
 func jump_in(
@@ -230,19 +205,15 @@ func jump_in(
 	cosmetic_seed = p_cosmetic_seed
 	var state: MatchState = p_simulator.current_match
 	seed_value = state.seed_value
-	_playback = LiveMatchPlayback.jump_in(
-		p_simulator,
-		ChoreographyBuilder.new(),
-		p_cosmetic_seed,
-		p_auto_coach,
-		p_home_auto_coach,
-		p_away_auto_coach,
-		p_auto_pause_config,
-		p_start_paused
-	)
+	var options := LiveMatchPlayback.PlaybackOptions.new(p_simulator, ChoreographyBuilder.new(), p_cosmetic_seed)
+	options.auto_coach = p_auto_coach
+	options.home_auto_coach_enabled = p_home_auto_coach
+	options.away_auto_coach_enabled = p_away_auto_coach
+	options.auto_pause_config = p_auto_pause_config
+	options.start_paused = p_start_paused
+	_playback = LiveMatchPlayback.jump_in(options)
 	_hud.bind_match(state.home.franchise, state.away.franchise, state.config.foul_out_limit)
-	_hud.court_view.render_frame(_playback.current_frame)
-	_apply_hud_state()
+	_hud.render(_build_snapshot(_playback.current_frame))
 
 
 func _start_match(match_seed: int, match_cosmetic_seed: int) -> void:
@@ -251,31 +222,25 @@ func _start_match(match_seed: int, match_cosmetic_seed: int) -> void:
 	var away: Franchise = matchup["away"]
 	var config := MatchConfig.default_config()
 	var simulator := MatchSimulator.new(config, home, away, match_seed)
-	var choreography_builder := ChoreographyBuilder.new()
-	_playback = LiveMatchPlayback.new(
-		simulator,
-		choreography_builder,
-		match_cosmetic_seed,
-		AutoCoach.new(),
-		false,
-		true,
-		AutoPauseConfig.default_config(FranchiseSide.Side.HOME)
-	)
+	var options := LiveMatchPlayback.PlaybackOptions.new(simulator, ChoreographyBuilder.new(), match_cosmetic_seed)
+	options.auto_coach = AutoCoach.new()
+	options.home_auto_coach_enabled = false
+	options.away_auto_coach_enabled = true
+	options.auto_pause_config = AutoPauseConfig.default_config(FranchiseSide.Side.HOME)
+	_playback = LiveMatchPlayback.new(options)
 
 	_hud.bind_match(home, away, config.foul_out_limit)
-	_hud.court_view.render_frame(_playback.current_frame)
-	_apply_hud_state()
+	_hud.render(_build_snapshot(_playback.current_frame))
 
 
-func _apply_hud_state() -> void:
-	if _playback == null or _hud == null:
-		return
-	_hud.apply_state(
-		_playback.current_frame,
-		_playback.committed_box_score,
-		_playback.committed_home_lineup,
-		_playback.committed_away_lineup,
-		_playback.get_pending_substitutions(FranchiseSide.Side.HOME),
-		_playback.is_at_stoppage,
-		seed_value
-	)
+func _build_snapshot(frame: LiveMatchPlayback.LiveMatchFrame) -> LiveMatchHud.RenderSnapshot:
+	var snapshot := LiveMatchHud.RenderSnapshot.new()
+	snapshot.frame = frame
+	snapshot.box_score = _playback.committed_box_score
+	snapshot.home_lineup = _playback.committed_home_lineup
+	snapshot.away_lineup = _playback.committed_away_lineup
+	snapshot.pending_home_subs = _playback.get_pending_substitutions(FranchiseSide.Side.HOME)
+	snapshot.is_at_stoppage = _playback.is_at_stoppage
+	snapshot.seed_value = seed_value
+	snapshot.state_revision = _playback.state_revision
+	return snapshot

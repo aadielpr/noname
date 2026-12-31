@@ -7,15 +7,18 @@ const COLOR_WOOD_A: Color = Color("#C89B65")
 const COLOR_WOOD_B: Color = Color("#BD8F59")
 const COLOR_APRON: Color = Color("#131823")
 const COLOR_LINE: Color = Color(1.0, 1.0, 1.0, 0.88)
-const COLOR_HOME: Color = Color("#D61F2C")
-const COLOR_AWAY: Color = Color("#2563EB")
-const COLOR_HOME_PAINT: Color = Color(0.839, 0.122, 0.173, 0.72)
-const COLOR_AWAY_PAINT: Color = Color(0.145, 0.388, 0.922, 0.72)
+const DEFAULT_HOME_COLOR: Color = Color("#D61F2C")
+const DEFAULT_AWAY_COLOR: Color = Color("#2563EB")
+const PAINT_ALPHA: float = 0.72
 const COLOR_BALL: Color = Color("#EA6B1D")
 const COLOR_CARRIER_RING: Color = Color("#FBBF24")
 const COLOR_SHADOW: Color = Color(0.0, 0.0, 0.0, 0.34)
 
-var _home_abbreviation: String = "CRM"
+var _home_abbreviation: String = BenchmarkLeagueFactory.EXHIBITION_HOME_ABBR
+var _home_color: Color = DEFAULT_HOME_COLOR
+var _away_color: Color = DEFAULT_AWAY_COLOR
+var _home_paint_color: Color = Color(DEFAULT_HOME_COLOR.r, DEFAULT_HOME_COLOR.g, DEFAULT_HOME_COLOR.b, PAINT_ALPHA)
+var _away_paint_color: Color = Color(DEFAULT_AWAY_COLOR.r, DEFAULT_AWAY_COLOR.g, DEFAULT_AWAY_COLOR.b, PAINT_ALPHA)
 var _current_frame: LiveMatchPlayback.LiveMatchFrame
 
 
@@ -24,8 +27,12 @@ func _ready() -> void:
 	clip_contents = true
 
 
-func initialize(home_abbreviation: String) -> void:
+func initialize(home_abbreviation: String, home_color: Color, away_color: Color) -> void:
 	_home_abbreviation = home_abbreviation.to_upper()
+	_home_color = home_color
+	_away_color = away_color
+	_home_paint_color = Color(home_color.r, home_color.g, home_color.b, PAINT_ALPHA)
+	_away_paint_color = Color(away_color.r, away_color.g, away_color.b, PAINT_ALPHA)
 	queue_redraw()
 
 
@@ -73,8 +80,8 @@ func _draw() -> void:
 	var key_w: float = 19.0 * scale_ft_x
 	var key_h: float = 16.0 * scale_ft_y
 	var key_y: float = center.y - key_h * 0.5
-	draw_rect(Rect2(origin.x, key_y, key_w, key_h), COLOR_AWAY_PAINT)
-	draw_rect(Rect2(origin.x + court_w - key_w, key_y, key_w, key_h), COLOR_HOME_PAINT)
+	draw_rect(Rect2(origin.x, key_y, key_w, key_h), _away_paint_color)
+	draw_rect(Rect2(origin.x + court_w - key_w, key_y, key_w, key_h), _home_paint_color)
 
 	# Center circle & crest
 	var mid_radius: float = 6.0 * scale_ft_y
@@ -136,7 +143,7 @@ func _draw() -> void:
 		draw_circle(pos + Vector2(0.0, token_r * 0.25), token_r * 0.98, COLOR_SHADOW)
 		if player.has_ball:
 			draw_arc(pos, token_r + 3.5, 0.0, TAU, 32, COLOR_CARRIER_RING, 2.8, true)
-		var fill: Color = COLOR_HOME if player.side == FranchiseSide.Side.HOME else COLOR_AWAY
+		var fill: Color = _home_color if player.side == FranchiseSide.Side.HOME else _away_color
 		draw_circle(pos, token_r, fill)
 		draw_arc(pos, token_r, 0.0, TAU, 28, Color.WHITE, 1.8, true)
 		if default_font != null:

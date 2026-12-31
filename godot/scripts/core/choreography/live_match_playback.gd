@@ -21,6 +21,12 @@ const AWAY_TIP_OFF_SLOTS: Array[Vector2] = [
 	Vector2(0.76, 0.62),
 ]
 
+enum _FastSimTarget {
+	QUARTER,
+	CLUTCH,
+	END,
+}
+
 var _simulator: MatchSimulator
 var _choreography_builder: ChoreographyBuilder
 var _cosmetic_seed: int
@@ -29,13 +35,7 @@ var _home_auto_coach_enabled: bool = false
 var _away_auto_coach_enabled: bool = false
 var _home_auto_coach_subs_only: bool = false
 var _away_auto_coach_subs_only: bool = false
-var _auto_pause_config: AutoPauseConfig = null
-var _last_auto_pause_trigger: AutoPauseConfig.AutoPauseTrigger = null
-
-var _opponent_run_points: int = 0
-var _opponent_run_triggered_for_streak: bool = false
-var _foul_trouble_notified_fouls: Dictionary = {}
-var _final_two_minutes_triggered_periods: Dictionary = {}
+var _auto_pause: AutoPauseEvaluator
 
 var _players_by_id: Dictionary = {}
 var _play_by_play_log: Array[PlayByPlayEntry] = []
@@ -44,6 +44,7 @@ var _previous_positions_by_player_id: Dictionary = {}
 var _is_paused: bool = false
 var _speed_multiplier: float = 1.0
 var _is_complete: bool = false
+var _state_revision: int = 0
 
 var _committed_scorebug: LiveScorebugState
 var _committed_box_score: MatchBoxScore
@@ -109,35 +110,29 @@ var play_by_play_log: Array[PlayByPlayEntry]:
 	get:
 		return _play_by_play_log
 
+var state_revision: int:
+	get:
+		return _state_revision
+
 var auto_pause_config: AutoPauseConfig:
 	get:
-		return _auto_pause_config
+		return _auto_pause.config
 
 var last_auto_pause_trigger: AutoPauseConfig.AutoPauseTrigger:
 	get:
-		return _last_auto_pause_trigger
+		return _auto_pause.last_trigger
 
 
-func _init(
-	p_simulator: MatchSimulator,
-	p_choreography_builder: ChoreographyBuilder,
-	p_cosmetic_seed: int,
-	p_auto_coach: AutoCoach = null,
-	p_home_auto_coach_enabled: bool = false,
-	p_away_auto_coach_enabled: bool = false,
-	p_auto_pause_config: AutoPauseConfig = null,
-	p_home_auto_coach_subs_only: bool = false,
-	p_away_auto_coach_subs_only: bool = false
-) -> void:
-	_simulator = p_simulator
-	_choreography_builder = p_choreography_builder
-	_cosmetic_seed = p_cosmetic_seed
-	_auto_coach = p_auto_coach
-	_home_auto_coach_enabled = p_home_auto_coach_enabled
-	_away_auto_coach_enabled = p_away_auto_coach_enabled
-	_home_auto_coach_subs_only = p_home_auto_coach_subs_only
-	_away_auto_coach_subs_only = p_away_auto_coach_subs_only
-	_auto_pause_config = p_auto_pause_config.clone() if p_auto_pause_config != null else null
+func _init(options: PlaybackOptions) -> void:
+	_simulator = options.simulator
+	_choreography_builder = options.choreography_builder
+	_cosmetic_seed = options.cosmetic_seed
+	_auto_coach = options.auto_coach
+	_home_auto_coach_enabled = options.home_auto_coach_enabled
+	_away_auto_coach_enabled = options.away_auto_coach_enabled
+	_home_auto_coach_subs_only = options.home_auto_coach_subs_only
+	_away_auto_coach_subs_only = options.away_auto_coach_subs_only
+	_auto_pause = AutoPauseEvaluator.new(options.auto_pause_config, _simulator.current_match)
 	_players_by_id = _index_players(_simulator.current_match.home.franchise, _simulator.current_match.away.franchise)
 
 	_committed_scorebug = _capture_scorebug(_simulator.current_match)
@@ -145,37 +140,13 @@ func _init(
 	_committed_home_lineup = _simulator.current_match.home.lineup
 	_committed_away_lineup = _simulator.current_match.away.lineup
 	_is_complete = _committed_scorebug.is_complete
-	_seed_foul_trouble_baseline(_simulator.current_match)
+	_is_paused = options.start_paused and not _is_complete
 	_current_frame = _build_initial_frame(_simulator.current_match, _committed_scorebug)
 	_capture_frame_positions(_current_frame)
 
 
-static func jump_in(
-	p_simulator: MatchSimulator,
-	p_choreography_builder: ChoreographyBuilder,
-	p_cosmetic_seed: int,
-	p_auto_coach: AutoCoach = null,
-	p_home_auto_coach_enabled: bool = false,
-	p_away_auto_coach_enabled: bool = false,
-	p_auto_pause_config: AutoPauseConfig = null,
-	p_start_paused: bool = false,
-	p_home_auto_coach_subs_only: bool = false,
-	p_away_auto_coach_subs_only: bool = false
-) -> LiveMatchPlayback:
-	var pb := LiveMatchPlayback.new(
-		p_simulator,
-		p_choreography_builder,
-		p_cosmetic_seed,
-		p_auto_coach,
-		p_home_auto_coach_enabled,
-		p_away_auto_coach_enabled,
-		p_auto_pause_config,
-		p_home_auto_coach_subs_only,
-		p_away_auto_coach_subs_only
-	)
-	if p_start_paused and not pb.is_complete:
-		pb.set_paused(true)
-	return pb
+static func jump_in(options: PlaybackOptions) -> LiveMatchPlayback:
+	return LiveMatchPlayback.new(options)
 
 
 func set_auto_coach(
@@ -193,8 +164,7 @@ func set_auto_coach(
 
 
 func set_auto_pause_config(p_config: AutoPauseConfig) -> void:
-	_auto_pause_config = p_config.clone() if p_config != null else null
-	_seed_foul_trouble_baseline(_simulator.current_match)
+	_auto_pause.set_config(p_config, _simulator.current_match)
 
 
 func get_pending_substitutions(side: FranchiseSide.Side) -> Array[PendingSubstitution]:
@@ -233,10 +203,10 @@ func submit_command(command: CoachCommand) -> LiveCoachCommandResult:
 	if command.type == CoachCommand.Type.CALL_TIMEOUT:
 		if _active_possession != null and _active_choreography != null:
 			var final_beat: ChoreographyBeat = _active_choreography.beats[_active_choreography.beats.size() - 1]
+			# NOTE: Intentionally skips AutoCoach post-possession step on CALL_TIMEOUT to preserve
+			# existing behavior (asymmetric with advance() and fast-sim, which pass run_auto_coach = true).
 			newly_completed.append(_complete_active_possession(final_beat, false))
-		if _auto_pause_config != null and command.side == _auto_pause_config.watched_side:
-			_opponent_run_points = 0
-			_opponent_run_triggered_for_streak = false
+		_auto_pause.reset_opponent_run_for_timeout(command.side)
 		_is_paused = true
 		_sync_committed_state_from_simulator()
 		_commit_frame_with_synced_lineups(_committed_scorebug, _current_frame.beat_progress)
@@ -248,18 +218,32 @@ func submit_command(command: CoachCommand) -> LiveCoachCommandResult:
 	elif (command.type == CoachCommand.Type.UPDATE_GAMEPLAN or command.type == CoachCommand.Type.SET_AUTO_SUBS) \
 		and _active_possession == null:
 		_sync_committed_state_from_simulator()
+	elif command.type == CoachCommand.Type.QUEUE_SUBSTITUTION:
+		_state_revision += 1
 
 	return LiveCoachCommandResult.new(cmd_result, _current_frame, newly_completed)
 
 
 func simulate_quarter() -> LiveMatchAdvanceResult:
+	return _run_fast_sim(_FastSimTarget.QUARTER, true)
+
+
+func simulate_to_clutch() -> LiveMatchAdvanceResult:
+	return _run_fast_sim(_FastSimTarget.CLUTCH, true)
+
+
+func simulate_to_end() -> LiveMatchAdvanceResult:
+	return _run_fast_sim(_FastSimTarget.END, false)
+
+
+func _run_fast_sim(target: _FastSimTarget, pause_on_injury: bool) -> LiveMatchAdvanceResult:
 	if _is_complete:
 		return LiveMatchAdvanceResult.new(_current_frame, [])
 
 	var newly_completed: Array[PlayByPlayEntry] = []
 	var last_possession: PossessionResult = null
 	var target_period: int = _active_possession.period_before if _active_possession != null else _simulator.current_match.period
-	var reached_period_end: bool = false
+	var reached_target: bool = false
 	var injury_trigger: AutoPauseConfig.AutoPauseTrigger = null
 
 	if _active_possession != null and _active_choreography != null:
@@ -267,75 +251,34 @@ func simulate_quarter() -> LiveMatchAdvanceResult:
 		last_possession = _active_possession
 		var was_period_end: bool = _active_possession.period_ended
 		newly_completed.append(_complete_active_possession(final_beat))
-		injury_trigger = _check_mandatory_injury_pause(last_possession)
-		if injury_trigger != null or was_period_end or _simulator.current_match.is_complete:
-			reached_period_end = true
+		if pause_on_injury:
+			injury_trigger = _auto_pause.check_mandatory_injury(last_possession, _simulator.current_match)
+		if injury_trigger != null or (target == _FastSimTarget.QUARTER and was_period_end):
+			reached_target = true
 
-	while not reached_period_end and not _simulator.current_match.is_complete and _simulator.current_match.period == target_period:
+	while not reached_target and not _simulator.current_match.is_complete:
+		if target == _FastSimTarget.QUARTER and _simulator.current_match.period != target_period:
+			break
+		if target == _FastSimTarget.CLUTCH and _is_in_clutch_window(_simulator.current_match):
+			break
 		var possession: PossessionResult = _step_fast_sim_possession(newly_completed)
 		last_possession = possession
-		injury_trigger = _check_mandatory_injury_pause(possession)
-		if injury_trigger != null or possession.period_ended:
-			reached_period_end = true
+		if pause_on_injury:
+			injury_trigger = _auto_pause.check_mandatory_injury(possession, _simulator.current_match)
+			if injury_trigger != null:
+				reached_target = true
+		if target == _FastSimTarget.QUARTER and possession.period_ended:
+			reached_target = true
 
 	_sync_committed_state_from_simulator()
-	_seed_foul_trouble_baseline(_simulator.current_match)
+	if pause_on_injury:
+		_auto_pause.seed_foul_trouble_baseline(_simulator.current_match)
+		if injury_trigger != null:
+			_auto_pause.record_trigger(injury_trigger)
 	_is_complete = _simulator.current_match.is_complete
 	_is_paused = not _is_complete
-	if injury_trigger != null:
-		_last_auto_pause_trigger = injury_trigger
 	_finalize_fast_sim_frame(last_possession)
 	return LiveMatchAdvanceResult.new(_current_frame, newly_completed, injury_trigger)
-
-
-func simulate_to_clutch() -> LiveMatchAdvanceResult:
-	if _is_complete:
-		return LiveMatchAdvanceResult.new(_current_frame, [])
-
-	var newly_completed: Array[PlayByPlayEntry] = []
-	var last_possession: PossessionResult = null
-	var injury_trigger: AutoPauseConfig.AutoPauseTrigger = null
-
-	if _active_possession != null and _active_choreography != null:
-		var final_beat: ChoreographyBeat = _active_choreography.beats[_active_choreography.beats.size() - 1]
-		last_possession = _active_possession
-		newly_completed.append(_complete_active_possession(final_beat))
-		injury_trigger = _check_mandatory_injury_pause(last_possession)
-
-	while injury_trigger == null and not _simulator.current_match.is_complete and not _is_in_clutch_window(_simulator.current_match):
-		last_possession = _step_fast_sim_possession(newly_completed)
-		injury_trigger = _check_mandatory_injury_pause(last_possession)
-
-	_sync_committed_state_from_simulator()
-	_seed_foul_trouble_baseline(_simulator.current_match)
-	_is_complete = _simulator.current_match.is_complete
-	_is_paused = not _is_complete
-	if injury_trigger != null:
-		_last_auto_pause_trigger = injury_trigger
-	_finalize_fast_sim_frame(last_possession)
-	return LiveMatchAdvanceResult.new(_current_frame, newly_completed, injury_trigger)
-
-
-func simulate_to_end() -> LiveMatchAdvanceResult:
-	if _is_complete:
-		return LiveMatchAdvanceResult.new(_current_frame, [])
-
-	var newly_completed: Array[PlayByPlayEntry] = []
-	var last_possession: PossessionResult = null
-
-	if _active_possession != null and _active_choreography != null:
-		var final_beat: ChoreographyBeat = _active_choreography.beats[_active_choreography.beats.size() - 1]
-		last_possession = _active_possession
-		newly_completed.append(_complete_active_possession(final_beat))
-
-	while not _simulator.current_match.is_complete:
-		last_possession = _step_fast_sim_possession(newly_completed)
-
-	_sync_committed_state_from_simulator()
-	_is_complete = true
-	_is_paused = false
-	_finalize_fast_sim_frame(last_possession)
-	return LiveMatchAdvanceResult.new(_current_frame, newly_completed)
 
 
 func advance(delta_seconds: float) -> LiveMatchAdvanceResult:
@@ -356,6 +299,7 @@ func advance(delta_seconds: float) -> LiveMatchAdvanceResult:
 			if _simulator.current_match.is_complete:
 				_committed_scorebug = _capture_scorebug(_simulator.current_match)
 				_is_complete = true
+				_state_revision += 1
 				break
 			_start_next_possession()
 
@@ -373,10 +317,9 @@ func advance(delta_seconds: float) -> LiveMatchAdvanceResult:
 			if _active_beat_index >= beats.size():
 				var completed_possession: PossessionResult = _active_possession
 				newly_completed.append(_complete_active_possession(beat))
-				var pause_trigger: AutoPauseConfig.AutoPauseTrigger = _evaluate_auto_pause(completed_possession)
+				var pause_trigger: AutoPauseConfig.AutoPauseTrigger = _auto_pause.evaluate(completed_possession, _simulator.current_match)
 				if pause_trigger != null:
 					triggered_pause = pause_trigger
-					_last_auto_pause_trigger = pause_trigger
 					_is_paused = true
 					_current_frame = _with_playback_flags(_current_frame)
 					break
@@ -410,7 +353,7 @@ func advance(delta_seconds: float) -> LiveMatchAdvanceResult:
 func _step_fast_sim_possession(newly_completed: Array[PlayByPlayEntry]) -> PossessionResult:
 	var possession: PossessionResult = _simulator.step_possession()
 	_run_post_possession_auto_coach(possession)
-	_update_auto_pause_tracking(possession)
+	_auto_pause.record_possession(possession)
 	var entry: PlayByPlayEntry = _create_pbp_entry(possession, _simulator.current_match)
 	_play_by_play_log.append(entry)
 	newly_completed.append(entry)
@@ -457,150 +400,13 @@ func _run_post_possession_auto_coach(possession: PossessionResult) -> void:
 			_auto_coach.step_side(_simulator, FranchiseSide.Side.AWAY, possession, _away_auto_coach_subs_only)
 
 
-func _seed_foul_trouble_baseline(match_state: MatchState) -> void:
-	_foul_trouble_notified_fouls.clear()
-	if _auto_pause_config == null or match_state == null:
-		return
-	var side: FranchiseSide.Side = _auto_pause_config.watched_side
-	var franchise_box: FranchiseBoxScore = match_state.get_box_score(side)
-	for pbox in franchise_box.players:
-		if pbox.personal_fouls > 0:
-			_foul_trouble_notified_fouls[pbox.player_id] = pbox.personal_fouls
+static func format_clock(seconds: int) -> String:
+	var clamped: int = maxi(0, seconds)
+	return "%d:%02d" % [int(clamped / 60.0), clamped % 60]
 
 
-func _update_auto_pause_tracking(possession: PossessionResult) -> void:
-	if _auto_pause_config == null or possession == null:
-		return
-	var watched: FranchiseSide.Side = _auto_pause_config.watched_side
-	if possession.points_scored > 0:
-		if possession.offense_side != watched:
-			_opponent_run_points += possession.points_scored
-		else:
-			_opponent_run_points = 0
-			_opponent_run_triggered_for_streak = false
-	if possession.period_ended:
-		_opponent_run_points = 0
-		_opponent_run_triggered_for_streak = false
-
-
-func _check_mandatory_injury_pause(possession: PossessionResult) -> AutoPauseConfig.AutoPauseTrigger:
-	if _auto_pause_config == null or possession == null:
-		return null
-	var match_state: MatchState = _simulator.current_match
-	if match_state.is_complete:
-		return null
-	if _auto_pause_config.pause_on_injury and possession.injury_occurred and possession.injury_event != null:
-		var ev: InjuryEvent = possession.injury_event
-		return AutoPauseConfig.AutoPauseTrigger.new(
-			AutoPauseConfig.TriggerReason.INJURY,
-			ev.side,
-			possession.possession_number,
-			ev.period,
-			ev.clock_seconds_remaining,
-			"In-Match injury (%s)." % InjuryEvent.severity_label(ev.severity),
-			ev.player_id,
-			_opponent_run_points,
-			absi(match_state.box_score.home.points - match_state.box_score.away.points)
-		)
-	return null
-
-
-func _evaluate_auto_pause(possession: PossessionResult) -> AutoPauseConfig.AutoPauseTrigger:
-	if _auto_pause_config == null or possession == null:
-		return null
-	_update_auto_pause_tracking(possession)
-
-	var match_state: MatchState = _simulator.current_match
-	if match_state.is_complete:
-		return null
-
-	var watched: FranchiseSide.Side = _auto_pause_config.watched_side
-
-	# 1. Mandatory: In-Match Injury (always enforced when AutoPauseConfig is active)
-	var injury_trigger: AutoPauseConfig.AutoPauseTrigger = _check_mandatory_injury_pause(possession)
-	if injury_trigger != null:
-		return injury_trigger
-
-	# 2. Configurable: Foul Trouble on watched side
-	if _auto_pause_config.pause_on_foul_trouble:
-		var ft_player_id: String = _find_new_foul_trouble_player(match_state, watched)
-		if not ft_player_id.is_empty():
-			return AutoPauseConfig.AutoPauseTrigger.new(
-				AutoPauseConfig.TriggerReason.FOUL_TROUBLE,
-				watched,
-				possession.possession_number,
-				match_state.period,
-				match_state.clock_seconds_remaining,
-				"Foul trouble alert.",
-				ft_player_id,
-				_opponent_run_points,
-				absi(match_state.box_score.home.points - match_state.box_score.away.points)
-			)
-
-	# 3. Configurable: Opponent scoring run (default 8-0)
-	if _auto_pause_config.pause_on_opponent_run \
-		and _opponent_run_points >= _auto_pause_config.opponent_run_threshold \
-		and not _opponent_run_triggered_for_streak:
-		_opponent_run_triggered_for_streak = true
-		return AutoPauseConfig.AutoPauseTrigger.new(
-			AutoPauseConfig.TriggerReason.OPPONENT_RUN,
-			watched,
-			possession.possession_number,
-			match_state.period,
-			match_state.clock_seconds_remaining,
-			"Opponent %d-0 scoring run." % _opponent_run_points,
-			"",
-			_opponent_run_points,
-			absi(match_state.box_score.home.points - match_state.box_score.away.points)
-		)
-
-	# 4. Configurable: Entering Final 2:00 within 6 points
-	if _auto_pause_config.pause_on_final_two_minutes_close \
-		and match_state.period >= match_state.config.regulation_periods \
-		and match_state.clock_seconds_remaining <= _auto_pause_config.final_two_minutes_clock_seconds \
-		and not _final_two_minutes_triggered_periods.has(match_state.period):
-		var margin: int = absi(match_state.box_score.home.points - match_state.box_score.away.points)
-		if margin <= _auto_pause_config.final_two_minutes_max_margin:
-			_final_two_minutes_triggered_periods[match_state.period] = true
-			return AutoPauseConfig.AutoPauseTrigger.new(
-				AutoPauseConfig.TriggerReason.FINAL_TWO_MINUTES_CLOSE,
-				watched,
-				possession.possession_number,
-				match_state.period,
-				match_state.clock_seconds_remaining,
-				"Final 2:00 within %d points." % margin,
-				"",
-				_opponent_run_points,
-				margin
-			)
-
-	return null
-
-
-func _find_new_foul_trouble_player(match_state: MatchState, side: FranchiseSide.Side) -> String:
-	var side_state: MatchSideState = match_state.get_side(side)
-	var franchise: Franchise = side_state.franchise
-	var rotation: Rotation = side_state.rotation
-	if rotation == null:
-		rotation = Rotation.auto_generate(franchise.roster, franchise.starting_lineup)
-	var franchise_box: FranchiseBoxScore = match_state.get_box_score(side)
-
-	for pbox in franchise_box.players:
-		var prev_notified: int = int(_foul_trouble_notified_fouls.get(pbox.player_id, 0))
-		if pbox.personal_fouls <= prev_notified:
-			continue
-		var is_star: bool = rotation.starting_lineup.contains(pbox.player_id) or rotation.get_target_minutes(pbox.player_id) >= 28
-		if AutoCoach.is_in_foul_trouble(
-			pbox.personal_fouls,
-			match_state.period,
-			match_state.config.regulation_periods,
-			match_state.clock_seconds_remaining,
-			rotation.foul_trouble_preset,
-			is_star
-		):
-			_foul_trouble_notified_fouls[pbox.player_id] = pbox.personal_fouls
-			return pbox.player_id
-	return ""
+static func clutch_window_label() -> String:
+	return "Q4 %s" % format_clock(CLUTCH_CLOCK_SECONDS)
 
 
 static func _is_in_clutch_window(match_state: MatchState) -> bool:
@@ -615,6 +421,7 @@ static func _is_in_clutch_window(match_state: MatchState) -> bool:
 
 
 func _start_next_possession() -> void:
+	var was_at_stoppage: bool = is_at_stoppage
 	_capture_frame_positions(_current_frame)
 	_pre_possession_scorebug = _capture_scorebug(_simulator.current_match)
 	_active_possession = _simulator.step_possession()
@@ -623,6 +430,8 @@ func _start_next_possession() -> void:
 	_active_beat_index = 0
 	_beat_elapsed_seconds = 0.0
 	_possession_elapsed_seconds = 0.0
+	if was_at_stoppage != is_at_stoppage:
+		_state_revision += 1
 
 	var total: float = 0.0
 	for beat in _active_choreography.beats:
@@ -838,6 +647,7 @@ func _sync_committed_state_from_simulator() -> void:
 	_committed_home_lineup = match_state.home.lineup
 	_committed_away_lineup = match_state.away.lineup
 	_is_complete = match_state.is_complete
+	_state_revision += 1
 
 
 func _sync_players_to_lineups(
@@ -977,7 +787,7 @@ class LiveScorebugState extends RefCounted:
 
 	var clock_text: String:
 		get:
-			return "%d:%02d" % [int(clock_seconds_remaining / 60.0), clock_seconds_remaining % 60]
+			return LiveMatchPlayback.format_clock(clock_seconds_remaining)
 
 	var shot_clock_text: String:
 		get:
@@ -1132,6 +942,208 @@ class LiveMatchAdvanceResult extends RefCounted:
 		frame = p_frame
 		newly_completed_entries = p_entries.duplicate()
 		auto_pause_trigger = p_auto_pause_trigger
+
+
+class PlaybackOptions extends RefCounted:
+	var simulator: MatchSimulator
+	var choreography_builder: ChoreographyBuilder
+	var cosmetic_seed: int
+	var auto_coach: AutoCoach = null
+	var home_auto_coach_enabled: bool = false
+	var away_auto_coach_enabled: bool = false
+	var auto_pause_config: AutoPauseConfig = null
+	var home_auto_coach_subs_only: bool = false
+	var away_auto_coach_subs_only: bool = false
+	var start_paused: bool = false
+
+	func _init(
+		p_simulator: MatchSimulator,
+		p_choreography_builder: ChoreographyBuilder = null,
+		p_cosmetic_seed: int = 0
+	) -> void:
+		simulator = p_simulator
+		choreography_builder = p_choreography_builder if p_choreography_builder != null else ChoreographyBuilder.new()
+		cosmetic_seed = p_cosmetic_seed
+
+
+class AutoPauseEvaluator extends RefCounted:
+	var _config: AutoPauseConfig = null
+	var _last_trigger: AutoPauseConfig.AutoPauseTrigger = null
+	var _opponent_run_points: int = 0
+	var _opponent_run_triggered_for_streak: bool = false
+	var _foul_trouble_notified_fouls: Dictionary = {}
+	var _final_two_minutes_triggered_periods: Dictionary = {}
+
+	var config: AutoPauseConfig:
+		get:
+			return _config
+
+	var last_trigger: AutoPauseConfig.AutoPauseTrigger:
+		get:
+			return _last_trigger
+
+	func _init(p_config: AutoPauseConfig, match_state: MatchState) -> void:
+		set_config(p_config, match_state)
+
+	func set_config(p_config: AutoPauseConfig, match_state: MatchState) -> void:
+		_config = p_config.clone() if p_config != null else null
+		seed_foul_trouble_baseline(match_state)
+
+	func record_trigger(trigger: AutoPauseConfig.AutoPauseTrigger) -> void:
+		_last_trigger = trigger
+
+	func seed_foul_trouble_baseline(match_state: MatchState) -> void:
+		_foul_trouble_notified_fouls.clear()
+		if _config == null or match_state == null:
+			return
+		var side: FranchiseSide.Side = _config.watched_side
+		var franchise_box: FranchiseBoxScore = match_state.get_box_score(side)
+		for pbox in franchise_box.players:
+			if pbox.personal_fouls > 0:
+				_foul_trouble_notified_fouls[pbox.player_id] = pbox.personal_fouls
+
+	func reset_opponent_run_for_timeout(side: FranchiseSide.Side) -> void:
+		if _config != null and side == _config.watched_side:
+			_opponent_run_points = 0
+			_opponent_run_triggered_for_streak = false
+
+	func record_possession(possession: PossessionResult) -> void:
+		if _config == null or possession == null:
+			return
+		var watched: FranchiseSide.Side = _config.watched_side
+		if possession.points_scored > 0:
+			if possession.offense_side != watched:
+				_opponent_run_points += possession.points_scored
+			else:
+				_opponent_run_points = 0
+				_opponent_run_triggered_for_streak = false
+		if possession.period_ended:
+			_opponent_run_points = 0
+			_opponent_run_triggered_for_streak = false
+
+	func _score_margin(match_state: MatchState) -> int:
+		return absi(match_state.box_score.home.points - match_state.box_score.away.points)
+
+	func _make_trigger(
+		reason: AutoPauseConfig.TriggerReason,
+		side: FranchiseSide.Side,
+		possession: PossessionResult,
+		period: int,
+		clock_seconds: int,
+		description: String,
+		player_id: String,
+		margin: int
+	) -> AutoPauseConfig.AutoPauseTrigger:
+		return AutoPauseConfig.AutoPauseTrigger.new(
+			reason, side, possession.possession_number, period, clock_seconds,
+			description, player_id, _opponent_run_points, margin
+		)
+
+	func check_mandatory_injury(possession: PossessionResult, match_state: MatchState) -> AutoPauseConfig.AutoPauseTrigger:
+		if _config == null or possession == null or match_state == null or match_state.is_complete:
+			return null
+		if _config.pause_on_injury and possession.injury_occurred and possession.injury_event != null:
+			var ev: InjuryEvent = possession.injury_event
+			return _make_trigger(
+				AutoPauseConfig.TriggerReason.INJURY,
+				ev.side,
+				possession,
+				ev.period,
+				ev.clock_seconds_remaining,
+				"In-Match injury (%s)." % InjuryEvent.severity_label(ev.severity),
+				ev.player_id,
+				_score_margin(match_state)
+			)
+		return null
+
+	func evaluate(possession: PossessionResult, match_state: MatchState) -> AutoPauseConfig.AutoPauseTrigger:
+		if _config == null or possession == null:
+			return null
+		record_possession(possession)
+		if match_state == null or match_state.is_complete:
+			return null
+
+		var watched: FranchiseSide.Side = _config.watched_side
+		var margin: int = _score_margin(match_state)
+		var trigger: AutoPauseConfig.AutoPauseTrigger = null
+
+		# 1. Mandatory: In-Match Injury (always enforced when AutoPauseConfig is active)
+		trigger = check_mandatory_injury(possession, match_state)
+		# 2. Configurable: Foul Trouble on watched side
+		if trigger == null and _config.pause_on_foul_trouble:
+			var ft_player_id: String = _find_new_foul_trouble_player(match_state, watched)
+			if not ft_player_id.is_empty():
+				trigger = _make_trigger(
+					AutoPauseConfig.TriggerReason.FOUL_TROUBLE,
+					watched,
+					possession,
+					match_state.period,
+					match_state.clock_seconds_remaining,
+					"Foul trouble alert.",
+					ft_player_id,
+					margin
+				)
+		# 3. Configurable: Opponent scoring run (default 8-0)
+		if trigger == null and _config.pause_on_opponent_run \
+			and _opponent_run_points >= _config.opponent_run_threshold \
+			and not _opponent_run_triggered_for_streak:
+			_opponent_run_triggered_for_streak = true
+			trigger = _make_trigger(
+				AutoPauseConfig.TriggerReason.OPPONENT_RUN,
+				watched,
+				possession,
+				match_state.period,
+				match_state.clock_seconds_remaining,
+				"Opponent %d-0 scoring run." % _opponent_run_points,
+				"",
+				margin
+			)
+		# 4. Configurable: Entering Final 2:00 within 6 points
+		if trigger == null and _config.pause_on_final_two_minutes_close \
+			and match_state.period >= match_state.config.regulation_periods \
+			and match_state.clock_seconds_remaining <= _config.final_two_minutes_clock_seconds \
+			and not _final_two_minutes_triggered_periods.has(match_state.period) \
+			and margin <= _config.final_two_minutes_max_margin:
+			_final_two_minutes_triggered_periods[match_state.period] = true
+			trigger = _make_trigger(
+				AutoPauseConfig.TriggerReason.FINAL_TWO_MINUTES_CLOSE,
+				watched,
+				possession,
+				match_state.period,
+				match_state.clock_seconds_remaining,
+				"Final 2:00 within %d points." % margin,
+				"",
+				margin
+			)
+
+		if trigger != null:
+			_last_trigger = trigger
+		return trigger
+
+	func _find_new_foul_trouble_player(match_state: MatchState, side: FranchiseSide.Side) -> String:
+		var side_state: MatchSideState = match_state.get_side(side)
+		var franchise: Franchise = side_state.franchise
+		var rotation: Rotation = side_state.rotation
+		if rotation == null:
+			rotation = Rotation.auto_generate(franchise.roster, franchise.starting_lineup)
+		var franchise_box: FranchiseBoxScore = match_state.get_box_score(side)
+
+		for pbox in franchise_box.players:
+			var prev_notified: int = int(_foul_trouble_notified_fouls.get(pbox.player_id, 0))
+			if pbox.personal_fouls <= prev_notified:
+				continue
+			var is_star: bool = rotation.starting_lineup.contains(pbox.player_id) or rotation.get_target_minutes(pbox.player_id) >= 28
+			if AutoCoach.is_in_foul_trouble(
+				pbox.personal_fouls,
+				match_state.period,
+				match_state.config.regulation_periods,
+				match_state.clock_seconds_remaining,
+				rotation.foul_trouble_preset,
+				is_star
+			):
+				_foul_trouble_notified_fouls[pbox.player_id] = pbox.personal_fouls
+				return pbox.player_id
+		return ""
 
 
 class LiveCoachCommandResult extends RefCounted:

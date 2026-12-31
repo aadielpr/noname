@@ -4,7 +4,6 @@ extends RefCounted
 const TAB_PBP: String = "pbp"
 const TAB_BOX_SCORE: String = "boxscore"
 const TAB_LINEUP: String = "lineup"
-const SPEED_OPTIONS: Array[float] = [1.0, 2.0, 4.0, 8.0]
 const BEAT_NAMES: Array[String] = ["INBOUND", "ADVANCE", "SET", "PASS", "ACTION", "RESOLVE"]
 
 const COL_BG: Color = Color("#080A0F")
@@ -13,8 +12,8 @@ const COL_HEADER: Color = Color("#07090E")
 const COL_BORDER: Color = Color("#252D3F")
 const COL_AWAY_BG: Color = Color("#0D1629")
 const COL_HOME_BG: Color = Color("#1C1216")
-const COL_CRIMSON: Color = Color("#D61F2C")
-const COL_ROYAL: Color = Color("#2563EB")
+const COL_HOME: Color = Court2D.DEFAULT_HOME_COLOR
+const COL_AWAY: Color = Court2D.DEFAULT_AWAY_COLOR
 const COL_GOLD: Color = Color("#FBBF24")
 const COL_TEXT: Color = Color("#F8FAFC")
 const COL_MUTED: Color = Color("#94A3B8")
@@ -29,7 +28,7 @@ signal sim_to_end_requested
 signal new_seeded_match_requested
 
 var root_container: VBoxContainer
-var court_view: Court2D
+var _court_view: Court2D
 
 var _away_badge_lbl: Label
 var _away_name_lbl: Label
@@ -91,18 +90,49 @@ var _lineup_bench_list: VBoxContainer
 var _home_lineup_btns: Dictionary = {}
 var _home_players_by_id: Dictionary = {}
 
-var _home_abbr: String = "CRM"
-var _away_abbr: String = "RYL"
-var _home_name: String = "CRIMSON HAWKS"
-var _away_name: String = "ROYAL HARBOR"
+var _home_abbr: String = BenchmarkLeagueFactory.EXHIBITION_HOME_ABBR
+var _away_abbr: String = BenchmarkLeagueFactory.EXHIBITION_AWAY_ABBR
+var _home_name: String = BenchmarkLeagueFactory.EXHIBITION_HOME_NAME.to_upper()
+var _away_name: String = BenchmarkLeagueFactory.EXHIBITION_AWAY_NAME.to_upper()
 var _active_tab: String = TAB_PBP
 var _selected_outgoing_id: String = ""
 var _selected_incoming_id: String = ""
 var _foul_out_limit: int = 6
 var _pbp_count: int = 0
 var _is_complete: bool = false
+var _last_rendered_revision: int = -1
 var _on_court_lookup: Dictionary = {}
 var _fouled_out_lookup: Dictionary = {}
+
+
+class RenderSnapshot extends RefCounted:
+	var frame: LiveMatchPlayback.LiveMatchFrame
+	var box_score: MatchBoxScore
+	var home_lineup: Lineup
+	var away_lineup: Lineup
+	var pending_home_subs: Array[PendingSubstitution] = []
+	var is_at_stoppage: bool = false
+	var seed_value: int = 0
+	var state_revision: int = 0
+	var newly_completed_entries: Array[LiveMatchPlayback.PlayByPlayEntry] = []
+	var has_feedback: bool = false
+	var feedback_message: String = ""
+	var feedback_is_error: bool = false
+	var clear_sub_selection: bool = false
+
+	func with_feedback(message: String, is_error: bool = false) -> RenderSnapshot:
+		has_feedback = true
+		feedback_message = message
+		feedback_is_error = is_error
+		return self
+
+	func with_entries(entries: Array[LiveMatchPlayback.PlayByPlayEntry]) -> RenderSnapshot:
+		newly_completed_entries = entries
+		return self
+
+	func with_cleared_sub_selection() -> RenderSnapshot:
+		clear_sub_selection = true
+		return self
 
 
 func build_ui(parent: Control) -> void:
@@ -134,6 +164,7 @@ func bind_match(home: Franchise, away: Franchise, foul_out_limit: int) -> void:
 	_selected_outgoing_id = ""
 	_selected_incoming_id = ""
 	_is_complete = false
+	_last_rendered_revision = -1
 
 	_away_badge_lbl.text = _away_abbr
 	_away_name_lbl.text = _away_name
@@ -152,20 +183,26 @@ func bind_match(home: Franchise, away: Franchise, foul_out_limit: int) -> void:
 	_rebuild_box_table(home, true)
 	_rebuild_box_table(away, false)
 	_rebuild_home_lineup_rows(home)
-	show_coach_feedback("", false)
+	_show_coach_feedback("", false)
 	_final_card.visible = false
-	court_view.initialize(_home_abbr)
+	_court_view.initialize(_home_abbr, COL_HOME, COL_AWAY)
 
 
-func apply_state(
-	frame: LiveMatchPlayback.LiveMatchFrame,
-	box_score: MatchBoxScore,
-	home_lineup: Lineup,
-	away_lineup: Lineup,
-	pending_home_subs: Array[PendingSubstitution],
-	is_at_stoppage: bool,
-	seed_value: int
-) -> void:
+func render(snapshot: RenderSnapshot) -> void:
+	if snapshot == null or snapshot.frame == null:
+		return
+	if snapshot.clear_sub_selection:
+		_clear_substitution_selection()
+	_court_view.render_frame(snapshot.frame)
+	_apply_frame_and_state(snapshot)
+	if not snapshot.newly_completed_entries.is_empty():
+		_append_play_by_play(snapshot.newly_completed_entries)
+	if snapshot.has_feedback:
+		_show_coach_feedback(snapshot.feedback_message, snapshot.feedback_is_error)
+
+
+func _apply_frame_and_state(snapshot: RenderSnapshot) -> void:
+	var frame: LiveMatchPlayback.LiveMatchFrame = snapshot.frame
 	var sb: LiveMatchPlayback.LiveScorebugState = frame.scorebug
 	_is_complete = sb.is_complete
 
@@ -192,16 +229,16 @@ func apply_state(
 		_set_pill_color(_status_pill, COL_GOLD, Color("#090B10"))
 	else:
 		_status_pill.text = "LIVE"
-		_set_pill_color(_status_pill, COL_CRIMSON, Color.WHITE)
+		_set_pill_color(_status_pill, COL_HOME, Color.WHITE)
 
 	for i in range(_beat_labels.size()):
 		var lbl: Label = _beat_labels[i]
 		if frame.possession_number == 0:
 			_set_label_box(lbl, Color("#121723"), COL_MUTED, COL_BORDER)
 		elif sb.is_complete or i < frame.beat_index:
-			_set_label_box(lbl, Color("#17253D"), Color("#BFDBFE"), COL_ROYAL)
+			_set_label_box(lbl, Color("#17253D"), Color("#BFDBFE"), COL_AWAY)
 		elif i == frame.beat_index:
-			_set_label_box(lbl, COL_CRIMSON, Color.WHITE, Color("#FF737E"))
+			_set_label_box(lbl, COL_HOME, Color.WHITE, Color("#FF737E"))
 		else:
 			_set_label_box(lbl, Color("#121723"), COL_MUTED, COL_BORDER)
 
@@ -213,13 +250,15 @@ func apply_state(
 	_sim_clutch_btn.disabled = sb.is_complete
 	_sim_end_btn.disabled = sb.is_complete
 
-	for i in range(SPEED_OPTIONS.size()):
-		var active: bool = is_equal_approx(frame.speed_multiplier, SPEED_OPTIONS[i])
-		_style_button(_speed_buttons[i], COL_ROYAL if active else Color("#161D2B"), Color.WHITE if active else COL_MUTED)
+	for i in range(LiveMatchPlayback.SUPPORTED_SPEEDS.size()):
+		var active: bool = is_equal_approx(frame.speed_multiplier, LiveMatchPlayback.SUPPORTED_SPEEDS[i])
+		_style_button(_speed_buttons[i], COL_AWAY if active else Color("#161D2B"), Color.WHITE if active else COL_MUTED)
 
-	_update_box_table(box_score.home, home_lineup, true)
-	_update_box_table(box_score.away, away_lineup, false)
-	_update_lineup_panel(box_score.home, home_lineup, pending_home_subs, is_at_stoppage)
+	if snapshot.state_revision != _last_rendered_revision:
+		_last_rendered_revision = snapshot.state_revision
+		_update_box_table(snapshot.box_score.home, snapshot.home_lineup, true)
+		_update_box_table(snapshot.box_score.away, snapshot.away_lineup, false)
+		_update_lineup_panel(snapshot.box_score.home, snapshot.home_lineup, snapshot.pending_home_subs, snapshot.is_at_stoppage)
 
 	if sb.is_complete:
 		_final_card.visible = true
@@ -227,17 +266,17 @@ func apply_state(
 			_final_headline.text = "FINAL · %s WIN %d - %d" % [_home_name, sb.home_score, sb.away_score]
 		else:
 			_final_headline.text = "FINAL · %s WIN %d - %d" % [_away_name, sb.away_score, sb.home_score]
-		_final_subline.text = "SEED %d · %s · %d POSSESSIONS" % [seed_value, sb.period_label, frame.possession_number]
+		_final_subline.text = "SEED %d · %s · %d POSSESSIONS" % [snapshot.seed_value, sb.period_label, frame.possession_number]
 	else:
 		_final_card.visible = false
 
 
-func append_play_by_play(entries: Array[LiveMatchPlayback.PlayByPlayEntry]) -> void:
+func _append_play_by_play(entries: Array[LiveMatchPlayback.PlayByPlayEntry]) -> void:
 	if entries.is_empty():
 		return
 	for entry in entries:
 		var row := PanelContainer.new()
-		var accent: Color = COL_CRIMSON if entry.offense_side == FranchiseSide.Side.HOME else COL_ROYAL
+		var accent: Color = COL_HOME if entry.offense_side == FranchiseSide.Side.HOME else COL_AWAY
 		var style := StyleBoxFlat.new()
 		style.bg_color = Color("#121722")
 		style.border_width_left = 3
@@ -289,18 +328,18 @@ func select_tab(tab_id: String) -> void:
 	_pbp_view.visible = (tab_id == TAB_PBP)
 	_box_view.visible = (tab_id == TAB_BOX_SCORE)
 	_lineup_view.visible = (tab_id == TAB_LINEUP)
-	_style_button(_tab_pbp_btn, COL_CRIMSON if tab_id == TAB_PBP else Color("#121723"), Color.WHITE if tab_id == TAB_PBP else COL_MUTED)
-	_style_button(_tab_box_btn, COL_CRIMSON if tab_id == TAB_BOX_SCORE else Color("#121723"), Color.WHITE if tab_id == TAB_BOX_SCORE else COL_MUTED)
-	_style_button(_tab_lineup_btn, COL_CRIMSON if tab_id == TAB_LINEUP else Color("#121723"), Color.WHITE if tab_id == TAB_LINEUP else COL_MUTED)
+	_style_button(_tab_pbp_btn, COL_HOME if tab_id == TAB_PBP else Color("#121723"), Color.WHITE if tab_id == TAB_PBP else COL_MUTED)
+	_style_button(_tab_box_btn, COL_HOME if tab_id == TAB_BOX_SCORE else Color("#121723"), Color.WHITE if tab_id == TAB_BOX_SCORE else COL_MUTED)
+	_style_button(_tab_lineup_btn, COL_HOME if tab_id == TAB_LINEUP else Color("#121723"), Color.WHITE if tab_id == TAB_LINEUP else COL_MUTED)
 
 
-func clear_substitution_selection() -> void:
+func _clear_substitution_selection() -> void:
 	_selected_outgoing_id = ""
 	_selected_incoming_id = ""
 	_refresh_lineup_selection()
 
 
-func show_coach_feedback(message: String, is_error: bool) -> void:
+func _show_coach_feedback(message: String, is_error: bool) -> void:
 	if message.strip_edges().is_empty():
 		_feedback_lbl.visible = false
 		_feedback_lbl.text = ""
@@ -316,7 +355,7 @@ func _build_scorebug(parent: VBoxContainer) -> void:
 	sb_style.bg_color = COL_HEADER
 	sb_style.border_width_top = 3
 	sb_style.border_width_bottom = 1
-	sb_style.border_color = COL_CRIMSON
+	sb_style.border_color = COL_HOME
 	panel.add_theme_stylebox_override("panel", sb_style)
 	panel.custom_minimum_size = Vector2(0, 76)
 	parent.add_child(panel)
@@ -333,7 +372,7 @@ func _build_scorebug(parent: VBoxContainer) -> void:
 	away_row.add_theme_constant_override("separation", 12)
 	away_panel.add_child(away_row)
 
-	var away_badge := _make_badge(COL_ROYAL)
+	var away_badge := _make_badge(COL_AWAY)
 	away_row.add_child(away_badge)
 	_away_badge_lbl = away_badge.get_child(0) as Label
 
@@ -341,7 +380,7 @@ func _build_scorebug(parent: VBoxContainer) -> void:
 	away_meta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	away_meta.alignment = BoxContainer.ALIGNMENT_CENTER
 	away_row.add_child(away_meta)
-	_away_name_lbl = _make_label("ROYAL HARBOR", 14, Color("#93C5FD"))
+	_away_name_lbl = _make_label(_away_name, 14, Color("#93C5FD"))
 	away_meta.add_child(_away_name_lbl)
 	var away_chips := HBoxContainer.new()
 	away_chips.add_theme_constant_override("separation", 6)
@@ -370,9 +409,9 @@ func _build_scorebug(parent: VBoxContainer) -> void:
 	top_pills.alignment = BoxContainer.ALIGNMENT_CENTER
 	top_pills.add_theme_constant_override("separation", 8)
 	center_box.add_child(top_pills)
-	_status_pill = _make_chip("LIVE", COL_CRIMSON, Color.WHITE)
+	_status_pill = _make_chip("LIVE", COL_HOME, Color.WHITE)
 	_period_lbl = _make_label("Q1", 14, Color.WHITE)
-	_poss_lbl = _make_chip("POSS CRM", Color("#1E293B"), Color("#E2E8F0"))
+	_poss_lbl = _make_chip("POSS %s" % BenchmarkLeagueFactory.EXHIBITION_HOME_ABBR, Color("#1E293B"), Color("#E2E8F0"))
 	top_pills.add_child(_status_pill)
 	top_pills.add_child(_period_lbl)
 	top_pills.add_child(_poss_lbl)
@@ -402,7 +441,7 @@ func _build_scorebug(parent: VBoxContainer) -> void:
 	home_meta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	home_meta.alignment = BoxContainer.ALIGNMENT_CENTER
 	home_row.add_child(home_meta)
-	_home_name_lbl = _make_label("CRIMSON HAWKS", 14, Color("#FF8B94"))
+	_home_name_lbl = _make_label(_home_name, 14, Color("#FF8B94"))
 	_home_name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	home_meta.add_child(_home_name_lbl)
 	var home_chips := HBoxContainer.new()
@@ -417,7 +456,7 @@ func _build_scorebug(parent: VBoxContainer) -> void:
 	home_chips.add_child(_home_to_lbl)
 	home_chips.add_child(_home_fouls_lbl)
 
-	var home_badge := _make_badge(COL_CRIMSON)
+	var home_badge := _make_badge(COL_HOME)
 	home_row.add_child(home_badge)
 	_home_badge_lbl = home_badge.get_child(0) as Label
 
@@ -434,9 +473,10 @@ func _build_left_column(parent: HBoxContainer) -> void:
 	court_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.add_child(court_wrap)
 
-	court_view = Court2D.new()
-	court_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	court_wrap.add_child(court_view)
+	_court_view = Court2D.new()
+	_court_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_court_view.initialize(_home_abbr, COL_HOME, COL_AWAY)
+	court_wrap.add_child(_court_view)
 
 	# Final summary banner overlaid at center-bottom of court
 	_final_card = PanelContainer.new()
@@ -515,7 +555,7 @@ func _build_left_column(parent: HBoxContainer) -> void:
 	_play_pause_btn.pressed.connect(func() -> void: play_pause_toggled.emit())
 	ctrl_row.add_child(_play_pause_btn)
 
-	for speed in SPEED_OPTIONS:
+	for speed in LiveMatchPlayback.SUPPORTED_SPEEDS:
 		var spd: float = speed
 		var btn := _make_button("%dx" % int(spd), Color("#161D2B"), COL_MUTED)
 		btn.pressed.connect(func() -> void: speed_selected.emit(spd))
@@ -526,7 +566,7 @@ func _build_left_column(parent: HBoxContainer) -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ctrl_row.add_child(spacer)
 
-	_timeout_btn = _make_button("TIMEOUT (7)", COL_CRIMSON, Color.WHITE)
+	_timeout_btn = _make_button("TIMEOUT (7)", COL_HOME, Color.WHITE)
 	_timeout_btn.pressed.connect(func() -> void: timeout_requested.emit())
 	ctrl_row.add_child(_timeout_btn)
 
@@ -570,7 +610,7 @@ func _build_right_column(parent: HBoxContainer) -> void:
 	var tab_row := HBoxContainer.new()
 	tab_row.add_theme_constant_override("separation", 2)
 	vb.add_child(tab_row)
-	_tab_pbp_btn = _make_button("PLAY-BY-PLAY", COL_CRIMSON, Color.WHITE)
+	_tab_pbp_btn = _make_button("PLAY-BY-PLAY", COL_HOME, Color.WHITE)
 	_tab_pbp_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tab_pbp_btn.pressed.connect(func() -> void: select_tab(TAB_PBP))
 	_tab_box_btn = _make_button("BOX SCORE", Color("#121723"), COL_MUTED)
@@ -644,7 +684,7 @@ func _build_right_column(parent: HBoxContainer) -> void:
 	lineup_root.add_child(sel_row)
 	_lineup_selection_lbl = _make_label("Select 1 on-court & 1 bench player", 11, COL_MUTED)
 	_lineup_selection_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_confirm_sub_btn = _make_button("QUEUE SUB", COL_ROYAL, Color.WHITE)
+	_confirm_sub_btn = _make_button("QUEUE SUB", COL_AWAY, Color.WHITE)
 	_confirm_sub_btn.disabled = true
 	_confirm_sub_btn.pressed.connect(_on_confirm_sub_pressed)
 	sel_row.add_child(_lineup_selection_lbl)

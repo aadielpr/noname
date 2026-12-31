@@ -229,9 +229,17 @@ static func create_mirror_72_franchise(
 	)
 
 
+const EXHIBITION_HOME_ID: String = "home-red"
+const EXHIBITION_HOME_NAME: String = "Crimson Hawks"
+const EXHIBITION_HOME_ABBR: String = "CRM"
+const EXHIBITION_AWAY_ID: String = "away-blu"
+const EXHIBITION_AWAY_NAME: String = "Royal Harbor"
+const EXHIBITION_AWAY_ABBR: String = "RYL"
+
+
 static func create_exhibition_mirror_72_matchup() -> CalibrationMatchup:
-	var home: Franchise = create_mirror_72_franchise("home-red", "Crimson Hawks", "CRM", 0)
-	var away: Franchise = create_mirror_72_franchise("away-blu", "Royal Harbor", "RYL", 12)
+	var home: Franchise = create_mirror_72_franchise(EXHIBITION_HOME_ID, EXHIBITION_HOME_NAME, EXHIBITION_HOME_ABBR, 0)
+	var away: Franchise = create_mirror_72_franchise(EXHIBITION_AWAY_ID, EXHIBITION_AWAY_NAME, EXHIBITION_AWAY_ABBR, 12)
 	return CalibrationMatchup.new(
 		"exhibition_mirror_72",
 		home,
@@ -239,7 +247,7 @@ static func create_exhibition_mirror_72_matchup() -> CalibrationMatchup:
 		false,
 		true,
 		true,
-		"Exhibition Mirror-72 neutral matchup (Crimson Hawks vs Royal Harbor)."
+		"Exhibition Mirror-72 neutral matchup (%s vs %s)." % [EXHIBITION_HOME_NAME, EXHIBITION_AWAY_NAME]
 	)
 
 
