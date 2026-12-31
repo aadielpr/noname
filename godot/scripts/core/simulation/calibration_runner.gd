@@ -440,11 +440,11 @@ static func run_smoke(matches: int = 50, start_seed: int = 1) -> SmokeResult:
 	var start_usec: int = Time.get_ticks_usec()
 	for offset in range(matches):
 		var seed_value: int = start_seed + offset
-		var matchup: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
+		var matchup: BenchmarkLeagueFactory.CalibrationMatchup = BenchmarkLeagueFactory.create_exhibition_mirror_72_matchup()
 		var final_match: MatchState = _simulate_match(
 			config,
-			matchup["home"] as Franchise,
-			matchup["away"] as Franchise,
+			matchup.home,
+			matchup.away,
 			seed_value,
 			false
 		)
@@ -563,9 +563,9 @@ static func _run_mirror_mode(
 	matches_override: int
 ) -> void:
 	var match_count: int = matches_override if matches_override > 0 else DEFAULT_MIRROR_MATCHES
-	var fixture: Dictionary = BenchmarkLeagueFactory.create_mirror_72_fixture()
-	var home: Franchise = fixture["home"] as Franchise
-	var away: Franchise = fixture["away"] as Franchise
+	var fixture: BenchmarkLeagueFactory.CalibrationMatchup = BenchmarkLeagueFactory.create_mirror_72_fixture()
+	var home: Franchise = fixture.home
+	var away: Franchise = fixture.away
 	var config := MatchConfig.with_tuning(tuning)
 	config.neutral_site = false
 
@@ -882,13 +882,13 @@ static func _run_tactics_mode(
 	var seed_cursor: int = seed_value
 
 	# Neutral Mirror-72 baseline for 3PAr delta
-	var mirror_fix: Dictionary = BenchmarkLeagueFactory.create_mirror_72_fixture()
+	var mirror_fix: BenchmarkLeagueFactory.CalibrationMatchup = BenchmarkLeagueFactory.create_mirror_72_fixture()
 	var mirror_res: _FixtureBatchResult = _run_fixture_batch(mirror_fix, tuning, n, seed_cursor)
 	seed_cursor += n
 	report.matches_simulated += mirror_res.matches
 
 	# 1. 84-OVR Contender vs 60-OVR Rebuilder
-	var cont_reb_fix: Dictionary = BenchmarkLeagueFactory.create_contender_vs_rebuilder_fixture()
+	var cont_reb_fix: BenchmarkLeagueFactory.CalibrationMatchup = BenchmarkLeagueFactory.create_contender_vs_rebuilder_fixture()
 	var cont_reb_res: _FixtureBatchResult = _run_fixture_batch(cont_reb_fix, tuning, n, seed_cursor)
 	seed_cursor += n
 	report.matches_simulated += cont_reb_res.matches
@@ -896,22 +896,20 @@ static func _run_tactics_mode(
 	report.checks.append(CalibrationReport.MetricCheck.make_range("D", "contender_vs_rebuilder_net_ppg", "84-OVR vs 60-OVR Net PPG", cont_reb_res.home_net_ppg(), 10.0, 16.0, 13.0, "pts"))
 
 	# 2. 90-OVR MVP + 72s vs Mirror-72 (also provides healthy star FG% baseline for Play-Hurt check)
-	var mvp_fix: Dictionary = BenchmarkLeagueFactory.create_mvp_plus_72_vs_mirror_fixture()
-	var mvp_star_id: String = (mvp_fix["home"] as Franchise).roster.players[0].id
-	var mvp_res: _FixtureBatchResult = _run_fixture_batch(mvp_fix, tuning, n, seed_cursor, mvp_star_id)
+	var mvp_fix: BenchmarkLeagueFactory.CalibrationMatchup = BenchmarkLeagueFactory.create_mvp_plus_72_vs_mirror_fixture()
+	var mvp_res: _FixtureBatchResult = _run_fixture_batch(mvp_fix, tuning, n, seed_cursor)
 	seed_cursor += n
 	report.matches_simulated += mvp_res.matches
 	report.checks.append(CalibrationReport.MetricCheck.make_range("D", "mvp_vs_mirror_win_pct", "90-OVR MVP + 72s vs Mirror-72 Win%", mvp_res.home_win_pct(), 58.0, 66.0, 62.0, "%"))
 	report.checks.append(CalibrationReport.MetricCheck.make_range("D", "mvp_vs_mirror_net_ppg", "90-OVR MVP + 72s vs Mirror-72 Net PPG", mvp_res.home_net_ppg(), 2.5, 5.0, 3.75, "pts"))
 
 	# 3. Optimal counter-Scheme on 72-OVR vs 84-OVR Contender (vs Balanced 72-OVR baseline)
-	var counter_fix: Dictionary = BenchmarkLeagueFactory.create_counter_scheme_vs_contender_fixture()
+	var counter_fix: BenchmarkLeagueFactory.CalibrationMatchup = BenchmarkLeagueFactory.create_counter_scheme_vs_contender_fixture()
 	var counter_res: _FixtureBatchResult = _run_fixture_batch(counter_fix, tuning, n, seed_cursor)
 	seed_cursor += n
 	report.matches_simulated += counter_res.matches
 
-	var counter_base_fix: Dictionary = BenchmarkLeagueFactory.create_counter_scheme_vs_contender_fixture()
-	(counter_base_fix["home"] as Franchise).gameplan = Gameplan.default_gameplan()
+	var counter_base_fix: BenchmarkLeagueFactory.CalibrationMatchup = BenchmarkLeagueFactory.create_counter_scheme_vs_contender_fixture(false)
 	var counter_base_res: _FixtureBatchResult = _run_fixture_batch(counter_base_fix, tuning, n, seed_cursor)
 	seed_cursor += n
 	report.matches_simulated += counter_base_res.matches
@@ -921,7 +919,7 @@ static func _run_tactics_mode(
 	report.checks.append(CalibrationReport.MetricCheck.make_max("D", "counter_scheme_underdog_win_pct", "Counter-Scheme 72-OVR Win% Cap", counter_res.home_win_pct(), 49.99, 35.0, "%"))
 
 	# 4. Pace & Space (5-Out 75+ 3PT) vs Pack the Paint
-	var five_out_fix: Dictionary = BenchmarkLeagueFactory.create_five_out_vs_pack_paint_fixture()
+	var five_out_fix: BenchmarkLeagueFactory.CalibrationMatchup = BenchmarkLeagueFactory.create_five_out_vs_pack_paint_fixture()
 	var five_out_res: _FixtureBatchResult = _run_fixture_batch(five_out_fix, tuning, n, seed_cursor)
 	seed_cursor += n
 	report.matches_simulated += five_out_res.matches
@@ -930,13 +928,12 @@ static func _run_tactics_mode(
 	report.checks.append(CalibrationReport.MetricCheck.make_range("D", "five_out_vs_pack_tpar_delta", "5-Out vs Pack Paint 3PAr Delta", tpar_delta, 5.0, 10.0, 7.5, "pp"))
 
 	# 5. Pack the Paint vs Post Bruisers (vs Balanced Man baseline)
-	var post_pack_fix: Dictionary = BenchmarkLeagueFactory.create_post_bruisers_vs_pack_paint_fixture()
+	var post_pack_fix: BenchmarkLeagueFactory.CalibrationMatchup = BenchmarkLeagueFactory.create_post_bruisers_vs_pack_paint_fixture()
 	var post_pack_res: _FixtureBatchResult = _run_fixture_batch(post_pack_fix, tuning, n, seed_cursor)
 	seed_cursor += n
 	report.matches_simulated += post_pack_res.matches
 
-	var post_base_fix: Dictionary = BenchmarkLeagueFactory.create_post_bruisers_vs_pack_paint_fixture()
-	(post_base_fix["away"] as Franchise).gameplan.defensive_scheme = DefensiveScheme.Scheme.BALANCED_MAN
+	var post_base_fix: BenchmarkLeagueFactory.CalibrationMatchup = BenchmarkLeagueFactory.create_post_bruisers_vs_pack_paint_fixture(DefensiveScheme.Scheme.BALANCED_MAN)
 	var post_base_res: _FixtureBatchResult = _run_fixture_batch(post_base_fix, tuning, n, seed_cursor)
 	seed_cursor += n
 	report.matches_simulated += post_base_res.matches
@@ -947,25 +944,22 @@ static func _run_tactics_mode(
 	report.checks.append(CalibrationReport.MetricCheck.make_range("D", "pack_paint_vs_post_net_gain", "Pack Paint vs Post Net Gain", pack_net_gain, 1.5, 3.5, 2.5, "pts"))
 
 	# 6. Blitz/Trap vs Iso/Star-Heavy (normal & high-Passing wings)
-	var blitz_norm_fix: Dictionary = BenchmarkLeagueFactory.create_blitz_vs_iso_fixture(false)
-	var iso_star_id: String = (blitz_norm_fix["away"] as Franchise).roster.players[0].id
-	var blitz_norm_res: _FixtureBatchResult = _run_fixture_batch(blitz_norm_fix, tuning, n, seed_cursor, "", iso_star_id)
+	var blitz_norm_fix: BenchmarkLeagueFactory.CalibrationMatchup = BenchmarkLeagueFactory.create_blitz_vs_iso_fixture(false)
+	var blitz_norm_res: _FixtureBatchResult = _run_fixture_batch(blitz_norm_fix, tuning, n, seed_cursor)
 	seed_cursor += n
 	report.matches_simulated += blitz_norm_res.matches
 
-	var blitz_base_fix: Dictionary = BenchmarkLeagueFactory.create_blitz_vs_iso_fixture(false)
-	(blitz_base_fix["home"] as Franchise).gameplan.defensive_scheme = DefensiveScheme.Scheme.BALANCED_MAN
-	var blitz_base_res: _FixtureBatchResult = _run_fixture_batch(blitz_base_fix, tuning, n, seed_cursor, "", iso_star_id)
+	var blitz_base_fix: BenchmarkLeagueFactory.CalibrationMatchup = BenchmarkLeagueFactory.create_blitz_vs_iso_fixture(false, DefensiveScheme.Scheme.BALANCED_MAN)
+	var blitz_base_res: _FixtureBatchResult = _run_fixture_batch(blitz_base_fix, tuning, n, seed_cursor)
 	seed_cursor += n
 	report.matches_simulated += blitz_base_res.matches
 
-	var blitz_hp_fix: Dictionary = BenchmarkLeagueFactory.create_blitz_vs_iso_fixture(true)
+	var blitz_hp_fix: BenchmarkLeagueFactory.CalibrationMatchup = BenchmarkLeagueFactory.create_blitz_vs_iso_fixture(true)
 	var blitz_hp_res: _FixtureBatchResult = _run_fixture_batch(blitz_hp_fix, tuning, n, seed_cursor)
 	seed_cursor += n
 	report.matches_simulated += blitz_hp_res.matches
 
-	var blitz_hp_base_fix: Dictionary = BenchmarkLeagueFactory.create_blitz_vs_iso_fixture(true)
-	(blitz_hp_base_fix["home"] as Franchise).gameplan.defensive_scheme = DefensiveScheme.Scheme.BALANCED_MAN
+	var blitz_hp_base_fix: BenchmarkLeagueFactory.CalibrationMatchup = BenchmarkLeagueFactory.create_blitz_vs_iso_fixture(true, DefensiveScheme.Scheme.BALANCED_MAN)
 	var blitz_hp_base_res: _FixtureBatchResult = _run_fixture_batch(blitz_hp_base_fix, tuning, n, seed_cursor)
 	seed_cursor += n
 	report.matches_simulated += blitz_hp_base_res.matches
@@ -981,7 +975,7 @@ static func _run_tactics_mode(
 	report.checks.append(CalibrationReport.MetricCheck.make_range("D", "blitz_high_pass_corner3_delta", "Blitz vs High-Pass Open Corner 3s", hp_corner3_delta, 2.0, 4.0, 3.0, "pp"))
 
 	# 7. Fast vs Slow Pace dial
-	var pace_fix: Dictionary = BenchmarkLeagueFactory.create_fast_vs_slow_pace_fixture()
+	var pace_fix: BenchmarkLeagueFactory.CalibrationMatchup = BenchmarkLeagueFactory.create_fast_vs_slow_pace_fixture()
 	var pace_res: _FixtureBatchResult = _run_fixture_batch(pace_fix, tuning, n, seed_cursor)
 	seed_cursor += n
 	report.matches_simulated += pace_res.matches
@@ -989,7 +983,7 @@ static func _run_tactics_mode(
 	report.checks.append(CalibrationReport.MetricCheck.make_range("D", "fast_vs_slow_pace_shift", "Fast vs Slow Pace Shift", pace_shift, 4.0, 8.0, 6.0, "poss"))
 
 	# 8. Crash Glass vs Get Back
-	var glass_fix: Dictionary = BenchmarkLeagueFactory.create_crash_glass_vs_get_back_fixture()
+	var glass_fix: BenchmarkLeagueFactory.CalibrationMatchup = BenchmarkLeagueFactory.create_crash_glass_vs_get_back_fixture()
 	var glass_res: _FixtureBatchResult = _run_fixture_batch(glass_fix, tuning, n, seed_cursor)
 	seed_cursor += n
 	report.matches_simulated += glass_res.matches
@@ -999,7 +993,7 @@ static func _run_tactics_mode(
 	report.checks.append(CalibrationReport.MetricCheck.make_range("D", "crash_glass_transition_conceded", "Crash Glass Transition PPG Conceded", transition_conceded, 1.5, 3.5, 2.5, "pts"))
 
 	# 9. Zero-Sub 48-min vs 9-man Rotation
-	var zero_sub_fix: Dictionary = BenchmarkLeagueFactory.create_zero_sub_vs_nine_man_fixture()
+	var zero_sub_fix: BenchmarkLeagueFactory.CalibrationMatchup = BenchmarkLeagueFactory.create_zero_sub_vs_nine_man_fixture()
 	var zero_sub_res: _FixtureBatchResult = _run_fixture_batch(zero_sub_fix, tuning, n, seed_cursor)
 	seed_cursor += n
 	report.matches_simulated += zero_sub_res.matches
@@ -1007,7 +1001,7 @@ static func _run_tactics_mode(
 	report.checks.append(CalibrationReport.MetricCheck.make_min("D", "zero_sub_net_loss", "Zero-Sub 48m vs 9-Man Loss Margin", zero_sub_loss, 4.0, 6.0, "pts"))
 
 	# 10. Ironman endurance check
-	var ironman_fix: Dictionary = BenchmarkLeagueFactory.create_ironman_endurance_fixture()
+	var ironman_fix: BenchmarkLeagueFactory.CalibrationMatchup = BenchmarkLeagueFactory.create_ironman_endurance_fixture()
 	var ironman_res: _FixtureBatchResult = _run_fixture_batch(ironman_fix, tuning, n, seed_cursor)
 	seed_cursor += n
 	report.matches_simulated += ironman_res.matches
@@ -1015,24 +1009,21 @@ static func _run_tactics_mode(
 	report.checks.append(CalibrationReport.MetricCheck.make_min("D", "ironman_energy_advantage", "Ironman Starter Remaining Energy Gain", ironman_energy_diff, 0.5, 3.0, "energy"))
 
 	# 11. Day-to-Day Play Hurt check
-	var hurt_fix: Dictionary = BenchmarkLeagueFactory.create_day_to_day_play_hurt_fixture()
-	var hurt_star_id: String = (hurt_fix["home"] as Franchise).roster.players[0].id
-	var hurt_res: _FixtureBatchResult = _run_fixture_batch(hurt_fix, tuning, n, seed_cursor, hurt_star_id)
+	var hurt_fix: BenchmarkLeagueFactory.CalibrationMatchup = BenchmarkLeagueFactory.create_day_to_day_play_hurt_fixture()
+	var hurt_res: _FixtureBatchResult = _run_fixture_batch(hurt_fix, tuning, n, seed_cursor)
 	seed_cursor += n
 	report.matches_simulated += hurt_res.matches
 	var play_hurt_fg_drop: float = mvp_res.tracked_home_fg_pct() - hurt_res.tracked_home_fg_pct()
 	report.checks.append(CalibrationReport.MetricCheck.make_range("D", "play_hurt_fg_drop", "Day-to-Day Play-Hurt Star FG% Drop", play_hurt_fg_drop, 4.0, 7.0, 5.5, "pp"))
 
 	# 12. Lockdown Defender vs Shot Creator check
-	var lockdown_fix: Dictionary = BenchmarkLeagueFactory.create_lockdown_vs_shot_creator_fixture()
-	var shot_creator_id: String = (lockdown_fix["away"] as Franchise).roster.players[1].id
-	var lockdown_res: _FixtureBatchResult = _run_fixture_batch(lockdown_fix, tuning, n, seed_cursor, "", shot_creator_id)
+	var lockdown_fix: BenchmarkLeagueFactory.CalibrationMatchup = BenchmarkLeagueFactory.create_lockdown_vs_shot_creator_fixture()
+	var lockdown_res: _FixtureBatchResult = _run_fixture_batch(lockdown_fix, tuning, n, seed_cursor)
 	seed_cursor += n
 	report.matches_simulated += lockdown_res.matches
 
-	var lockdown_base_fix: Dictionary = BenchmarkLeagueFactory.create_lockdown_vs_shot_creator_fixture()
-	(lockdown_base_fix["home"] as Franchise).roster.players[1].traits = []
-	var lockdown_base_res: _FixtureBatchResult = _run_fixture_batch(lockdown_base_fix, tuning, n, seed_cursor, "", shot_creator_id)
+	var lockdown_base_fix: BenchmarkLeagueFactory.CalibrationMatchup = BenchmarkLeagueFactory.create_lockdown_vs_shot_creator_fixture(false)
+	var lockdown_base_res: _FixtureBatchResult = _run_fixture_batch(lockdown_base_fix, tuning, n, seed_cursor)
 	report.matches_simulated += lockdown_base_res.matches
 	var lockdown_fg_cut: float = lockdown_base_res.tracked_away_efg_pct() - lockdown_res.tracked_away_efg_pct()
 	report.checks.append(CalibrationReport.MetricCheck.make_min("D", "lockdown_vs_shot_creator_efg_cut", "Lockdown Defender vs Shot Creator eFG% Cut", lockdown_fg_cut, 0.5, 2.5, "pp"))
@@ -1073,18 +1064,18 @@ static func _simulate_match(
 
 
 static func _run_fixture_batch(
-	fixture: Dictionary,
+	fixture: BenchmarkLeagueFactory.CalibrationMatchup,
 	tuning: SimulationTuningConfig,
 	match_count: int,
-	seed_start: int,
-	tracked_home_player_id: String = "",
-	tracked_away_player_id: String = ""
+	seed_start: int
 ) -> _FixtureBatchResult:
-	var home: Franchise = fixture["home"] as Franchise
-	var away: Franchise = fixture["away"] as Franchise
-	var neutral_site: bool = bool(fixture.get("neutral_site", true))
-	var home_auto_subs: bool = bool(fixture.get("home_auto_subs", true))
-	var away_auto_subs: bool = bool(fixture.get("away_auto_subs", true))
+	var home: Franchise = fixture.home
+	var away: Franchise = fixture.away
+	var neutral_site: bool = fixture.neutral_site
+	var home_auto_subs: bool = fixture.home_auto_subs
+	var away_auto_subs: bool = fixture.away_auto_subs
+	var tracked_home_player_id: String = fixture.tracked_home_player_id
+	var tracked_away_player_id: String = fixture.tracked_away_player_id
 
 	var cfg := MatchConfig.with_tuning(tuning)
 	cfg.neutral_site = neutral_site

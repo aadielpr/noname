@@ -199,7 +199,7 @@ func test_calibration_schedule_builder_invariants_and_determinism() -> void:
 
 
 func test_all_micro_fixtures_are_valid_and_match_specifications() -> void:
-	var fixtures: Array[Dictionary] = [
+	var fixtures: Array[BenchmarkLeagueFactory.CalibrationMatchup] = [
 		BenchmarkLeagueFactory.create_mirror_72_fixture(),
 		BenchmarkLeagueFactory.create_contender_vs_rebuilder_fixture(),
 		BenchmarkLeagueFactory.create_mvp_plus_72_vs_mirror_fixture(),
@@ -214,89 +214,155 @@ func test_all_micro_fixtures_are_valid_and_match_specifications() -> void:
 		BenchmarkLeagueFactory.create_zero_sub_vs_nine_man_fixture(),
 		BenchmarkLeagueFactory.create_ironman_endurance_fixture(),
 		BenchmarkLeagueFactory.create_day_to_day_play_hurt_fixture(),
+		BenchmarkLeagueFactory.create_counter_scheme_vs_contender_fixture(false),
+		BenchmarkLeagueFactory.create_post_bruisers_vs_pack_paint_fixture(DefensiveScheme.Scheme.BALANCED_MAN),
+		BenchmarkLeagueFactory.create_blitz_vs_iso_fixture(false, DefensiveScheme.Scheme.BALANCED_MAN),
+		BenchmarkLeagueFactory.create_blitz_vs_iso_fixture(true, DefensiveScheme.Scheme.BALANCED_MAN),
+		BenchmarkLeagueFactory.create_lockdown_vs_shot_creator_fixture(false),
 	]
 
 	for fx in fixtures:
-		assert_true(fx.has("name") and not str(fx["name"]).is_empty())
-		assert_true(fx.has("description") and not str(fx["description"]).is_empty())
-		assert_true(fx.has("neutral_site"))
-		assert_true(fx.has("home_auto_subs"))
-		assert_true(fx.has("away_auto_subs"))
-
-		var home: Franchise = fx["home"] as Franchise
-		var away: Franchise = fx["away"] as Franchise
-		assert_not_null(home, "Fixture '%s' home is null." % str(fx["name"]))
-		assert_not_null(away, "Fixture '%s' away is null." % str(fx["name"]))
-		assert_between(home.roster.players.size(), Roster.MIN_SIZE, Roster.MAX_SIZE)
-		assert_between(away.roster.players.size(), Roster.MIN_SIZE, Roster.MAX_SIZE)
-		assert_eq(home.rotation.validate(home.roster), "", "Fixture '%s' home rotation invalid." % str(fx["name"]))
-		assert_eq(away.rotation.validate(away.roster), "", "Fixture '%s' away rotation invalid." % str(fx["name"]))
-		assert_eq(home.gameplan.validate(home.roster, away.roster), "", "Fixture '%s' home gameplan invalid." % str(fx["name"]))
-		assert_eq(away.gameplan.validate(away.roster, home.roster), "", "Fixture '%s' away gameplan invalid." % str(fx["name"]))
+		assert_not_null(fx)
+		assert_false(fx.name.is_empty())
+		assert_false(fx.description.is_empty())
+		assert_not_null(fx.home, "Fixture '%s' home is null." % fx.name)
+		assert_not_null(fx.away, "Fixture '%s' away is null." % fx.name)
+		assert_between(fx.home.roster.players.size(), Roster.MIN_SIZE, Roster.MAX_SIZE)
+		assert_between(fx.away.roster.players.size(), Roster.MIN_SIZE, Roster.MAX_SIZE)
+		assert_eq(fx.home.rotation.validate(fx.home.roster), "", "Fixture '%s' home rotation invalid." % fx.name)
+		assert_eq(fx.away.rotation.validate(fx.away.roster), "", "Fixture '%s' away rotation invalid." % fx.name)
+		assert_eq(fx.home.gameplan.validate(fx.home.roster, fx.away.roster), "", "Fixture '%s' home gameplan invalid." % fx.name)
+		assert_eq(fx.away.gameplan.validate(fx.away.roster, fx.home.roster), "", "Fixture '%s' away gameplan invalid." % fx.name)
+		if not fx.tracked_home_player_id.is_empty():
+			assert_true(fx.home.roster.contains(fx.tracked_home_player_id), "Fixture '%s' tracked_home_player_id missing." % fx.name)
+		if not fx.tracked_away_player_id.is_empty():
+			assert_true(fx.away.roster.contains(fx.tracked_away_player_id), "Fixture '%s' tracked_away_player_id missing." % fx.name)
 
 	# Spot-check specific micro-fixture contracts
-	var mirror: Dictionary = fixtures[0]
-	assert_true(bool(mirror["neutral_site"]))
-	assert_eq((mirror["home"] as Franchise).roster.players.size(), 12)
-	assert_eq((mirror["home"] as Franchise).roster.players[0].overall, 72)
-	assert_eq((mirror["home"] as Franchise).gameplan.offensive_scheme, OffensiveScheme.Scheme.BALANCED)
-	assert_eq((mirror["home"] as Franchise).gameplan.defensive_scheme, DefensiveScheme.Scheme.BALANCED_MAN)
+	var mirror: BenchmarkLeagueFactory.CalibrationMatchup = fixtures[0]
+	assert_true(mirror.neutral_site)
+	assert_eq(mirror.home.id, "mirror-home")
+	assert_eq(mirror.home.franchise_name, "Mirror North")
+	assert_eq(mirror.away.id, "mirror-away")
+	assert_eq(mirror.away.franchise_name, "Mirror South")
+	assert_eq(mirror.home.roster.players.size(), 12)
+	assert_eq(mirror.home.roster.players[0].overall, 72)
+	assert_eq(mirror.home.gameplan.offensive_scheme, OffensiveScheme.Scheme.BALANCED)
+	assert_eq(mirror.home.gameplan.defensive_scheme, DefensiveScheme.Scheme.BALANCED_MAN)
 
-	var cont_vs_reb: Dictionary = fixtures[1]
-	assert_eq((cont_vs_reb["home"] as Franchise).roster.players[0].overall, 84)
-	assert_eq((cont_vs_reb["away"] as Franchise).roster.players[0].overall, 60)
+	var cont_vs_reb: BenchmarkLeagueFactory.CalibrationMatchup = fixtures[1]
+	assert_eq(cont_vs_reb.home.roster.players[0].overall, 84)
+	assert_eq(cont_vs_reb.away.roster.players[0].overall, 60)
 
-	var mvp_fx: Dictionary = fixtures[2]
-	var mvp_home: Franchise = mvp_fx["home"] as Franchise
-	assert_gte(mvp_home.roster.players[0].overall, 89)
-	assert_eq(mvp_home.roster.players[1].overall, 72)
+	var mvp_fx: BenchmarkLeagueFactory.CalibrationMatchup = fixtures[2]
+	assert_eq(mvp_fx.tracked_home_player_id, mvp_fx.home.roster.players[0].id)
+	assert_gte(mvp_fx.home.roster.players[0].overall, 89)
+	assert_eq(mvp_fx.home.roster.players[1].overall, 72)
 
-	var five_out: Dictionary = fixtures[4]
-	var five_out_home: Franchise = five_out["home"] as Franchise
-	assert_eq(five_out_home.gameplan.offensive_scheme, OffensiveScheme.Scheme.PACE_AND_SPACE)
-	assert_eq((five_out["away"] as Franchise).gameplan.defensive_scheme, DefensiveScheme.Scheme.PACK_THE_PAINT)
-	for sid in five_out_home.starting_lineup.player_ids:
-		assert_gte(five_out_home.roster.get_player(sid).attributes.three_point, 75)
+	var five_out: BenchmarkLeagueFactory.CalibrationMatchup = fixtures[4]
+	assert_eq(five_out.home.gameplan.offensive_scheme, OffensiveScheme.Scheme.PACE_AND_SPACE)
+	assert_eq(five_out.away.gameplan.defensive_scheme, DefensiveScheme.Scheme.PACK_THE_PAINT)
+	for sid in five_out.home.starting_lineup.player_ids:
+		assert_gte(five_out.home.roster.get_player(sid).attributes.three_point, 75)
 
-	var post_fx: Dictionary = fixtures[5]
-	assert_eq((post_fx["home"] as Franchise).gameplan.offensive_scheme, OffensiveScheme.Scheme.PAINT_POST)
-	assert_eq((post_fx["away"] as Franchise).gameplan.defensive_scheme, DefensiveScheme.Scheme.PACK_THE_PAINT)
+	var post_fx: BenchmarkLeagueFactory.CalibrationMatchup = fixtures[5]
+	assert_eq(post_fx.home.gameplan.offensive_scheme, OffensiveScheme.Scheme.PAINT_POST)
+	assert_eq(post_fx.away.gameplan.defensive_scheme, DefensiveScheme.Scheme.PACK_THE_PAINT)
 
-	var blitz_norm: Dictionary = fixtures[6]
-	var blitz_high: Dictionary = fixtures[7]
-	assert_eq((blitz_norm["home"] as Franchise).gameplan.defensive_scheme, DefensiveScheme.Scheme.BLITZ_TRAP)
-	assert_eq((blitz_norm["away"] as Franchise).gameplan.offensive_scheme, OffensiveScheme.Scheme.ISO_STAR)
-	var norm_wing_pass: int = (blitz_norm["away"] as Franchise).roster.players[2].attributes.passing
-	var high_wing_pass: int = (blitz_high["away"] as Franchise).roster.players[2].attributes.passing
+	var blitz_norm: BenchmarkLeagueFactory.CalibrationMatchup = fixtures[6]
+	var blitz_high: BenchmarkLeagueFactory.CalibrationMatchup = fixtures[7]
+	assert_eq(blitz_norm.home.gameplan.defensive_scheme, DefensiveScheme.Scheme.BLITZ_TRAP)
+	assert_eq(blitz_norm.away.gameplan.offensive_scheme, OffensiveScheme.Scheme.ISO_STAR)
+	assert_eq(blitz_norm.tracked_away_player_id, blitz_norm.away.roster.players[0].id)
+	var norm_wing_pass: int = blitz_norm.away.roster.players[2].attributes.passing
+	var high_wing_pass: int = blitz_high.away.roster.players[2].attributes.passing
 	assert_gt(high_wing_pass, norm_wing_pass)
 
-	var lock_fx: Dictionary = fixtures[8]
-	var lock_home: Franchise = lock_fx["home"] as Franchise
-	var lock_away: Franchise = lock_fx["away"] as Franchise
-	assert_true(lock_home.roster.players[1].has_trait(Trait.Id.LOCKDOWN_DEFENDER))
-	assert_true(lock_away.roster.players[1].has_trait(Trait.Id.SHOT_CREATOR))
+	var lock_fx: BenchmarkLeagueFactory.CalibrationMatchup = fixtures[8]
+	assert_eq(lock_fx.tracked_away_player_id, lock_fx.away.roster.players[1].id)
+	assert_true(lock_fx.home.roster.players[1].has_trait(Trait.Id.LOCKDOWN_DEFENDER))
+	assert_true(lock_fx.away.roster.players[1].has_trait(Trait.Id.SHOT_CREATOR))
 
-	var pace_fx: Dictionary = fixtures[9]
-	assert_eq((pace_fx["home"] as Franchise).gameplan.pace, Gameplan.PaceDial.FAST)
-	assert_eq((pace_fx["away"] as Franchise).gameplan.pace, Gameplan.PaceDial.SLOW)
+	var pace_fx: BenchmarkLeagueFactory.CalibrationMatchup = fixtures[9]
+	assert_eq(pace_fx.home.gameplan.pace, Gameplan.PaceDial.FAST)
+	assert_eq(pace_fx.away.gameplan.pace, Gameplan.PaceDial.SLOW)
 
-	var glass_fx: Dictionary = fixtures[10]
-	assert_eq((glass_fx["home"] as Franchise).gameplan.offensive_glass, Gameplan.OffensiveGlassDial.CRASH_GLASS)
-	assert_eq((glass_fx["away"] as Franchise).gameplan.offensive_glass, Gameplan.OffensiveGlassDial.GET_BACK)
+	var glass_fx: BenchmarkLeagueFactory.CalibrationMatchup = fixtures[10]
+	assert_eq(glass_fx.home.gameplan.offensive_glass, Gameplan.OffensiveGlassDial.CRASH_GLASS)
+	assert_eq(glass_fx.away.gameplan.offensive_glass, Gameplan.OffensiveGlassDial.GET_BACK)
 
-	var zero_sub: Dictionary = fixtures[11]
-	assert_false(bool(zero_sub["home_auto_subs"]))
-	assert_true(bool(zero_sub["away_auto_subs"]))
+	var zero_sub: BenchmarkLeagueFactory.CalibrationMatchup = fixtures[11]
+	assert_false(zero_sub.home_auto_subs)
+	assert_true(zero_sub.away_auto_subs)
 
-	var ironman_fx: Dictionary = fixtures[12]
-	var iron_home: Franchise = ironman_fx["home"] as Franchise
-	var iron_away: Franchise = ironman_fx["away"] as Franchise
-	for sid in iron_home.starting_lineup.player_ids:
-		assert_true(iron_home.roster.get_player(sid).has_trait(Trait.Id.IRONMAN))
-	for sid in iron_away.starting_lineup.player_ids:
-		assert_false(iron_away.roster.get_player(sid).has_trait(Trait.Id.IRONMAN))
+	var ironman_fx: BenchmarkLeagueFactory.CalibrationMatchup = fixtures[12]
+	for sid in ironman_fx.home.starting_lineup.player_ids:
+		assert_true(ironman_fx.home.roster.get_player(sid).has_trait(Trait.Id.IRONMAN))
+	for sid in ironman_fx.away.starting_lineup.player_ids:
+		assert_false(ironman_fx.away.roster.get_player(sid).has_trait(Trait.Id.IRONMAN))
 
-	var dtd_fx: Dictionary = fixtures[13]
-	var dtd_star: Player = (dtd_fx["home"] as Franchise).roster.players[0]
+	var dtd_fx: BenchmarkLeagueFactory.CalibrationMatchup = fixtures[13]
+	var dtd_star: Player = dtd_fx.home.roster.get_player(dtd_fx.tracked_home_player_id)
+	assert_not_null(dtd_star)
 	assert_eq(dtd_star.injury_status, InjuryStatus.Status.DAY_TO_DAY)
 	assert_true(dtd_star.is_playing_hurt())
+
+	# Parametric baseline variants
+	var counter_base: BenchmarkLeagueFactory.CalibrationMatchup = fixtures[14]
+	assert_eq(counter_base.home.gameplan.offensive_scheme, OffensiveScheme.Scheme.BALANCED)
+	assert_eq(counter_base.home.gameplan.defensive_scheme, DefensiveScheme.Scheme.BALANCED_MAN)
+	assert_eq(counter_base.away.gameplan.offensive_scheme, OffensiveScheme.Scheme.PAINT_POST)
+
+	var post_base: BenchmarkLeagueFactory.CalibrationMatchup = fixtures[15]
+	assert_eq(post_base.away.gameplan.defensive_scheme, DefensiveScheme.Scheme.BALANCED_MAN)
+	assert_eq(post_fx.away.gameplan.defensive_scheme, DefensiveScheme.Scheme.PACK_THE_PAINT)
+
+	var blitz_base: BenchmarkLeagueFactory.CalibrationMatchup = fixtures[16]
+	assert_eq(blitz_base.home.gameplan.defensive_scheme, DefensiveScheme.Scheme.BALANCED_MAN)
+	assert_eq(blitz_base.tracked_away_player_id, blitz_base.away.roster.players[0].id)
+
+	var blitz_hp_base: BenchmarkLeagueFactory.CalibrationMatchup = fixtures[17]
+	assert_eq(blitz_hp_base.home.gameplan.defensive_scheme, DefensiveScheme.Scheme.BALANCED_MAN)
+	assert_gt(blitz_hp_base.away.roster.players[2].attributes.passing, norm_wing_pass)
+
+	var lock_base: BenchmarkLeagueFactory.CalibrationMatchup = fixtures[18]
+	assert_false(lock_base.home.roster.players[1].has_trait(Trait.Id.LOCKDOWN_DEFENDER))
+	assert_true(lock_base.away.roster.players[1].has_trait(Trait.Id.SHOT_CREATOR))
+	assert_eq(lock_base.tracked_away_player_id, lock_base.away.roster.players[1].id)
+
+
+func test_exhibition_mirror_72_preserves_identities_and_uses_shared_factory() -> void:
+	var matchup: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
+	var home: Franchise = matchup["home"] as Franchise
+	var away: Franchise = matchup["away"] as Franchise
+	assert_not_null(home)
+	assert_not_null(away)
+	assert_eq(home.id, "home-red")
+	assert_eq(home.franchise_name, "Crimson Hawks")
+	assert_eq(home.abbreviation, "CRM")
+	assert_eq(away.id, "away-blu")
+	assert_eq(away.franchise_name, "Royal Harbor")
+	assert_eq(away.abbreviation, "RYL")
+	assert_eq(home.roster.players.size(), 12)
+	assert_eq(away.roster.players.size(), 12)
+	var expected_home_names: Array[String] = [
+		"Marcus Cole", "Devon Price", "Jalen Brooks", "Toby Mercer", "Andre Hayes", "Caleb Foster",
+		"Nolan Grant", "Eli Warren", "Darius Bell", "Victor Stone", "Owen Carter", "Isaac Cruz",
+	]
+	var expected_away_names: Array[String] = [
+		"Julian Reid", "Miles Bennett", "Trevor Shaw", "Gavin Ortiz", "Malcolm Dunn", "Lucas Perry",
+		"Bryce Kelly", "Jordan Ward", "Roman Diaz", "Kenji Sato", "Damon Ross", "Parker Flynn",
+	]
+	for i in range(12):
+		var hp: Player = home.roster.players[i]
+		var ap: Player = away.roster.players[i]
+		assert_eq(hp.id, "home-red-p%02d" % (i + 1))
+		assert_eq(hp.player_name, expected_home_names[i])
+		assert_eq(hp.overall, 72)
+		assert_eq(hp.traits.size(), 0)
+		assert_eq(hp.playstyle, Playstyle.default_for_position(hp.primary_position))
+		assert_eq(ap.id, "away-blu-p%02d" % (i + 1))
+		assert_eq(ap.player_name, expected_away_names[i])
+		assert_eq(ap.overall, 72)
+		assert_eq(ap.traits.size(), 0)
+		assert_eq(ap.playstyle, Playstyle.default_for_position(ap.primary_position))

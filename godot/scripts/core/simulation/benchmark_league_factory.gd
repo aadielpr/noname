@@ -179,14 +179,74 @@ static func create_calibration_schedule(
 	return CalibrationScheduleBuilder.build_82_match_schedule(league.franchises, league.conferences, seed_value)
 
 
+class CalibrationMatchup extends RefCounted:
+	var name: String = ""
+	var home: Franchise = null
+	var away: Franchise = null
+	var neutral_site: bool = true
+	var home_auto_subs: bool = true
+	var away_auto_subs: bool = true
+	var description: String = ""
+	var tracked_home_player_id: String = ""
+	var tracked_away_player_id: String = ""
+
+	func _init(
+		p_name: String = "",
+		p_home: Franchise = null,
+		p_away: Franchise = null,
+		p_neutral_site: bool = true,
+		p_home_auto_subs: bool = true,
+		p_away_auto_subs: bool = true,
+		p_description: String = ""
+	) -> void:
+		name = p_name
+		home = p_home
+		away = p_away
+		neutral_site = p_neutral_site
+		home_auto_subs = p_home_auto_subs
+		away_auto_subs = p_away_auto_subs
+		description = p_description
+
+
 # ---------------------------------------------------------------------------
 # Synthetic Micro-Fixtures
 # ---------------------------------------------------------------------------
 
-static func create_mirror_72_fixture() -> Dictionary:
-	var home: Franchise = _build_uniform_franchise("mirror-home", "Mirror North", "MRN", 72)
-	var away: Franchise = _build_uniform_franchise("mirror-away", "Mirror South", "MRS", 72)
-	return _make_fixture_dict(
+static func create_mirror_72_franchise(
+	franchise_id: String,
+	franchise_name: String,
+	abbreviation: String,
+	name_offset: int = 0
+) -> Franchise:
+	return _build_uniform_franchise(
+		franchise_id,
+		franchise_name,
+		abbreviation,
+		PlayerAttributes.NEUTRAL_RATING,
+		{},
+		null,
+		name_offset
+	)
+
+
+static func create_exhibition_mirror_72_matchup() -> CalibrationMatchup:
+	var home: Franchise = create_mirror_72_franchise("home-red", "Crimson Hawks", "CRM", 0)
+	var away: Franchise = create_mirror_72_franchise("away-blu", "Royal Harbor", "RYL", 12)
+	return CalibrationMatchup.new(
+		"exhibition_mirror_72",
+		home,
+		away,
+		false,
+		true,
+		true,
+		"Exhibition Mirror-72 neutral matchup (Crimson Hawks vs Royal Harbor)."
+	)
+
+
+static func create_mirror_72_fixture() -> CalibrationMatchup:
+	var home: Franchise = create_mirror_72_franchise("mirror-home", "Mirror North", "MRN")
+	var away: Franchise = create_mirror_72_franchise("mirror-away", "Mirror South", "MRS")
+	return CalibrationMatchup.new(
 		"mirror_72",
 		home,
 		away,
@@ -197,10 +257,10 @@ static func create_mirror_72_fixture() -> Dictionary:
 	)
 
 
-static func create_contender_vs_rebuilder_fixture() -> Dictionary:
+static func create_contender_vs_rebuilder_fixture() -> CalibrationMatchup:
 	var home: Franchise = _build_uniform_franchise("contender-84", "Apex Contenders", "APX", 84)
 	var away: Franchise = _build_uniform_franchise("rebuilder-60", "Valley Rebuilders", "VLY", 60)
-	return _make_fixture_dict(
+	return CalibrationMatchup.new(
 		"contender_vs_rebuilder",
 		home,
 		away,
@@ -211,7 +271,7 @@ static func create_contender_vs_rebuilder_fixture() -> Dictionary:
 	)
 
 
-static func create_mvp_plus_72_vs_mirror_fixture() -> Dictionary:
+static func create_mvp_plus_72_vs_mirror_fixture() -> CalibrationMatchup:
 	var home_overrides: Dictionary = {
 		0: {
 			"base": 90,
@@ -220,9 +280,10 @@ static func create_mvp_plus_72_vs_mirror_fixture() -> Dictionary:
 		},
 	}
 	var home: Franchise = _build_uniform_franchise("mvp-home", "Starlight MVP", "MVP", 72, home_overrides)
-	home.gameplan.go_to_scorer_ids = PackedStringArray([home.roster.players[0].id])
-	var away: Franchise = _build_uniform_franchise("mirror-away", "Mirror South", "MRS", 72)
-	return _make_fixture_dict(
+	var star_id: String = home.roster.players[0].id
+	home.gameplan.go_to_scorer_ids = PackedStringArray([star_id])
+	var away: Franchise = create_mirror_72_franchise("mirror-away", "Mirror South", "MRS")
+	var matchup := CalibrationMatchup.new(
 		"mvp_plus_72_vs_mirror",
 		home,
 		away,
@@ -231,12 +292,15 @@ static func create_mvp_plus_72_vs_mirror_fixture() -> Dictionary:
 		true,
 		"72-OVR Roster plus one 90-OVR MVP vs Mirror-72 on neutral court."
 	)
+	matchup.tracked_home_player_id = star_id
+	return matchup
 
 
-static func create_counter_scheme_vs_contender_fixture() -> Dictionary:
-	var home_gp := Gameplan.new(
-		OffensiveScheme.Scheme.PACE_AND_SPACE,
-		DefensiveScheme.Scheme.PACK_THE_PAINT
+static func create_counter_scheme_vs_contender_fixture(use_counter_schemes: bool = true) -> CalibrationMatchup:
+	var home_gp: Gameplan = (
+		Gameplan.new(OffensiveScheme.Scheme.PACE_AND_SPACE, DefensiveScheme.Scheme.PACK_THE_PAINT)
+		if use_counter_schemes
+		else Gameplan.default_gameplan()
 	)
 	var home: Franchise = _build_uniform_franchise("counter-72", "Tactical Counters", "TCT", 72, {}, home_gp)
 
@@ -245,18 +309,22 @@ static func create_counter_scheme_vs_contender_fixture() -> Dictionary:
 		DefensiveScheme.Scheme.PACK_THE_PAINT
 	)
 	var away: Franchise = _build_uniform_franchise("contender-84", "Apex Contenders", "APX", 84, {}, away_gp)
-	return _make_fixture_dict(
-		"counter_scheme_vs_contender",
+	return CalibrationMatchup.new(
+		"counter_scheme_vs_contender" if use_counter_schemes else "counter_scheme_vs_contender_baseline",
 		home,
 		away,
 		true,
 		true,
 		true,
-		"72-OVR Franchise running optimal counter-Schemes (Pace & Space + Pack the Paint) vs 84-OVR Paint/Post Contender."
+		(
+			"72-OVR Franchise running optimal counter-Schemes (Pace & Space + Pack the Paint) vs 84-OVR Paint/Post Contender."
+			if use_counter_schemes
+			else "72-OVR Franchise running Balanced Schemes vs 84-OVR Paint/Post Contender."
+		)
 	)
 
 
-static func create_five_out_vs_pack_paint_fixture() -> Dictionary:
+static func create_five_out_vs_pack_paint_fixture() -> CalibrationMatchup:
 	var home_overrides: Dictionary = {}
 	for i in range(12):
 		home_overrides[i] = {"attrs": {"three_point": 82, "passing": 76, "offensive_iq": 76}}
@@ -271,7 +339,7 @@ static func create_five_out_vs_pack_paint_fixture() -> Dictionary:
 		DefensiveScheme.Scheme.PACK_THE_PAINT
 	)
 	var away: Franchise = _build_uniform_franchise("pack-paint", "Paint Packers", "PKP", 72, {}, away_gp)
-	return _make_fixture_dict(
+	return CalibrationMatchup.new(
 		"five_out_vs_pack_paint",
 		home,
 		away,
@@ -282,7 +350,9 @@ static func create_five_out_vs_pack_paint_fixture() -> Dictionary:
 	)
 
 
-static func create_post_bruisers_vs_pack_paint_fixture() -> Dictionary:
+static func create_post_bruisers_vs_pack_paint_fixture(
+	away_defensive_scheme: DefensiveScheme.Scheme = DefensiveScheme.Scheme.PACK_THE_PAINT
+) -> CalibrationMatchup:
 	var home_overrides: Dictionary = {
 		3: {"attrs": {"inside_finishing": 84, "strength": 84, "rebounding": 82, "three_point": 56}},
 		4: {"attrs": {"inside_finishing": 86, "strength": 86, "rebounding": 84, "three_point": 52}},
@@ -297,24 +367,28 @@ static func create_post_bruisers_vs_pack_paint_fixture() -> Dictionary:
 
 	var away_gp := Gameplan.new(
 		OffensiveScheme.Scheme.BALANCED,
-		DefensiveScheme.Scheme.PACK_THE_PAINT
+		away_defensive_scheme
 	)
 	var away: Franchise = _build_uniform_franchise("pack-paint", "Paint Packers", "PKP", 72, {}, away_gp)
-	return _make_fixture_dict(
-		"post_bruisers_vs_pack_paint",
+	var is_default: bool = away_defensive_scheme == DefensiveScheme.Scheme.PACK_THE_PAINT
+	return CalibrationMatchup.new(
+		"post_bruisers_vs_pack_paint" if is_default else "post_bruisers_vs_pack_paint_baseline",
 		home,
 		away,
 		true,
 		true,
 		true,
-		"Post Bruisers (Paint/Post Attack) vs Pack the Paint on neutral court."
+		"Post Bruisers (Paint/Post Attack) vs %s on neutral court." % DefensiveScheme.to_label(away_defensive_scheme)
 	)
 
 
-static func create_blitz_vs_iso_fixture(high_passing_wings: bool = false) -> Dictionary:
+static func create_blitz_vs_iso_fixture(
+	high_passing_wings: bool = false,
+	home_defensive_scheme: DefensiveScheme.Scheme = DefensiveScheme.Scheme.BLITZ_TRAP
+) -> CalibrationMatchup:
 	var home_gp := Gameplan.new(
 		OffensiveScheme.Scheme.BALANCED,
-		DefensiveScheme.Scheme.BLITZ_TRAP
+		home_defensive_scheme
 	)
 	var home: Franchise = _build_uniform_franchise("blitz-def", "Blitz Trappers", "BLZ", 72, {}, home_gp)
 
@@ -341,27 +415,35 @@ static func create_blitz_vs_iso_fixture(high_passing_wings: bool = false) -> Dic
 		away_overrides,
 		away_gp
 	)
-	away.gameplan.go_to_scorer_ids = PackedStringArray([away.roster.players[0].id])
+	var iso_star_id: String = away.roster.players[0].id
+	away.gameplan.go_to_scorer_ids = PackedStringArray([iso_star_id])
 
-	return _make_fixture_dict(
-		"blitz_vs_iso_high_passing" if high_passing_wings else "blitz_vs_iso_normal",
+	var base_name: String = "blitz_vs_iso_high_passing" if high_passing_wings else "blitz_vs_iso_normal"
+	var fixture_name: String = base_name if home_defensive_scheme == DefensiveScheme.Scheme.BLITZ_TRAP else base_name + "_baseline"
+	var matchup := CalibrationMatchup.new(
+		fixture_name,
 		home,
 		away,
 		true,
 		true,
 		true,
-		"Blitz/Trap defense vs Iso/Star-Heavy offense with %s wings." % ("high-Passing (88)" if high_passing_wings else "normal-Passing (72)")
+		"%s defense vs Iso/Star-Heavy offense with %s wings." % [
+			DefensiveScheme.to_label(home_defensive_scheme),
+			"high-Passing (88)" if high_passing_wings else "normal-Passing (72)",
+		]
 	)
+	matchup.tracked_away_player_id = iso_star_id
+	return matchup
 
 
-static func create_lockdown_vs_shot_creator_fixture() -> Dictionary:
-	var home_overrides: Dictionary = {
-		1: {
-			"playstyle": Playstyle.Style.TWO_WAY_GUARD,
-			"attrs": {"perimeter_defense": 90, "defensive_iq": 86, "speed": 82},
-			"traits": [Trait.Id.LOCKDOWN_DEFENDER],
-		},
+static func create_lockdown_vs_shot_creator_fixture(include_lockdown_trait: bool = true) -> CalibrationMatchup:
+	var home_slot_override: Dictionary = {
+		"playstyle": Playstyle.Style.TWO_WAY_GUARD,
+		"attrs": {"perimeter_defense": 90, "defensive_iq": 86, "speed": 82},
 	}
+	if include_lockdown_trait:
+		home_slot_override["traits"] = [Trait.Id.LOCKDOWN_DEFENDER]
+	var home_overrides: Dictionary = {1: home_slot_override}
 	var away_overrides: Dictionary = {
 		1: {
 			"playstyle": Playstyle.Style.PERIMETER_SHOOTER,
@@ -371,22 +453,30 @@ static func create_lockdown_vs_shot_creator_fixture() -> Dictionary:
 	}
 	var home: Franchise = _build_uniform_franchise("lockdown-home", "Lockdown Wings", "LCK", 72, home_overrides)
 	var away: Franchise = _build_uniform_franchise("creator-away", "Shot Creators", "SCR", 72, away_overrides)
+	var defender_id: String = home.roster.players[1].id
+	var shot_creator_id: String = away.roster.players[1].id
 	home.gameplan.key_matchups = [
-		Gameplan.KeyMatchupOverride.new(home.roster.players[1].id, away.roster.players[1].id),
+		Gameplan.KeyMatchupOverride.new(defender_id, shot_creator_id),
 	]
-	away.gameplan.go_to_scorer_ids = PackedStringArray([away.roster.players[1].id])
-	return _make_fixture_dict(
-		"lockdown_vs_shot_creator",
+	away.gameplan.go_to_scorer_ids = PackedStringArray([shot_creator_id])
+	var matchup := CalibrationMatchup.new(
+		"lockdown_vs_shot_creator" if include_lockdown_trait else "lockdown_vs_shot_creator_baseline",
 		home,
 		away,
 		true,
 		true,
 		true,
-		"Lockdown Defender SG matched directly onto Shot Creator SG on neutral court."
+		(
+			"Lockdown Defender SG matched directly onto Shot Creator SG on neutral court."
+			if include_lockdown_trait
+			else "Non-Lockdown Defender SG matched directly onto Shot Creator SG on neutral court."
+		)
 	)
+	matchup.tracked_away_player_id = shot_creator_id
+	return matchup
 
 
-static func create_fast_vs_slow_pace_fixture() -> Dictionary:
+static func create_fast_vs_slow_pace_fixture() -> CalibrationMatchup:
 	var home_gp := Gameplan.new(
 		OffensiveScheme.Scheme.BALANCED,
 		DefensiveScheme.Scheme.BALANCED_MAN,
@@ -399,7 +489,7 @@ static func create_fast_vs_slow_pace_fixture() -> Dictionary:
 	)
 	var home: Franchise = _build_uniform_franchise("fast-pace", "Tempo Runners", "FST", 72, {}, home_gp)
 	var away: Franchise = _build_uniform_franchise("slow-pace", "Halfcourt Grinders", "SLW", 72, {}, away_gp)
-	return _make_fixture_dict(
+	return CalibrationMatchup.new(
 		"fast_vs_slow_pace",
 		home,
 		away,
@@ -410,7 +500,7 @@ static func create_fast_vs_slow_pace_fixture() -> Dictionary:
 	)
 
 
-static func create_crash_glass_vs_get_back_fixture() -> Dictionary:
+static func create_crash_glass_vs_get_back_fixture() -> CalibrationMatchup:
 	var home_gp := Gameplan.new(
 		OffensiveScheme.Scheme.BALANCED,
 		DefensiveScheme.Scheme.BALANCED_MAN,
@@ -425,7 +515,7 @@ static func create_crash_glass_vs_get_back_fixture() -> Dictionary:
 	)
 	var home: Franchise = _build_uniform_franchise("crash-glass", "Board Crashers", "CRG", 72, {}, home_gp)
 	var away: Franchise = _build_uniform_franchise("get-back", "Transition Wall", "GTB", 72, {}, away_gp)
-	return _make_fixture_dict(
+	return CalibrationMatchup.new(
 		"crash_glass_vs_get_back",
 		home,
 		away,
@@ -436,10 +526,10 @@ static func create_crash_glass_vs_get_back_fixture() -> Dictionary:
 	)
 
 
-static func create_zero_sub_vs_nine_man_fixture() -> Dictionary:
-	var home: Franchise = _build_uniform_franchise("zero-sub", "Iron Five", "ZSB", 72)
-	var away: Franchise = _build_uniform_franchise("nine-man", "Deep Rotation", "NIN", 72)
-	return _make_fixture_dict(
+static func create_zero_sub_vs_nine_man_fixture() -> CalibrationMatchup:
+	var home: Franchise = create_mirror_72_franchise("zero-sub", "Iron Five", "ZSB")
+	var away: Franchise = create_mirror_72_franchise("nine-man", "Deep Rotation", "NIN")
+	return CalibrationMatchup.new(
 		"zero_sub_vs_nine_man",
 		home,
 		away,
@@ -450,7 +540,7 @@ static func create_zero_sub_vs_nine_man_fixture() -> Dictionary:
 	)
 
 
-static func create_ironman_endurance_fixture() -> Dictionary:
+static func create_ironman_endurance_fixture() -> CalibrationMatchup:
 	var home_overrides: Dictionary = {}
 	var away_overrides: Dictionary = {}
 	for i in range(5):
@@ -463,7 +553,7 @@ static func create_ironman_endurance_fixture() -> Dictionary:
 		}
 	var home: Franchise = _build_uniform_franchise("ironman-home", "Ironman Five", "IRN", 72, home_overrides)
 	var away: Franchise = _build_uniform_franchise("standard-away", "Standard Five", "STD", 72, away_overrides)
-	return _make_fixture_dict(
+	return CalibrationMatchup.new(
 		"ironman_endurance",
 		home,
 		away,
@@ -474,7 +564,7 @@ static func create_ironman_endurance_fixture() -> Dictionary:
 	)
 
 
-static func create_day_to_day_play_hurt_fixture() -> Dictionary:
+static func create_day_to_day_play_hurt_fixture() -> CalibrationMatchup:
 	var home_overrides: Dictionary = {
 		0: {
 			"base": 90,
@@ -485,9 +575,10 @@ static func create_day_to_day_play_hurt_fixture() -> Dictionary:
 		},
 	}
 	var home: Franchise = _build_uniform_franchise("dtd-home", "Banged-Up Stars", "DTD", 72, home_overrides)
-	home.gameplan.go_to_scorer_ids = PackedStringArray([home.roster.players[0].id])
-	var away: Franchise = _build_uniform_franchise("healthy-away", "Healthy Mirror", "HLT", 72)
-	return _make_fixture_dict(
+	var star_id: String = home.roster.players[0].id
+	home.gameplan.go_to_scorer_ids = PackedStringArray([star_id])
+	var away: Franchise = create_mirror_72_franchise("healthy-away", "Healthy Mirror", "HLT")
+	var matchup := CalibrationMatchup.new(
 		"day_to_day_play_hurt",
 		home,
 		away,
@@ -496,6 +587,8 @@ static func create_day_to_day_play_hurt_fixture() -> Dictionary:
 		true,
 		"Day-to-Day play_hurt=true 90-OVR star + 72s vs healthy Mirror-72 on neutral court."
 	)
+	matchup.tracked_home_player_id = star_id
+	return matchup
 
 
 # ---------------------------------------------------------------------------
@@ -842,33 +935,14 @@ static func _pick_unique_jersey(used: Dictionary, rng: Xoshiro256PlusPlus) -> in
 # Micro-Fixture Helpers
 # ---------------------------------------------------------------------------
 
-static func _make_fixture_dict(
-	p_name: String,
-	home: Franchise,
-	away: Franchise,
-	neutral_site: bool,
-	home_auto_subs: bool,
-	away_auto_subs: bool,
-	description: String
-) -> Dictionary:
-	return {
-		"name": p_name,
-		"home": home,
-		"away": away,
-		"neutral_site": neutral_site,
-		"home_auto_subs": home_auto_subs,
-		"away_auto_subs": away_auto_subs,
-		"description": description,
-	}
-
-
 static func _build_uniform_franchise(
 	franchise_id: String,
 	franchise_name: String,
 	abbreviation: String,
 	base_rating: int,
 	slot_overrides: Dictionary = {},
-	gameplan: Gameplan = null
+	gameplan: Gameplan = null,
+	name_offset: int = 0
 ) -> Franchise:
 	var players: Array[Player] = []
 	var starters := PackedStringArray()
@@ -894,7 +968,8 @@ static func _build_uniform_franchise(
 		var play_hurt: bool = bool(ov.get("play_hurt", false))
 
 		var pid: String = "%s-p%02d" % [franchise_id, i + 1]
-		var p_name: String = "%s %s" % [FIRST_NAMES[i % FIRST_NAMES.size()], LAST_NAMES[i % LAST_NAMES.size()]]
+		var name_idx: int = (name_offset + i) % FIRST_NAMES.size()
+		var p_name: String = "%s %s" % [FIRST_NAMES[name_idx], LAST_NAMES[name_idx % LAST_NAMES.size()]]
 		players.append(Player.new(
 			pid,
 			p_name,
