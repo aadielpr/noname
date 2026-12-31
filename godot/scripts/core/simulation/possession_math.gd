@@ -385,27 +385,27 @@ class PossessionContext extends RefCounted:
 		var mult: float = 1.0
 		match own_gp.pace:
 			Gameplan.PaceDial.FAST:
-				mult *= float(_tuning.get_value("tactics.dials.fast_pace_drain_multiplier"))
+				mult *= _tuning.tactics.dials.fast_pace_drain_multiplier
 			Gameplan.PaceDial.SLOW:
-				mult *= float(_tuning.get_value("tactics.dials.slow_pace_drain_multiplier"))
+				mult *= _tuning.tactics.dials.slow_pace_drain_multiplier
 			_:
 				pass
 
 		if not is_on_offense:
 			match own_gp.defensive_pressure:
 				Gameplan.DefensivePressureDial.CONSERVATIVE:
-					mult *= float(_tuning.get_value("tactics.dials.conservative_pressure_drain_multiplier"))
+					mult *= _tuning.tactics.dials.conservative_pressure_drain_multiplier
 				Gameplan.DefensivePressureDial.AGGRESSIVE:
-					mult *= float(_tuning.get_value("tactics.dials.aggressive_pressure_drain_multiplier"))
+					mult *= _tuning.tactics.dials.aggressive_pressure_drain_multiplier
 				_:
 					pass
 		else:
 			if own_gp.offensive_scheme == OffensiveScheme.Scheme.PICK_AND_ROLL:
 				if player_id == _derived.primary_handler_id:
-					mult *= float(_tuning.get_value("tactics.offensive_schemes.pick_and_roll.handler_drain_mult"))
+					mult *= _tuning.tactics.offensive_schemes.pick_and_roll.handler_drain_mult
 			elif own_gp.offensive_scheme == OffensiveScheme.Scheme.ISO_STAR:
 				if player_id == _derived.top_scorer_id:
-					mult *= float(_tuning.get_value("tactics.offensive_schemes.iso_star.star_drain_mult"))
+					mult *= _tuning.tactics.offensive_schemes.iso_star.star_drain_mult
 
 		return mult
 
@@ -426,6 +426,7 @@ static func is_clutch_time(
 	home_score: int,
 	away_score: int
 ) -> bool:
+	# Audit [structural]: NBA clutch window definition (final 2:00 of Q4/OT, margin <= 5).
 	return period >= regulation_periods and clock_seconds <= 120 and absi(home_score - away_score) <= 5
 
 
@@ -452,7 +453,8 @@ static func evaluate_endgame_action(
 	var e_def: Gameplan = def_gp if def_gp != null else Gameplan.default_gameplan()
 	var off_margin: int = off_points - def_points
 	var def_margin: int = -off_margin
-	var foul_up_3_max: int = int(tuning.get_value("tactics.endgame.foul_up_three_max_clock_seconds"))
+	var foul_up_3_max: int = tuning.tactics.endgame.foul_up_three_max_clock_seconds
+	# Audit [structural]: clock gates (> 120, > 1, > 6) and auto margin windows (foul [-8, -1], bleed [1, 8], hurry-up [-12, -3]).
 
 	if e_def.foul_up_three != Gameplan.EndgameToggle.FORCE_OFF \
 		and def_margin == 3 \
@@ -511,9 +513,9 @@ static func compute_creation_score(eff: EffectiveRatings) -> float:
 
 static func compute_usage_shares(ctx: PossessionContext, include_hot_usage: bool = true) -> Dictionary:
 	var tactics: _TacticsState = ctx._derived.tactics
-	var exponent: float = maxf(0.50, float(ctx._tuning.get_value("usage.power_law_exponent")) + tactics.usage_exponent_delta)
-	var floor_val: float = float(ctx._tuning.get_value("usage.min_usage_floor"))
-	var hot_pull: float = float(ctx._tuning.get_value("rhythm.hot_usage_pull"))
+	var exponent: float = maxf(0.50, ctx._tuning.usage.power_law_exponent + tactics.usage_exponent_delta)
+	var floor_val: float = ctx._tuning.usage.min_usage_floor
+	var hot_pull: float = ctx._tuning.rhythm.hot_usage_pull
 	var hot_ids: Dictionary = ctx._off._hot_usage_ids if include_hot_usage else {}
 	var ids: PackedStringArray = ctx._off._lineup.player_ids
 	var n: int = ids.size()
@@ -582,8 +584,9 @@ static func compute_usage_overload_delta_z(
 	tuning: SimulationTuningConfig
 ) -> float:
 	var overload_pct: float = maxf(0.0, (usage_share - role_baseline) * 100.0)
-	var slope: float = float(tuning.get_value("usage.overload_slope_per_pct"))
-	var mult: float = float(tuning.get_value("usage.overload_interior_multiplier")) if ShotZone.is_interior(zone) else 1.0
+	var slope: float = tuning.usage.overload_slope_per_pct
+	var mult: float = tuning.usage.overload_interior_multiplier if ShotZone.is_interior(zone) else 1.0
+	# Audit [tunable]: overload curvature factor `0.03 * overload_pct`.
 	var curved: float = overload_pct * (1.0 + 0.03 * overload_pct)
 	return slope * curved * mult
 
@@ -596,13 +599,13 @@ static func compute_transition_probability(trigger: int, ctx: PossessionContext)
 	var tactics: _TacticsState = ctx._derived.tactics
 	var p0: float = 0.140
 	if trigger == TRIGGER_LIVE_BALL_STEAL:
-		p0 += float(ctx._tuning.get_value("shot_clock.transition_steal_boost"))
+		p0 += ctx._tuning.shot_clock.transition_steal_boost
 	elif trigger == TRIGGER_LONG_REBOUND:
-		p0 += float(ctx._tuning.get_value("shot_clock.transition_long_rebound_boost"))
+		p0 += ctx._tuning.shot_clock.transition_long_rebound_boost
 	p0 = clampf((p0 + tactics.transition_prob_delta) * tactics.transition_prob_mult, 0.02, 0.85)
 	var off_pace: float = 0.85 * _avg_rating(ctx._off._lineup, ctx._off._eff, "speed") + 0.15 * _avg_rating(ctx._off._lineup, ctx._off._eff, "stamina")
 	var def_pace: float = 0.65 * _avg_rating(ctx._def._lineup, ctx._def._eff, "speed") + 0.25 * _avg_rating(ctx._def._lineup, ctx._def._eff, "defensive_iq") + 0.10 * _avg_rating(ctx._def._lineup, ctx._def._eff, "stamina")
-	var b2b_drag: float = float(ctx._tuning.get_value("fatigue.b2b_other_drag")) * 4.0
+	var b2b_drag: float = ctx._tuning.fatigue.b2b_other_drag * 4.0
 	var b2b_z: float = (-b2b_drag if ctx._off._is_b2b else 0.0) + (b2b_drag if ctx._def._is_b2b else 0.0)
 	return clampf(sigmoid(logit(p0) + 0.003 * (off_pace - def_pace) + b2b_z), 0.04, 0.78)
 
@@ -614,7 +617,7 @@ static func compute_late_clock_probabilities(ctx: PossessionContext) -> Dictiona
 	var late_dz: float = ctx._derived.tactics.late_clock_z_delta
 	var late_or_desp: float = clampf(sigmoid(logit(0.19) + 0.004 * diff + late_dz), 0.06, 0.55)
 	var desp_given_late: float = clampf(sigmoid(logit(0.32) + 0.003 * diff), 0.12, 0.55)
-	var v_base: float = float(ctx._tuning.get_value("shot_clock.violation_24s_base_rate"))
+	var v_base: float = ctx._tuning.shot_clock.violation_24s_base_rate
 	var p_cond_base: float = clampf(v_base / 0.06, 0.01, 0.50)
 	var violation_24s_given_desp: float = clampf(sigmoid(logit(p_cond_base) + 0.004 * diff), 0.02, 0.40)
 	return {
@@ -652,7 +655,7 @@ static func compute_turnover_breakdown(
 ) -> Dictionary:
 	var tactics: _TacticsState = ctx._derived.tactics
 	var anchor: float = ctx._tuning.rating_anchor
-	var base_tov: float = maxf(0.01, float(ctx._tuning.get_value("possession_rates.base_turnover_rate")) - float(ctx._tuning.get_value("shot_clock.violation_24s_base_rate")))
+	var base_tov: float = maxf(0.01, ctx._tuning.possession_rates.base_turnover_rate - ctx._tuning.shot_clock.violation_24s_base_rate)
 	var off_sec: float = 0.45 * handler_eff.get_by_key("ball_handling") + 0.35 * _avg_rating(ctx._off._lineup, ctx._off._eff, "passing") + 0.20 * _avg_rating(ctx._off._lineup, ctx._off._eff, "offensive_iq")
 	var def_dis: float = 0.55 * _avg_rating(ctx._def._lineup, ctx._def._eff, "perimeter_defense") + 0.30 * _avg_rating(ctx._def._lineup, ctx._def._eff, "defensive_iq") + 0.15 * _avg_rating(ctx._def._lineup, ctx._def._eff, "speed")
 	var z: float = logit(base_tov) - 0.0020 * (off_sec - anchor) + 0.0015 * (def_dis - anchor)
@@ -663,14 +666,14 @@ static func compute_turnover_breakdown(
 
 	var p_tov: float = clampf(sigmoid(z), 0.02, 0.36)
 	if _lineup_has_position_trait(ctx._off._lineup, ctx._off._roster, PrimaryPosition.Position.PG, Trait.Id.FLOOR_GENERAL):
-		p_tov *= float(ctx._tuning.get_value("traits.floor_general_tov_multiplier"))
+		p_tov *= ctx._tuning.traits.floor_general_tov_multiplier
 
-	var base_steal_share: float = float(ctx._tuning.get_value("possession_rates.live_ball_steal_share"))
+	var base_steal_share: float = ctx._tuning.possession_rates.live_ball_steal_share
 	var steal_edge: float = (0.60 * _avg_rating(ctx._def._lineup, ctx._def._eff, "perimeter_defense") + 0.40 * _avg_rating(ctx._def._lineup, ctx._def._eff, "speed")) - handler_eff.get_by_key("ball_handling")
 	var steal_share: float = clampf(sigmoid(logit(base_steal_share) + 0.014 * steal_edge), 0.25, 0.85)
 
 	if _lineup_has_trait(ctx._def._lineup, ctx._def._roster, Trait.Id.TWO_WAY_DISRUPTOR):
-		var twd_mult: float = float(ctx._tuning.get_value("traits.two_way_disruptor_steal_multiplier"))
+		var twd_mult: float = ctx._tuning.traits.two_way_disruptor_steal_multiplier
 		var live_tov: float = p_tov * steal_share * twd_mult
 		var dead_tov: float = p_tov * (1.0 - steal_share)
 		var total_tov: float = live_tov + dead_tov
@@ -686,6 +689,7 @@ static func compute_turnover_breakdown(
 	p_tov = clampf(total_tov_t, 0.02, 0.45)
 	steal_share = live_tov_t / total_tov_t if total_tov_t > 0.0 else base_steal_share
 
+	# Audit [tunable]: score-margin turnover urgency (threshold 6, ramp /15, slope 0.022).
 	var off_score_margin: int = ctx.score_margin
 	if absi(off_score_margin) >= 6:
 		var urgency: float = clampf((float(absi(off_score_margin)) - 5.0) / 15.0, 0.0, 1.0)
@@ -699,7 +703,7 @@ static func compute_turnover_breakdown(
 
 
 static func pick_stealer(ctx: PossessionContext, rng: Xoshiro256PlusPlus) -> String:
-	var twd_mult: float = float(ctx._tuning.get_value("traits.two_way_disruptor_steal_multiplier"))
+	var twd_mult: float = ctx._tuning.traits.two_way_disruptor_steal_multiplier
 	var weights: Array[float] = []
 	weights.resize(ctx._def._lineup.player_ids.size())
 	for i in range(ctx._def._lineup.player_ids.size()):
@@ -720,7 +724,7 @@ static func pick_stealer(ctx: PossessionContext, rng: Xoshiro256PlusPlus) -> Str
 
 static func compute_non_shooting_foul_probability(ctx: PossessionContext) -> float:
 	var anchor: float = ctx._tuning.rating_anchor
-	var base_nsf: float = float(ctx._tuning.get_value("possession_rates.non_shooting_foul_rate"))
+	var base_nsf: float = ctx._tuning.possession_rates.non_shooting_foul_rate
 	var off_draw: float = 0.55 * _avg_rating(ctx._off._lineup, ctx._off._eff, "offensive_iq") + 0.45 * _avg_rating(ctx._off._lineup, ctx._off._eff, "ball_handling")
 	var def_disc: float = _avg_rating(ctx._def._lineup, ctx._def._eff, "defensive_iq")
 	var p: float = clampf(sigmoid(logit(base_nsf) + 0.002 * (off_draw - anchor) - 0.0025 * (def_disc - anchor)), 0.015, 0.16)
@@ -751,11 +755,12 @@ static func compute_zone_probabilities(
 	var oiq: float = shooter_eff.get_by_key("offensive_iq") - skill_mean
 	var spd: float = shooter_eff.get_by_key("speed") - skill_mean
 
-	var w_rim: float = float(ctx._tuning.get_value("shot_zones.at_rim.frequency")) * exp(0.014 * inside + 0.006 * spd + 0.004 * oiq)
-	var w_smid: float = float(ctx._tuning.get_value("shot_zones.short_mid.frequency")) * exp(0.007 * inside + 0.007 * mid)
-	var w_lmid: float = float(ctx._tuning.get_value("shot_zones.long_mid.frequency")) * exp(0.012 * mid - 0.006 * oiq)
-	var w_c3: float = float(ctx._tuning.get_value("shot_zones.corner_3.frequency")) * exp(0.004 * tp + 0.004 * oiq)
-	var w_ab3: float = float(ctx._tuning.get_value("shot_zones.above_break_3.frequency")) * exp(0.004 * tp + 0.004 * bh)
+	var zones: SimulationTuningConfig.ShotZonesSection = ctx._tuning.shot_zones
+	var w_rim: float = zones.at_rim.frequency * exp(0.014 * inside + 0.006 * spd + 0.004 * oiq)
+	var w_smid: float = zones.short_mid.frequency * exp(0.007 * inside + 0.007 * mid)
+	var w_lmid: float = zones.long_mid.frequency * exp(0.012 * mid - 0.006 * oiq)
+	var w_c3: float = zones.corner_3.frequency * exp(0.004 * tp + 0.004 * oiq)
+	var w_ab3: float = zones.above_break_3.frequency * exp(0.004 * tp + 0.004 * bh)
 
 	match clock_phase:
 		ShotClockPhase.Phase.TRANSITION:
@@ -789,7 +794,7 @@ static func compute_zone_probabilities(
 
 	var det_diff: float = weighted_sum - a
 	if _lineup_has_trait(ctx._def._lineup, ctx._def._roster, Trait.Id.PAINT_ANCHOR):
-		var pa_mult: float = float(ctx._tuning.get_value("traits.paint_anchor_rim_deterrence_multiplier"))
+		var pa_mult: float = ctx._tuning.traits.paint_anchor_rim_deterrence_multiplier
 		if det_diff >= 0.0:
 			det_diff = (det_diff + 5.0) * pa_mult
 		else:
@@ -818,6 +823,7 @@ static func compute_zone_probabilities(
 		ShotZone.Zone.ABOVE_BREAK_3: w_ab3 / total,
 	}
 
+	# Audit [tunable]: clutch trailing-by-2 (clock <= 45, margin == -2) 2PT-hunting zone multipliers.
 	if ctx.is_clutch and ctx._clock_after <= 45 and ctx.score_margin == -2:
 		var w_rim_c: float = float(zone_probs[ShotZone.Zone.AT_RIM]) * 1.8
 		var w_sm_c: float = float(zone_probs[ShotZone.Zone.SHORT_MID]) * 1.4
@@ -888,7 +894,7 @@ static func select_primary_defender(
 			if score < weakest_score:
 				weakest_score = score
 				weakest_slot = i
-		var hunt_share: float = float(ctx._tuning.get_value("possession_rates.weak_link_hunt_share"))
+		var hunt_share: float = ctx._tuning.possession_rates.weak_link_hunt_share
 		hunt_share = clampf((hunt_share + tactics.weak_link_hunt_bonus) * tactics.weak_link_hunt_mult, 0.0, 0.85)
 		var assigned_defender: Player = def_roster.get_player(def_lineup.player_ids[assigned_slot])
 		if assigned_defender != null and assigned_defender.has_trait(Trait.Id.LOCKDOWN_DEFENDER):
@@ -991,6 +997,7 @@ static func _apply_switch_mismatch_mult(mm: float, was_switched: bool, ctx: Poss
 
 
 static func _is_clutch_trailing(ctx: PossessionContext) -> bool:
+	# Audit [structural]: clutch trailing window (clock <= 45, margin in [-3, -1]).
 	return ctx.is_clutch and ctx._clock_after <= 45 and ctx.score_margin < 0 and ctx.score_margin >= -3
 
 
@@ -1033,13 +1040,14 @@ static func compute_openness_probabilities(
 				fat_pen_sum += compute_fatigue_closeout_penalty(d_energy, tuning)
 			def_closeout -= (fat_pen_sum / maxf(1.0, float(def_lineup.player_ids.size()))) * 24.0
 		if ctx._def._is_b2b:
-			def_closeout -= float(tuning.get_value("fatigue.b2b_other_drag")) * 80.0
+			def_closeout -= tuning.fatigue.b2b_other_drag * 80.0
 	var max_tm_creation: float = 0.0
 	for opid in off_lineup.player_ids:
 		if opid != shooter_id:
 			max_tm_creation = maxf(max_tm_creation, compute_creation_score(off_eff[opid]))
 	var star_gravity: float = maxf(0.0, max_tm_creation - 84.0) * 0.240
-	var ato_open_tilt: float = float(tuning.get_value("timeout.ato_open_tilt")) if ctx._used_ato_bonus else 0.0
+	var ato_open_tilt: float = tuning.timeout.ato_open_tilt if ctx._used_ato_bonus else 0.0
+	# Audit [tunable]: clutch trailing openness tilt (+0.45 -> +0.675 shift via * 1.5).
 	if _is_clutch_trailing(ctx):
 		ato_open_tilt += 0.45
 	var shift: float = 0.0025 * (off_spacing - def_closeout) + star_gravity + ato_open_tilt * 1.5
@@ -1086,6 +1094,7 @@ static func apply_pull_up_openness_shift(
 		return openness
 	if zone != ShotZone.Zone.ABOVE_BREAK_3 and zone != ShotZone.Zone.LONG_MID:
 		return openness
+	# Audit [structural]: linear mapping from pull-up openness shift to single-tier step probability.
 	var shift_prob: float = clampf(absf(pull_up_shift) * 2.0, 0.0, 0.8)
 	if pull_up_shift > 0.0 and openness < ShotQuality.Tier.WIDE_OPEN:
 		if rng.chance(shift_prob):
@@ -1135,12 +1144,12 @@ static func baseline_context_z(zone: ShotZone.Zone, tuning: SimulationTuningConf
 	var open_z: float = 0.0
 	var tiers: Array[ShotQuality.Tier] = ShotQuality.all()
 	for i in range(tiers.size()):
-		open_z += float(base_open[i]) * float(tuning.get_value("openness.%s" % ShotQuality.config_key(tiers[i])))
+		open_z += float(base_open[i]) * tuning.openness.delta_z_for(tiers[i])
 	var base_cs: float = float(BASE_CATCH_AND_SHOOT_SHARE[zone])
-	var cs_dz: float = float(tuning.get_value("creation.catch_and_shoot_delta_z"))
-	var pu_dz: float = float(tuning.get_value("creation.pull_up_delta_z"))
-	var late_dz: float = float(tuning.get_value("shot_clock.late_clock_delta_z"))
-	var desp_dz: float = float(tuning.get_value("shot_clock.desperation_delta_z"))
+	var cs_dz: float = tuning.creation.catch_and_shoot_delta_z
+	var pu_dz: float = tuning.creation.pull_up_delta_z
+	var late_dz: float = tuning.shot_clock.late_clock_delta_z
+	var desp_dz: float = tuning.shot_clock.desperation_delta_z
 	return open_z + base_cs * cs_dz + (1.0 - base_cs) * pu_dz + 0.13 * late_dz + 0.06 * desp_dz
 
 
@@ -1160,7 +1169,7 @@ static func compute_block_probability(
 	var defender: Player = ctx._def._roster.get_player(defender_id)
 	var defender_eff: EffectiveRatings = ctx._def._eff[defender_id]
 	var a: float = ctx._tuning.rating_anchor
-	var base_blk: float = float(ctx._tuning.get_value("shot_zones.%s.block_rate" % ShotZone.config_key(zone)))
+	var base_blk: float = ctx._tuning.shot_zones.for_zone(zone).block_rate
 	var def_blk: float
 	if ShotZone.is_interior(zone):
 		def_blk = (
@@ -1189,7 +1198,7 @@ static func compute_block_probability(
 	if ShotZone.is_interior(zone):
 		var has_anchor: bool = (defender != null and defender.has_trait(Trait.Id.PAINT_ANCHOR)) or _lineup_has_trait(ctx._def._lineup, ctx._def._roster, Trait.Id.PAINT_ANCHOR)
 		if has_anchor:
-			p = clampf(p * float(ctx._tuning.get_value("traits.paint_anchor_block_multiplier")), 0.001, 0.50)
+			p = clampf(p * ctx._tuning.traits.paint_anchor_block_multiplier, 0.001, 0.50)
 		p = clampf(p * ctx._derived.tactics.interior_block_mult, 0.001, 0.55)
 	return p
 
@@ -1235,7 +1244,7 @@ static func compute_shooting_foul_probability(
 	var shooter_eff: EffectiveRatings = ctx._off._eff[shooter_id]
 	var defender_eff: EffectiveRatings = ctx._def._eff[defender_id]
 	var a: float = ctx._tuning.rating_anchor
-	var base_sf: float = float(ctx._tuning.get_value("shot_zones.%s.shooting_foul_rate" % ShotZone.config_key(zone)))
+	var base_sf: float = ctx._tuning.shot_zones.for_zone(zone).shooting_foul_rate
 	var skill_key: String = "inside_finishing" if ShotZone.is_interior(zone) else "ball_handling"
 	var off_fd: float = (
 		0.45 * shooter_eff.get_by_key("offensive_iq")
@@ -1269,7 +1278,7 @@ static func compute_and_one_probability(
 ) -> float:
 	var a: float = tuning.rating_anchor
 	var is_3pt: bool = ShotZone.is_three_pointer(zone)
-	var base_ao: float = float(tuning.get_value("possession_rates.three_point_and_one_share")) if is_3pt else float(tuning.get_value("possession_rates.two_point_and_one_share"))
+	var base_ao: float = tuning.possession_rates.three_point_and_one_share if is_3pt else tuning.possession_rates.two_point_and_one_share
 	var off_finish: float
 	var def_skill: float
 	if is_3pt:
@@ -1287,7 +1296,7 @@ static func compute_and_one_probability(
 	if zone == ShotZone.Zone.AT_RIM and shooter != null and shooter.has_trait(Trait.Id.RIM_FINISHER):
 		z += 0.22
 	if is_clutch and shooter != null and shooter.has_trait(Trait.Id.CLUTCH):
-		z += float(tuning.get_value("traits.clutch_delta_z"))
+		z += tuning.traits.clutch_delta_z
 	return clampf(sigmoid(z), 0.03, 0.65)
 
 
@@ -1298,10 +1307,10 @@ static func compute_free_throw_probability(
 	tuning: SimulationTuningConfig
 ) -> float:
 	var a: float = tuning.rating_anchor
-	var base_ft: float = float(tuning.get_value("possession_rates.free_throw_base_pct"))
+	var base_ft: float = tuning.possession_rates.free_throw_base_pct
 	var z: float = logit(base_ft) + 0.011 * (shooter_eff.get_by_key("free_throw") - a)
 	if is_clutch and shooter != null and shooter.has_trait(Trait.Id.CLUTCH):
-		z += float(tuning.get_value("traits.clutch_delta_z"))
+		z += tuning.traits.clutch_delta_z
 	return clampf(sigmoid(z), 0.35, 0.98)
 
 
@@ -1324,19 +1333,19 @@ static func compute_shot_make_probability(
 	var defender_eff: EffectiveRatings = ctx._def._eff[defender_id]
 	var tuning: SimulationTuningConfig = ctx._tuning
 	var a: float = tuning.rating_anchor
-	var zkey: String = ShotZone.config_key(zone)
-	var base_fg: float = float(tuning.get_value("shot_zones.%s.base_fg_pct" % zkey))
-	var base_blk: float = float(tuning.get_value("shot_zones.%s.block_rate" % zkey))
+	var zone_cfg: SimulationTuningConfig.ShotZoneSection = tuning.shot_zones.for_zone(zone)
+	var base_fg: float = zone_cfg.base_fg_pct
+	var base_blk: float = zone_cfg.block_rate
 	var p_unblocked: float = clampf(base_fg / maxf(0.10, 1.0 - base_blk), 0.05, 0.95)
 	var z_base: float = logit(p_unblocked) - baseline_context_z(zone, tuning)
 
-	var dz_open: float = float(tuning.get_value("openness.%s" % ShotQuality.config_key(openness)))
-	var dz_creation: float = float(tuning.get_value("creation.catch_and_shoot_delta_z")) if creation == ShotCreation.Tag.CATCH_AND_SHOOT else float(tuning.get_value("creation.pull_up_delta_z"))
+	var dz_open: float = tuning.openness.delta_z_for(openness)
+	var dz_creation: float = tuning.creation.catch_and_shoot_delta_z if creation == ShotCreation.Tag.CATCH_AND_SHOOT else tuning.creation.pull_up_delta_z
 	var dz_clock: float = 0.0
 	if clock_phase == ShotClockPhase.Phase.LATE_CLOCK:
-		dz_clock = float(tuning.get_value("shot_clock.late_clock_delta_z"))
+		dz_clock = tuning.shot_clock.late_clock_delta_z
 	elif clock_phase == ShotClockPhase.Phase.DESPERATION:
-		dz_clock = float(tuning.get_value("shot_clock.desperation_delta_z"))
+		dz_clock = tuning.shot_clock.desperation_delta_z
 
 	var r_shooter: float = _zone_shooter_rating(zone, shooter_eff)
 	var r_defender: float = _zone_defender_rating(zone, defender_eff)
@@ -1359,7 +1368,7 @@ static func compute_shot_make_probability(
 		if shooter.is_playing_hurt():
 			dz_traits -= 0.125 + 0.045 * clampf((78.0 - r_shooter) / 15.0, 0.0, 1.0)
 		if shooter.has_trait(Trait.Id.SHOT_CREATOR) and creation == ShotCreation.Tag.PULL_UP and zone != ShotZone.Zone.AT_RIM:
-			var relief: float = 1.0 - float(tuning.get_value("traits.shot_creator_contest_factor"))
+			var relief: float = 1.0 - tuning.traits.shot_creator_contest_factor
 			dz_traits += 0.160
 			if dz_open < 0.0:
 				dz_traits += -dz_open * relief
@@ -1368,19 +1377,19 @@ static func compute_shot_make_probability(
 			if clock_phase == ShotClockPhase.Phase.LATE_CLOCK and dz_clock < 0.0:
 				dz_traits += -dz_clock * relief
 		if shooter.has_trait(Trait.Id.SHARPSHOOTER) and ShotZone.is_three_pointer(zone) and (creation == ShotCreation.Tag.CATCH_AND_SHOOT or ShotQuality.is_open(openness)):
-			dz_traits += float(tuning.get_value("traits.sharpshooter_delta_z"))
+			dz_traits += tuning.traits.sharpshooter_delta_z
 		if shooter.has_trait(Trait.Id.RIM_FINISHER) and zone == ShotZone.Zone.AT_RIM and ShotQuality.is_contested(openness):
-			dz_traits += float(tuning.get_value("traits.rim_finisher_delta_z"))
+			dz_traits += tuning.traits.rim_finisher_delta_z
 		if shooter.has_trait(Trait.Id.GLASS_CLEANER) and ctx._is_putback:
 			dz_traits += 0.10
 		if ctx.is_clutch and shooter.has_trait(Trait.Id.CLUTCH):
-			dz_traits += float(tuning.get_value("traits.clutch_delta_z"))
+			dz_traits += tuning.traits.clutch_delta_z
 
 	if defender != null:
 		if defender.has_trait(Trait.Id.TWO_WAY_DISRUPTOR) and ShotZone.is_perimeter(zone):
-			dz_traits += float(tuning.get_value("traits.two_way_disruptor_contest_delta_z"))
+			dz_traits += tuning.traits.two_way_disruptor_contest_delta_z
 		if defender.has_trait(Trait.Id.LOCKDOWN_DEFENDER):
-			dz_traits += float(tuning.get_value("traits.lockdown_defender_delta_z"))
+			dz_traits += tuning.traits.lockdown_defender_delta_z
 		if defender.has_trait(Trait.Id.PAINT_ANCHOR) and zone == ShotZone.Zone.AT_RIM:
 			dz_traits -= 0.08
 
@@ -1388,16 +1397,17 @@ static func compute_shot_make_probability(
 	var defender_energy: float = float(ctx._def._energy_by_id.get(defender_id, 1.0))
 	var shooter_fatigue_dz: float = compute_fatigue_delta_z(shooter_energy, tuning)
 	var defender_fatigue_relief_dz: float = -0.35 * compute_fatigue_delta_z(defender_energy, tuning)
-	var b2b_dz: float = float(tuning.get_value("fatigue.b2b_shooting_delta_z")) if ctx._off._is_b2b else 0.0
+	var b2b_dz: float = tuning.fatigue.b2b_shooting_delta_z if ctx._off._is_b2b else 0.0
 	var hca_dz: float = ctx._home_court_shooting_delta_z
-	var ato_dz: float = float(tuning.get_value("timeout.ato_delta_z")) if ctx._used_ato_bonus else 0.0
+	var ato_dz: float = tuning.timeout.ato_delta_z if ctx._used_ato_bonus else 0.0
 	var tactics_dz: float = _compute_tactics_delta_z(shooter_id, shooter, ctx._derived.tactics)
 	var extra_dz: float = shooter_fatigue_dz + defender_fatigue_relief_dz + rhythm_delta_z + b2b_dz + hca_dz + ato_dz + tactics_dz
+	# Audit [tunable]: clutch trailing shot-make log-odds boost (+0.56).
 	if _is_clutch_trailing(ctx):
 		extra_dz += 0.56
 
-	var p_min: float = float(tuning.get_value("clamps.shot_prob_min"))
-	var p_max: float = float(tuning.get_value("clamps.shot_prob_max"))
+	var p_min: float = tuning.clamps.shot_prob_min
+	var p_max: float = tuning.clamps.shot_prob_max
 	return clampf(sigmoid(z_base + dz_open + dz_creation + dz_clock + dz_off + dz_def + dz_usage + dz_traits + extra_dz), p_min, p_max)
 
 
@@ -1414,7 +1424,7 @@ static func compute_assist_probability(
 	if ctx._is_putback:
 		return 0.0
 	var a: float = ctx._tuning.rating_anchor
-	var base_ast: float = float(ctx._tuning.get_value("shot_zones.%s.assist_rate" % ShotZone.config_key(zone)))
+	var base_ast: float = ctx._tuning.shot_zones.for_zone(zone).assist_rate
 	var base_cs: float = float(BASE_CATCH_AND_SHOOT_SHARE[zone])
 	var creation_delta: float = (0.75 * (1.0 - base_cs)) if creation == ShotCreation.Tag.CATCH_AND_SHOOT else (-0.75 * base_cs)
 	var avg_tm_pass: float = _avg_teammate_rating(ctx._off._lineup, ctx._off._eff, shooter_id, "passing")
@@ -1446,7 +1456,7 @@ static func compute_orb_probability(base_orb_rate: float, ctx: PossessionContext
 
 
 static func compute_ft_orb_probability(ctx: PossessionContext) -> float:
-	var base_ft_orb: float = float(ctx._tuning.get_value("possession_rates.ft_missed_orb_rate"))
+	var base_ft_orb: float = ctx._tuning.possession_rates.ft_missed_orb_rate
 	return _compute_orb_probability_impl(base_ft_orb, ctx, false)
 
 
@@ -1470,12 +1480,13 @@ static func _compute_orb_probability_impl(
 	for i in range(def_lineup.player_ids.size()):
 		var dpid: String = def_lineup.player_ids[i]
 		def_sum += _rebound_score(def_roster.get_player(dpid), i, def_eff[dpid], tuning.rating_anchor)
-	var b2b_reb_drag: float = float(tuning.get_value("fatigue.b2b_other_drag")) * 100.0
+	var b2b_reb_drag: float = tuning.fatigue.b2b_other_drag * 100.0
 	var avg_off: float = off_sum / maxf(1.0, float(off_lineup.player_ids.size())) - (b2b_reb_drag if ctx._off._is_b2b else 0.0)
 	var avg_def: float = def_sum / maxf(1.0, float(def_lineup.player_ids.size())) - (b2b_reb_drag if ctx._def._is_b2b else 0.0)
 	var tactics_orb_delta: float = ctx._derived.tactics.orb_rate_delta if apply_tactics_and_margin else 0.0
 	var adj_base: float = clampf(base_orb_rate + tactics_orb_delta, 0.04, 0.65)
 	var orb_prob: float = clampf(sigmoid(logit(adj_base) + 0.0022 * (avg_off - avg_def)), 0.05, 0.65)
+	# Audit [tunable]: score-margin ORB urgency (threshold 6, ramp /15, slope 0.036).
 	if apply_tactics_and_margin:
 		var reb_margin: int = ctx.score_margin
 		if absi(reb_margin) >= 6:
@@ -1494,7 +1505,7 @@ static func pick_rebounder(
 	rng: Xoshiro256PlusPlus
 ) -> String:
 	var exp_val: float = 1.50 if is_offensive else 1.25
-	var gc_mult: float = float(tuning.get_value("traits.glass_cleaner_rebound_multiplier"))
+	var gc_mult: float = tuning.traits.glass_cleaner_rebound_multiplier
 	var weights: Array[float] = []
 	weights.resize(lineup.player_ids.size())
 	for i in range(lineup.player_ids.size()):
@@ -1528,18 +1539,20 @@ static func compute_putback_probability(
 # ---------------------------------------------------------------------------
 
 static func _fatigue_curve(energy: float, tuning: SimulationTuningConfig) -> float:
-	var flat: float = float(tuning.get_value("fatigue.flat_threshold"))
+	var flat: float = tuning.fatigue.flat_threshold
 	if energy >= flat:
 		return 0.0
+	# Audit [structural]: fatigue ramp divisor 0.45 and exponent 1.6.
 	var x: float = clampf((flat - energy) / 0.45, 0.0, 1.0)
 	return pow(x, 1.6)
 
 
 static func compute_fatigue_delta_z(energy: float, tuning: SimulationTuningConfig) -> float:
-	return float(tuning.get_value("fatigue.max_delta_z")) * _fatigue_curve(energy, tuning)
+	return tuning.fatigue.max_delta_z * _fatigue_curve(energy, tuning)
 
 
 static func compute_fatigue_closeout_penalty(energy: float, tuning: SimulationTuningConfig) -> float:
+	# Audit [tunable]: fatigue closeout penalty scale 6.0 (amplified by 24.0 in openness).
 	return 6.0 * _fatigue_curve(energy, tuning)
 
 
@@ -1553,9 +1566,9 @@ static func compute_energy_drain(
 ) -> float:
 	var minutes: float = float(elapsed_seconds) / 60.0
 	var stamina_factor: float = clampf(1.0 - 0.0025 * (stamina_eff - tuning.rating_anchor), 0.70, 1.35)
-	var ironman_mult: float = float(tuning.get_value("traits.ironman_drain_multiplier")) if has_ironman else 1.0
-	var b2b_mult: float = (1.0 + float(tuning.get_value("fatigue.b2b_other_drag")) * 4.0) if is_b2b else 1.0
-	return float(tuning.get_value("fatigue.drain_per_minute")) * minutes * stamina_factor * ironman_mult * b2b_mult * tactics_drain_mult
+	var ironman_mult: float = tuning.traits.ironman_drain_multiplier if has_ironman else 1.0
+	var b2b_mult: float = (1.0 + tuning.fatigue.b2b_other_drag * 4.0) if is_b2b else 1.0
+	return tuning.fatigue.drain_per_minute * minutes * stamina_factor * ironman_mult * b2b_mult * tactics_drain_mult
 
 
 static func compute_bench_recovery(
@@ -1565,7 +1578,7 @@ static func compute_bench_recovery(
 ) -> float:
 	var minutes: float = float(elapsed_seconds) / 60.0
 	var rec_factor: float = clampf(1.0 + 0.0025 * (raw_stamina - tuning.rating_anchor), 0.75, 1.30)
-	return float(tuning.get_value("fatigue.bench_recovery_per_minute")) * minutes * rec_factor
+	return tuning.fatigue.bench_recovery_per_minute * minutes * rec_factor
 
 
 static func compute_streak_delta_z(
@@ -1573,17 +1586,16 @@ static func compute_streak_delta_z(
 	consecutive_misses: int,
 	tuning: SimulationTuningConfig
 ) -> float:
-	var hot_makes: int = int(tuning.get_value("rhythm.hot_streak_makes"))
-	var cold_misses: int = int(tuning.get_value("rhythm.cold_streak_misses"))
-	if consecutive_makes >= hot_makes:
-		return float(tuning.get_value("rhythm.hot_delta_z"))
-	if consecutive_misses >= cold_misses:
-		return float(tuning.get_value("rhythm.cold_delta_z"))
+	var rh: SimulationTuningConfig.RhythmSection = tuning.rhythm
+	if consecutive_makes >= rh.hot_streak_makes:
+		return rh.hot_delta_z
+	if consecutive_misses >= rh.cold_streak_misses:
+		return rh.cold_delta_z
 	return 0.0
 
 
 static func sample_match_form_delta_z(rng: Xoshiro256PlusPlus, tuning: SimulationTuningConfig) -> float:
-	var sigma: float = float(tuning.get_value("rhythm.match_form_sigma"))
+	var sigma: float = tuning.rhythm.match_form_sigma
 	var u1: float = maxf(1e-12, rng.next_double())
 	var u2: float = rng.next_double()
 	var z: float = sqrt(-2.0 * log(u1)) * cos(2.0 * PI * u2)
@@ -1599,11 +1611,11 @@ static func compute_acute_injury_probability(
 	is_playing_hurt: bool,
 	tuning: SimulationTuningConfig
 ) -> float:
-	var base_rate: float = float(tuning.get_value("injuries.acute_base_rate_per_min")) * (float(elapsed_seconds) / 60.0)
+	var base_rate: float = tuning.injuries.acute_base_rate_per_min * (float(elapsed_seconds) / 60.0)
 	var dur_scale: float = exp(-0.025 * (durability - tuning.rating_anchor))
-	var flat: float = maxf(0.01, float(tuning.get_value("fatigue.flat_threshold")))
+	var flat: float = maxf(0.01, tuning.fatigue.flat_threshold)
 	var fat_scale: float = 1.0 + 2.0 * maxf(0.0, (flat - energy) / flat)
-	var b2b_scale: float = (1.60 * (float(tuning.get_value("traits.ironman_b2b_injury_multiplier")) if has_ironman else 1.0)) if is_b2b else 1.0
+	var b2b_scale: float = (1.60 * (tuning.traits.ironman_b2b_injury_multiplier if has_ironman else 1.0)) if is_b2b else 1.0
 	var hurt_scale: float = 1.35 if is_playing_hurt else 1.0
 	return clampf(base_rate * dur_scale * fat_scale * b2b_scale * hurt_scale, 0.0, 0.50)
 
@@ -1617,10 +1629,10 @@ static func compute_play_hurt_aggravation_probability(
 ) -> float:
 	if seconds_played <= 0:
 		return 0.0
-	var base: float = float(tuning.get_value("injuries.play_hurt_aggravation_base_rate"))
+	var base: float = tuning.injuries.play_hurt_aggravation_base_rate
 	var min_scale: float = clampf((float(seconds_played) / 60.0) / 30.0, 0.15, 1.60)
 	var dur_scale: float = exp(-0.030 * (durability - tuning.rating_anchor))
-	var b2b_scale: float = (1.50 * (float(tuning.get_value("traits.ironman_b2b_injury_multiplier")) if has_ironman else 1.0)) if is_b2b else 1.0
+	var b2b_scale: float = (1.50 * (tuning.traits.ironman_b2b_injury_multiplier if has_ironman else 1.0)) if is_b2b else 1.0
 	return clampf(base * min_scale * dur_scale * b2b_scale, 0.01, 0.65)
 
 
@@ -1658,7 +1670,7 @@ static func _build_tactics_state(
 	_apply_double_team(ctx, effective_def_gp, off_lineup, top_scorer_id, hot_off_ids, tuning)
 
 	if endgame_action == Gameplan.EndgameAction.HURRY_UP_THREE:
-		var hu_mult: float = float(tuning.get_value("tactics.endgame.hurry_up_three_weight_mult"))
+		var hu_mult: float = tuning.tactics.endgame.hurry_up_three_weight_mult
 		ctx.add_zone_mult(ShotZone.Zone.CORNER_3, hu_mult)
 		ctx.add_zone_mult(ShotZone.Zone.ABOVE_BREAK_3, hu_mult)
 
@@ -1691,65 +1703,66 @@ static func _apply_offensive_scheme(
 	anchor: float,
 	tuning: SimulationTuningConfig
 ) -> void:
+	var schemes: SimulationTuningConfig.OffensiveSchemesSection = tuning.tactics.offensive_schemes
 	match off_scheme:
 		OffensiveScheme.Scheme.PACE_AND_SPACE:
-			var p: String = "tactics.offensive_schemes.pace_and_space."
-			ctx.transition_prob_delta += float(tuning.get_value(p + "transition_boost"))
-			ctx.add_zone_mult(ShotZone.Zone.CORNER_3, float(tuning.get_value(p + "corner_3_weight_mult")))
-			ctx.add_zone_mult(ShotZone.Zone.ABOVE_BREAK_3, float(tuning.get_value(p + "above_break_3_weight_mult")))
-			ctx.add_zone_mult(ShotZone.Zone.SHORT_MID, float(tuning.get_value(p + "short_mid_weight_mult")))
-			ctx.add_zone_mult(ShotZone.Zone.LONG_MID, float(tuning.get_value(p + "long_mid_weight_mult")))
-			ctx.add_openness_shift_all(float(tuning.get_value(p + "openness_shift")))
+			var s: SimulationTuningConfig.PaceAndSpaceSchemeSection = schemes.pace_and_space
+			ctx.transition_prob_delta += s.transition_boost
+			ctx.add_zone_mult(ShotZone.Zone.CORNER_3, s.corner_3_weight_mult)
+			ctx.add_zone_mult(ShotZone.Zone.ABOVE_BREAK_3, s.above_break_3_weight_mult)
+			ctx.add_zone_mult(ShotZone.Zone.SHORT_MID, s.short_mid_weight_mult)
+			ctx.add_zone_mult(ShotZone.Zone.LONG_MID, s.long_mid_weight_mult)
+			ctx.add_openness_shift_all(s.openness_shift)
 			if def_scheme == DefensiveScheme.Scheme.PACK_THE_PAINT:
+				# Audit [tunable]: counter-scheme spacing punish slopes (0.110, 0.005, 0.0038).
 				var spacing_punish: float = 0.110 * maxf(0.0, avg_three - anchor)
 				ctx.add_openness_shift(ShotZone.Zone.CORNER_3, spacing_punish)
 				ctx.add_openness_shift(ShotZone.Zone.ABOVE_BREAK_3, spacing_punish)
 				ctx.pace_vs_pack_dz = 0.005 + 0.0038 * maxf(0.0, avg_three - anchor)
-			ctx.orb_rate_delta += float(tuning.get_value(p + "orb_delta"))
-			ctx.dead_ball_tov_z_delta += float(tuning.get_value(p + "weak_passing_tov_slope")) * maxf(0.0, anchor - avg_passing)
+			ctx.orb_rate_delta += s.orb_delta
+			ctx.dead_ball_tov_z_delta += s.weak_passing_tov_slope * maxf(0.0, anchor - avg_passing)
 		OffensiveScheme.Scheme.PICK_AND_ROLL:
-			var p: String = "tactics.offensive_schemes.pick_and_roll."
-			var mult: float = float(tuning.get_value(p + "handler_roll_usage_mult"))
+			var s: SimulationTuningConfig.PickAndRollSchemeSection = schemes.pick_and_roll
+			var mult: float = s.handler_roll_usage_mult
 			ctx.multiply_usage(pnr_handler_id, mult)
 			if pnr_roll_id != pnr_handler_id:
 				ctx.multiply_usage(pnr_roll_id, mult)
-			ctx.add_zone_mult(ShotZone.Zone.AT_RIM, float(tuning.get_value(p + "at_rim_weight_mult")))
-			ctx.add_zone_mult(ShotZone.Zone.SHORT_MID, float(tuning.get_value(p + "short_mid_weight_mult")))
-			ctx.add_zone_mult(ShotZone.Zone.CORNER_3, float(tuning.get_value(p + "corner_3_weight_mult")))
-			ctx.add_zone_mult(ShotZone.Zone.LONG_MID, float(tuning.get_value(p + "long_mid_weight_mult")))
-			ctx.weak_link_hunt_bonus += float(tuning.get_value(p + "weak_link_hunt_bonus"))
+			ctx.add_zone_mult(ShotZone.Zone.AT_RIM, s.at_rim_weight_mult)
+			ctx.add_zone_mult(ShotZone.Zone.SHORT_MID, s.short_mid_weight_mult)
+			ctx.add_zone_mult(ShotZone.Zone.CORNER_3, s.corner_3_weight_mult)
+			ctx.add_zone_mult(ShotZone.Zone.LONG_MID, s.long_mid_weight_mult)
+			ctx.weak_link_hunt_bonus += s.weak_link_hunt_bonus
 			if def_scheme == DefensiveScheme.Scheme.BLITZ_TRAP:
-				ctx.live_steal_mult *= float(tuning.get_value(p + "vs_blitz_steal_mult"))
+				ctx.live_steal_mult *= s.vs_blitz_steal_mult
 		OffensiveScheme.Scheme.MOTION:
-			var p: String = "tactics.offensive_schemes.motion."
-			ctx.usage_exponent_delta += float(tuning.get_value(p + "usage_exponent_delta"))
-			ctx.catch_and_shoot_z_delta += float(tuning.get_value(p + "catch_and_shoot_z_bonus"))
-			ctx.assist_z_delta += float(tuning.get_value(p + "assist_z_bonus"))
-			ctx.add_openness_shift_all(float(tuning.get_value(p + "openness_shift")))
+			var s: SimulationTuningConfig.MotionSchemeSection = schemes.motion
+			ctx.usage_exponent_delta += s.usage_exponent_delta
+			ctx.catch_and_shoot_z_delta += s.catch_and_shoot_z_bonus
+			ctx.assist_z_delta += s.assist_z_bonus
+			ctx.add_openness_shift_all(s.openness_shift)
 			var avg_pass_oiq: float = 0.5 * (avg_passing + avg_oiq)
-			ctx.dead_ball_tov_z_delta += float(tuning.get_value(p + "bad_pass_tov_base_z")) + float(tuning.get_value(p + "weak_passing_tov_slope")) * maxf(0.0, anchor - avg_pass_oiq)
+			ctx.dead_ball_tov_z_delta += s.bad_pass_tov_base_z + s.weak_passing_tov_slope * maxf(0.0, anchor - avg_pass_oiq)
 			if def_scheme == DefensiveScheme.Scheme.SWITCH_EVERYTHING:
-				ctx.late_clock_z_delta += float(tuning.get_value(p + "vs_switch_late_clock_z"))
+				ctx.late_clock_z_delta += s.vs_switch_late_clock_z
 		OffensiveScheme.Scheme.PAINT_POST:
-			var p: String = "tactics.offensive_schemes.paint_post."
-			ctx.add_zone_mult(ShotZone.Zone.AT_RIM, float(tuning.get_value(p + "at_rim_weight_mult")))
-			ctx.add_zone_mult(ShotZone.Zone.SHORT_MID, float(tuning.get_value(p + "short_mid_weight_mult")))
-			ctx.add_zone_mult(ShotZone.Zone.CORNER_3, float(tuning.get_value(p + "corner_3_weight_mult")))
-			ctx.add_zone_mult(ShotZone.Zone.ABOVE_BREAK_3, float(tuning.get_value(p + "above_break_3_weight_mult")))
-			var sf_mult: float = float(tuning.get_value(p + "shooting_foul_mult"))
-			ctx.interior_shooting_foul_mult *= sf_mult
-			ctx.orb_rate_delta += float(tuning.get_value(p + "orb_delta"))
-			ctx.add_openness_shift_all(float(tuning.get_value(p + "openness_shift")))
-			ctx.transition_prob_delta += float(tuning.get_value(p + "transition_penalty"))
-			ctx.pace_seconds_delta += float(tuning.get_value(p + "pace_seconds_delta"))
+			var s: SimulationTuningConfig.PaintPostSchemeSection = schemes.paint_post
+			ctx.add_zone_mult(ShotZone.Zone.AT_RIM, s.at_rim_weight_mult)
+			ctx.add_zone_mult(ShotZone.Zone.SHORT_MID, s.short_mid_weight_mult)
+			ctx.add_zone_mult(ShotZone.Zone.CORNER_3, s.corner_3_weight_mult)
+			ctx.add_zone_mult(ShotZone.Zone.ABOVE_BREAK_3, s.above_break_3_weight_mult)
+			ctx.interior_shooting_foul_mult *= s.shooting_foul_mult
+			ctx.orb_rate_delta += s.orb_delta
+			ctx.add_openness_shift_all(s.openness_shift)
+			ctx.transition_prob_delta += s.transition_penalty
+			ctx.pace_seconds_delta += s.pace_seconds_delta
 		OffensiveScheme.Scheme.ISO_STAR:
-			var p: String = "tactics.offensive_schemes.iso_star."
-			ctx.multiply_usage(top_scorer_id, float(tuning.get_value(p + "top_scorer_usage_mult")))
-			ctx.dead_ball_tov_mult *= float(tuning.get_value(p + "dead_ball_tov_mult"))
-			ctx.iso_shot_creator_bonus_dz = float(tuning.get_value(p + "shot_creator_bonus_dz"))
-			ctx.weak_link_hunt_bonus += float(tuning.get_value(p + "weak_link_hunt_bonus"))
-			ctx.catch_and_shoot_z_delta += float(tuning.get_value(p + "catch_and_shoot_z_penalty"))
-			ctx.assist_z_delta += float(tuning.get_value(p + "assist_z_penalty"))
+			var s: SimulationTuningConfig.IsoStarSchemeSection = schemes.iso_star
+			ctx.multiply_usage(top_scorer_id, s.top_scorer_usage_mult)
+			ctx.dead_ball_tov_mult *= s.dead_ball_tov_mult
+			ctx.iso_shot_creator_bonus_dz = s.shot_creator_bonus_dz
+			ctx.weak_link_hunt_bonus += s.weak_link_hunt_bonus
+			ctx.catch_and_shoot_z_delta += s.catch_and_shoot_z_penalty
+			ctx.assist_z_delta += s.assist_z_penalty
 		_:
 			pass
 
@@ -1762,58 +1775,62 @@ static func _apply_defensive_scheme(
 	anchor: float,
 	tuning: SimulationTuningConfig
 ) -> void:
+	var schemes: SimulationTuningConfig.DefensiveSchemesSection = tuning.tactics.defensive_schemes
 	match def_scheme:
 		DefensiveScheme.Scheme.DROP_COVERAGE:
-			var p: String = "tactics.defensive_schemes.drop_coverage."
-			ctx.rim_deterrence_bonus += float(tuning.get_value(p + "rim_deterrence_bonus"))
-			ctx.orb_rate_delta -= float(tuning.get_value(p + "drb_bonus"))
-			ctx.add_zone_mult(ShotZone.Zone.ABOVE_BREAK_3, float(tuning.get_value(p + "above_break_3_weight_mult")))
-			ctx.add_zone_mult(ShotZone.Zone.LONG_MID, float(tuning.get_value(p + "long_mid_weight_mult")))
-			ctx.pull_up_perimeter_openness_shift += float(tuning.get_value(p + "pull_up_perimeter_openness_shift"))
+			var s: SimulationTuningConfig.DropCoverageSchemeSection = schemes.drop_coverage
+			ctx.rim_deterrence_bonus += s.rim_deterrence_bonus
+			ctx.orb_rate_delta -= s.drb_bonus
+			ctx.add_zone_mult(ShotZone.Zone.ABOVE_BREAK_3, s.above_break_3_weight_mult)
+			ctx.add_zone_mult(ShotZone.Zone.LONG_MID, s.long_mid_weight_mult)
+			ctx.pull_up_perimeter_openness_shift += s.pull_up_perimeter_openness_shift
 		DefensiveScheme.Scheme.SWITCH_EVERYTHING:
-			var p: String = "tactics.defensive_schemes.switch_everything."
-			ctx.weak_link_hunt_mult *= float(tuning.get_value(p + "weak_link_hunt_mult"))
-			ctx.catch_and_shoot_z_delta += float(tuning.get_value(p + "catch_and_shoot_z_penalty"))
-			ctx.add_openness_shift_all(float(tuning.get_value(p + "openness_shift")))
-			ctx.late_clock_z_delta += float(tuning.get_value(p + "late_clock_z_bonus"))
-			ctx.switch_mismatch_rate = float(tuning.get_value(p + "switch_mismatch_rate"))
-			ctx.mismatch_exposure_mult = float(tuning.get_value(p + "mismatch_exposure_mult"))
+			var s: SimulationTuningConfig.SwitchEverythingSchemeSection = schemes.switch_everything
+			ctx.weak_link_hunt_mult *= s.weak_link_hunt_mult
+			ctx.catch_and_shoot_z_delta += s.catch_and_shoot_z_penalty
+			ctx.add_openness_shift_all(s.openness_shift)
+			ctx.late_clock_z_delta += s.late_clock_z_bonus
+			ctx.switch_mismatch_rate = s.switch_mismatch_rate
+			ctx.mismatch_exposure_mult = s.mismatch_exposure_mult
 		DefensiveScheme.Scheme.BLITZ_TRAP:
-			var p: String = "tactics.defensive_schemes.blitz_trap."
-			ctx.live_steal_mult *= float(tuning.get_value(p + "steal_mult"))
-			ctx.multiply_usage(top_scorer_id, float(tuning.get_value(p + "star_usage_mult")))
-			ctx.blitz_star_dz = float(tuning.get_value(p + "star_efficiency_dz"))
-			ctx.add_zone_mult(ShotZone.Zone.CORNER_3, float(tuning.get_value(p + "corner_3_weight_mult")))
+			var s: SimulationTuningConfig.BlitzTrapSchemeSection = schemes.blitz_trap
+			ctx.live_steal_mult *= s.steal_mult
+			ctx.multiply_usage(top_scorer_id, s.star_usage_mult)
+			ctx.blitz_star_dz = s.star_efficiency_dz
+			ctx.add_zone_mult(ShotZone.Zone.CORNER_3, s.corner_3_weight_mult)
+			# Audit [tunable]: passing-escape openness slope (0.008).
 			var pass_bonus: float = 0.008 * maxf(0.0, avg_passing - anchor)
-			ctx.add_openness_shift(ShotZone.Zone.CORNER_3, float(tuning.get_value(p + "corner_3_openness_shift")) + pass_bonus)
-			ctx.blitz_rim_dump_openness_shift = float(tuning.get_value(p + "rim_dump_openness_shift")) + pass_bonus
+			ctx.add_openness_shift(ShotZone.Zone.CORNER_3, s.corner_3_openness_shift + pass_bonus)
+			ctx.blitz_rim_dump_openness_shift = s.rim_dump_openness_shift + pass_bonus
 		DefensiveScheme.Scheme.PACK_THE_PAINT:
-			var p: String = "tactics.defensive_schemes.pack_the_paint."
-			ctx.rim_deterrence_bonus += float(tuning.get_value(p + "rim_deterrence_bonus"))
-			ctx.interior_block_mult *= float(tuning.get_value(p + "block_mult"))
-			ctx.orb_rate_delta -= float(tuning.get_value(p + "drb_bonus"))
+			var s: SimulationTuningConfig.PackThePaintSchemeSection = schemes.pack_the_paint
+			ctx.rim_deterrence_bonus += s.rim_deterrence_bonus
+			ctx.interior_block_mult *= s.block_mult
+			ctx.orb_rate_delta -= s.drb_bonus
+			# Audit [tunable]: interior openness shifts (-0.21, -0.14).
 			ctx.add_openness_shift(ShotZone.Zone.AT_RIM, -0.21)
 			ctx.add_openness_shift(ShotZone.Zone.SHORT_MID, -0.14)
-			var tp_mult: float = float(tuning.get_value(p + "three_point_weight_mult"))
+			var tp_mult: float = s.three_point_weight_mult
 			ctx.add_zone_mult(ShotZone.Zone.CORNER_3, tp_mult)
 			ctx.add_zone_mult(ShotZone.Zone.ABOVE_BREAK_3, tp_mult)
-			var tp_open: float = float(tuning.get_value(p + "three_point_openness_shift"))
+			var tp_open: float = s.three_point_openness_shift
 			ctx.add_openness_shift(ShotZone.Zone.CORNER_3, tp_open)
 			ctx.add_openness_shift(ShotZone.Zone.ABOVE_BREAK_3, tp_open)
 		DefensiveScheme.Scheme.ZONE_2_3:
-			var p: String = "tactics.defensive_schemes.zone_2_3."
-			ctx.weak_link_hunt_mult *= float(tuning.get_value(p + "weak_link_hunt_mult"))
-			var f_mult: float = float(tuning.get_value(p + "foul_mult"))
+			var s: SimulationTuningConfig.Zone23SchemeSection = schemes.zone_2_3
+			ctx.weak_link_hunt_mult *= s.weak_link_hunt_mult
+			var f_mult: float = s.foul_mult
 			ctx.non_shooting_foul_mult *= f_mult
 			ctx.interior_shooting_foul_mult *= f_mult
 			ctx.perimeter_shooting_foul_mult *= f_mult
-			ctx.add_zone_mult(ShotZone.Zone.ABOVE_BREAK_3, float(tuning.get_value(p + "above_break_3_weight_mult")))
-			ctx.add_zone_mult(ShotZone.Zone.SHORT_MID, float(tuning.get_value(p + "short_mid_weight_mult")))
-			var p_open: float = float(tuning.get_value(p + "perimeter_openness_shift"))
+			ctx.add_zone_mult(ShotZone.Zone.ABOVE_BREAK_3, s.above_break_3_weight_mult)
+			ctx.add_zone_mult(ShotZone.Zone.SHORT_MID, s.short_mid_weight_mult)
+			var p_open: float = s.perimeter_openness_shift
 			ctx.add_openness_shift(ShotZone.Zone.ABOVE_BREAK_3, p_open)
+			# Audit [structural]: corner 3 / short mid get half of perimeter openness shift.
 			ctx.add_openness_shift(ShotZone.Zone.CORNER_3, 0.5 * p_open)
 			ctx.add_openness_shift(ShotZone.Zone.SHORT_MID, 0.5 * p_open)
-			ctx.orb_rate_delta -= float(tuning.get_value(p + "drb_penalty"))
+			ctx.orb_rate_delta -= s.drb_penalty
 		_:
 			pass
 
@@ -1827,51 +1844,63 @@ static func _apply_dials(
 	prev_off_glass_dial: Gameplan.OffensiveGlassDial,
 	tuning: SimulationTuningConfig
 ) -> void:
+	var tac: SimulationTuningConfig.TacticsSection = tuning.tactics
+	var dials: SimulationTuningConfig.TacticsDialsSection = tac.dials
 	match off_gp.pace:
 		Gameplan.PaceDial.FAST:
-			ctx.pace_seconds_delta += float(tuning.get_value("tactics.fast_pace_seconds_delta"))
-			ctx.transition_prob_delta += float(tuning.get_value("tactics.dials.fast_pace_transition_boost"))
+			ctx.pace_seconds_delta += tac.fast_pace_seconds_delta
+			ctx.transition_prob_delta += dials.fast_pace_transition_boost
 		Gameplan.PaceDial.SLOW:
-			ctx.pace_seconds_delta += float(tuning.get_value("tactics.slow_pace_seconds_delta"))
-			ctx.transition_prob_delta += float(tuning.get_value("tactics.dials.slow_pace_transition_penalty"))
+			ctx.pace_seconds_delta += tac.slow_pace_seconds_delta
+			ctx.transition_prob_delta += dials.slow_pace_transition_penalty
 		_:
 			pass
 
 	match off_gp.offensive_glass:
 		Gameplan.OffensiveGlassDial.GET_BACK:
-			ctx.orb_rate_delta += float(tuning.get_value("tactics.dials.get_back_orb_penalty"))
+			ctx.orb_rate_delta += dials.get_back_orb_penalty
 		Gameplan.OffensiveGlassDial.CRASH_GLASS:
-			ctx.orb_rate_delta += float(tuning.get_value("tactics.crash_glass_orb_bonus"))
+			ctx.orb_rate_delta += tac.crash_glass_orb_bonus
 		_:
 			pass
 
 	if prev_off_glass_active:
 		match prev_off_glass_dial:
 			Gameplan.OffensiveGlassDial.GET_BACK:
-				ctx.transition_prob_mult *= maxf(0.1, 1.0 - float(tuning.get_value("tactics.get_back_transition_reduction")))
+				ctx.transition_prob_mult *= maxf(0.1, 1.0 - tac.get_back_transition_reduction)
+				# Audit [tunable]: flat transition penalty layered on GET_BACK multiplier.
 				ctx.transition_prob_delta -= 0.04
 			Gameplan.OffensiveGlassDial.CRASH_GLASS:
-				ctx.transition_prob_delta += float(tuning.get_value("tactics.dials.crash_glass_transition_conceded"))
+				ctx.transition_prob_delta += dials.crash_glass_transition_conceded
 			_:
 				pass
 
 	if def_gp.defensive_pressure != Gameplan.DefensivePressureDial.NORMAL:
-		var dp_prefix: String = "tactics.dials.conservative_pressure_" if def_gp.defensive_pressure == Gameplan.DefensivePressureDial.CONSERVATIVE else "tactics.dials.aggressive_pressure_"
-		var f_mult: float = float(tuning.get_value(dp_prefix + "foul_multiplier"))
-		ctx.live_steal_mult *= float(tuning.get_value(dp_prefix + "steal_multiplier"))
+		var f_mult: float
+		var s_mult: float
+		var o_shift: float
+		if def_gp.defensive_pressure == Gameplan.DefensivePressureDial.CONSERVATIVE:
+			f_mult = dials.conservative_pressure_foul_multiplier
+			s_mult = dials.conservative_pressure_steal_multiplier
+			o_shift = dials.conservative_pressure_openness_shift
+		else:
+			f_mult = dials.aggressive_pressure_foul_multiplier
+			s_mult = dials.aggressive_pressure_steal_multiplier
+			o_shift = dials.aggressive_pressure_openness_shift
+		ctx.live_steal_mult *= s_mult
 		ctx.non_shooting_foul_mult *= f_mult
 		ctx.interior_shooting_foul_mult *= f_mult
 		ctx.perimeter_shooting_foul_mult *= f_mult
-		ctx.add_openness_shift_all(float(tuning.get_value(dp_prefix + "openness_shift")))
+		ctx.add_openness_shift_all(o_shift)
 
 	if not off_gp.go_to_scorer_ids.is_empty():
 		var primary_id: String = off_gp.go_to_scorer_ids[0]
 		if off_lineup.contains(primary_id):
-			ctx.multiply_usage(primary_id, float(tuning.get_value("tactics.dials.go_to_primary_usage_multiplier")))
+			ctx.multiply_usage(primary_id, dials.go_to_primary_usage_multiplier)
 		if off_gp.go_to_scorer_ids.size() >= 2:
 			var secondary_id: String = off_gp.go_to_scorer_ids[1]
 			if off_lineup.contains(secondary_id):
-				ctx.multiply_usage(secondary_id, float(tuning.get_value("tactics.dials.go_to_secondary_usage_multiplier")))
+				ctx.multiply_usage(secondary_id, dials.go_to_secondary_usage_multiplier)
 
 
 static func _apply_double_team(
@@ -1890,13 +1919,13 @@ static func _apply_double_team(
 	if def_gp.double_team_mode == Gameplan.DoubleTeamMode.AUTO_ON_HOT_STAR and not hot_off_ids.has(candidate_id):
 		return
 
-	var p: String = "tactics.targeting."
+	var t: SimulationTuningConfig.TacticsTargetingSection = tuning.tactics.targeting
 	ctx.active_double_team_target_id = candidate_id
-	ctx.multiply_usage(candidate_id, float(tuning.get_value(p + "double_team_usage_mult")))
-	ctx.double_team_target_openness_shift = float(tuning.get_value(p + "double_team_target_openness_shift"))
-	ctx.double_team_target_dz = float(tuning.get_value(p + "double_team_target_dz"))
-	ctx.double_team_teammate_openness_shift = float(tuning.get_value(p + "double_team_teammate_openness_shift"))
-	ctx.double_team_teammate_cs_z_bonus = float(tuning.get_value(p + "double_team_teammate_cs_z_bonus"))
+	ctx.multiply_usage(candidate_id, t.double_team_usage_mult)
+	ctx.double_team_target_openness_shift = t.double_team_target_openness_shift
+	ctx.double_team_target_dz = t.double_team_target_dz
+	ctx.double_team_teammate_openness_shift = t.double_team_teammate_openness_shift
+	ctx.double_team_teammate_cs_z_bonus = t.double_team_teammate_cs_z_bonus
 
 
 # ---------------------------------------------------------------------------

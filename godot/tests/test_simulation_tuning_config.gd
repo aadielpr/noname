@@ -76,3 +76,73 @@ func test_match_config_wires_default_and_custom_tuning() -> void:
 	assert_almost_eq(float(custom_mc.tuning.get_value("home_court.foul_rate_tilt")), 0.08, 0.0001)
 	assert_eq(custom_mc.regulation_periods, 4)
 	assert_eq(custom_mc.quarter_length_seconds, 720)
+
+
+func test_typed_cached_sections_match_defaults_and_rebuild_on_overrides() -> void:
+	var cfg: SimulationTuningConfig = SimulationTuningConfig.default_config()
+	assert_not_null(cfg.rating)
+	assert_almost_eq(cfg.rating.anchor, 72.0, 0.0001)
+	assert_almost_eq(cfg.clamps.shot_prob_min, 0.05, 0.0001)
+	assert_almost_eq(cfg.clamps.shot_prob_max, 0.92, 0.0001)
+	assert_almost_eq(cfg.shot_zones.for_zone(ShotZone.Zone.AT_RIM).base_fg_pct, 0.633, 0.0001)
+	assert_almost_eq(cfg.shot_zones.for_zone(ShotZone.Zone.ABOVE_BREAK_3).frequency, 0.305, 0.0001)
+	assert_almost_eq(cfg.openness.delta_z_for(ShotQuality.Tier.VERY_TIGHT), -0.24, 0.0001)
+	assert_almost_eq(cfg.openness.delta_z_for(ShotQuality.Tier.WIDE_OPEN), 0.31, 0.0001)
+	assert_almost_eq(cfg.creation.catch_and_shoot_delta_z, 0.19, 0.0001)
+	assert_almost_eq(cfg.shot_clock.violation_24s_base_rate, 0.008, 0.0001)
+	assert_almost_eq(cfg.possession_rates.free_throw_base_pct, 0.780, 0.0001)
+	assert_almost_eq(cfg.usage.power_law_exponent, 1.28, 0.0001)
+	assert_almost_eq(cfg.fatigue.drain_per_minute, 0.0275, 0.0001)
+	assert_eq(cfg.rhythm.hot_streak_makes, 3)
+	assert_eq(cfg.rhythm.cold_streak_misses, 4)
+	assert_almost_eq(cfg.home_court.shooting_delta_z, 0.039, 0.0001)
+	assert_almost_eq(cfg.timeout.ato_delta_z, 0.08, 0.0001)
+	assert_almost_eq(cfg.injuries.play_hurt_aggravation_base_rate, 0.12, 0.0001)
+	assert_almost_eq(cfg.traits.lockdown_defender_delta_z, -0.26, 0.0001)
+	assert_almost_eq(cfg.tactics.offensive_schemes.pace_and_space.openness_shift, 0.28, 0.0001)
+	assert_almost_eq(cfg.tactics.defensive_schemes.blitz_trap.steal_mult, 1.35, 0.0001)
+	assert_almost_eq(cfg.tactics.dials.go_to_primary_usage_multiplier, 1.15, 0.0001)
+	assert_almost_eq(cfg.tactics.targeting.double_team_usage_mult, 0.65, 0.0001)
+	assert_eq(cfg.tactics.endgame.bleed_clock_min_seconds, 18)
+	assert_eq(cfg.auto_coach.manual_lock_seconds, 210)
+
+	# Repeated reads return the same cached section instances
+	var cached_tactics: SimulationTuningConfig.TacticsSection = cfg.tactics
+	var cached_zones: SimulationTuningConfig.ShotZonesSection = cfg.shot_zones
+	assert_same(cached_tactics, cfg.tactics)
+	assert_same(cached_zones, cfg.shot_zones)
+
+	# from_json / from_dict / with_overrides / set_override / apply_overrides keep cache in sync
+	var overridden: SimulationTuningConfig = cfg.with_overrides({
+		"shot_zones.corner_3.base_fg_pct": 0.415,
+		"openness.wide_open_delta_z": 0.35,
+		"tactics.defensive_schemes.blitz_trap.steal_mult": 1.42,
+		"tactics.endgame.foul_up_three_max_clock_seconds": 12,
+		"auto_coach.run_timeout_threshold": 10,
+	})
+	assert_not_null(overridden)
+	assert_almost_eq(overridden.shot_zones.corner_3.base_fg_pct, 0.415, 0.0001)
+	assert_almost_eq(overridden.shot_zones.for_zone(ShotZone.Zone.CORNER_3).base_fg_pct, 0.415, 0.0001)
+	assert_almost_eq(overridden.openness.delta_z_for(ShotQuality.Tier.WIDE_OPEN), 0.35, 0.0001)
+	assert_almost_eq(overridden.tactics.defensive_schemes.blitz_trap.steal_mult, 1.42, 0.0001)
+	assert_eq(overridden.tactics.endgame.foul_up_three_max_clock_seconds, 12)
+	assert_eq(overridden.auto_coach.run_timeout_threshold, 10)
+	assert_almost_eq(cfg.shot_zones.corner_3.base_fg_pct, 0.392, 0.0001)
+
+	assert_true(overridden.set_override("fatigue.flat_threshold", 0.70))
+	assert_almost_eq(overridden.fatigue.flat_threshold, 0.70, 0.0001)
+
+	assert_true(overridden.apply_overrides({"rhythm.hot_streak_makes": 4, "home_court.foul_rate_tilt": 0.06}))
+	assert_eq(overridden.rhythm.hot_streak_makes, 4)
+	assert_almost_eq(overridden.home_court.foul_rate_tilt, 0.06, 0.0001)
+
+	var from_d: SimulationTuningConfig = SimulationTuningConfig.from_dict(overridden.to_dict())
+	assert_not_null(from_d)
+	assert_eq(from_d.rhythm.hot_streak_makes, 4)
+	assert_almost_eq(from_d.home_court.foul_rate_tilt, 0.06, 0.0001)
+
+	var round_tripped: SimulationTuningConfig = SimulationTuningConfig.from_json(overridden.to_json())
+	assert_not_null(round_tripped)
+	assert_almost_eq(round_tripped.fatigue.flat_threshold, 0.70, 0.0001)
+	assert_eq(round_tripped.auto_coach.run_timeout_threshold, 10)
+	assert_true(overridden.equals(round_tripped))

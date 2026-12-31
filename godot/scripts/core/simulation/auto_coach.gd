@@ -174,10 +174,11 @@ static func is_garbage_time(
 ) -> bool:
 	if period != regulation_periods:
 		return false
-	var early_clock: int = int(tuning.get_value("auto_coach.garbage_time_early_clock_seconds"))
-	var early_margin: int = int(tuning.get_value("auto_coach.garbage_time_early_margin"))
-	var late_clock: int = int(tuning.get_value("auto_coach.garbage_time_late_clock_seconds"))
-	var late_margin: int = int(tuning.get_value("auto_coach.garbage_time_late_margin"))
+	var ac: SimulationTuningConfig.AutoCoachSection = tuning.auto_coach
+	var early_clock: int = ac.garbage_time_early_clock_seconds
+	var early_margin: int = ac.garbage_time_early_margin
+	var late_clock: int = ac.garbage_time_late_clock_seconds
+	var late_margin: int = ac.garbage_time_late_margin
 	return (
 		(clock_seconds_remaining <= early_clock and margin_abs >= early_margin)
 		or (clock_seconds_remaining <= late_clock and margin_abs >= late_margin)
@@ -197,8 +198,8 @@ static func is_closing_time(
 		return false
 	if is_garbage_time(period, regulation_periods, clock_seconds_remaining, margin_abs, tuning):
 		return false
-	var close_clock: int = int(tuning.get_value("auto_coach.closing_lineup_clock_seconds"))
-	var close_margin: int = int(tuning.get_value("auto_coach.closing_lineup_max_margin"))
+	var close_clock: int = tuning.auto_coach.closing_lineup_clock_seconds
+	var close_margin: int = tuning.auto_coach.closing_lineup_max_margin
 	return clock_seconds_remaining <= close_clock and margin_abs <= close_margin
 
 
@@ -239,7 +240,7 @@ func _decide_timeout_command(
 
 	# Trigger 2: Stop opponent scoring run (preserve at least 2 timeouts for Q4)
 	if not is_dead_ball:
-		var run_threshold: int = int(state.config.tuning.get_value("auto_coach.run_timeout_threshold"))
+		var run_threshold: int = state.config.tuning.auto_coach.run_timeout_threshold
 		var reserve_needed: int = 3 if state.period < state.config.regulation_periods else 2
 		if mem.run_against >= run_threshold and budget.remaining > reserve_needed and margin_abs <= 18:
 			return CoachCommand.call_timeout(side)
@@ -274,9 +275,9 @@ func _decide_substitution_commands(
 	var margin_abs: int = absi(signed_margin)
 
 	var tuning: SimulationTuningConfig = state.config.tuning
-	var energy_out_threshold: float = float(tuning.get_value("auto_coach.energy_sub_out_threshold"))
-	var energy_reenter_threshold: float = float(tuning.get_value("auto_coach.energy_reenter_threshold"))
-	var lock_critical_energy: float = float(tuning.get_value("auto_coach.manual_lock_critical_energy"))
+	var energy_out_threshold: float = tuning.auto_coach.energy_sub_out_threshold
+	var energy_reenter_threshold: float = tuning.auto_coach.energy_reenter_threshold
+	var lock_critical_energy: float = tuning.auto_coach.manual_lock_critical_energy
 
 	var garbage: bool = is_garbage_time(state.period, state.config.regulation_periods, state.clock_seconds_remaining, margin_abs, tuning)
 	if not garbage and state.period == state.config.regulation_periods and signed_margin >= 15 and state.clock_seconds_remaining <= 360:

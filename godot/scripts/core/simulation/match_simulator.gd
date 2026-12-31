@@ -253,8 +253,9 @@ func step_possession() -> PossessionResult:
 	var elapsed: int = 0
 
 	if endgame_action == Gameplan.EndgameAction.INTENTIONAL_FOUL or endgame_action == Gameplan.EndgameAction.FOUL_UP_THREE:
-		var f_min: int = int(_config.tuning.get_value("tactics.endgame.intentional_foul_min_seconds"))
-		var f_max: int = 2 if endgame_action == Gameplan.EndgameAction.FOUL_UP_THREE else int(_config.tuning.get_value("tactics.endgame.intentional_foul_max_seconds"))
+		var eg: SimulationTuningConfig.TacticsEndgameSection = _config.tuning.tactics.endgame
+		var f_min: int = eg.intentional_foul_min_seconds
+		var f_max: int = 2 if endgame_action == Gameplan.EndgameAction.FOUL_UP_THREE else eg.intentional_foul_max_seconds
 		var max_f_elapsed: int = maxi(1, clock_before - 1)
 		f_min = clampi(f_min, 1, max_f_elapsed)
 		f_max = clampi(f_max, f_min, max_f_elapsed)
@@ -458,7 +459,7 @@ func _handle_call_timeout(side: FranchiseSide.Side) -> CoachCommandResult:
 	# Effect 2: reset opponent hot/cold streaks
 	_reset_streaks(opp_state)
 	# Effect 3: on-court stamina recovery burst (~+6-8%)
-	var burst: float = float(_config.tuning.get_value("timeout.stamina_burst"))
+	var burst: float = _config.tuning.timeout.stamina_burst
 	_apply_on_court_energy_burst(_home_state, burst)
 	_apply_on_court_energy_burst(_away_state, burst)
 	# Effect 4: advance inbound flag in final 2:00 of Q4/OT
@@ -577,7 +578,7 @@ func _apply_substitution(
 	state.lineup = state.lineup.replace(outgoing_player_id, incoming_player_id)
 	state.manual_locks.erase(outgoing_player_id)
 	if apply_manual_lock:
-		state.manual_locks[incoming_player_id] = int(_config.tuning.get_value("auto_coach.manual_lock_seconds"))
+		state.manual_locks[incoming_player_id] = _config.tuning.auto_coach.manual_lock_seconds
 
 
 func _roll_clock_phase_and_elapsed(
@@ -596,8 +597,9 @@ func _roll_clock_phase_and_elapsed(
 		}
 
 	if ctx.endgame_action == Gameplan.EndgameAction.BLEED_CLOCK:
-		var b_min: int = int(_config.tuning.get_value("tactics.endgame.bleed_clock_min_seconds"))
-		var b_max: int = int(_config.tuning.get_value("tactics.endgame.bleed_clock_max_seconds"))
+		var eg: SimulationTuningConfig.TacticsEndgameSection = _config.tuning.tactics.endgame
+		var b_min: int = eg.bleed_clock_min_seconds
+		var b_max: int = eg.bleed_clock_max_seconds
 		if shot_clock_remaining <= _config.offensive_rebound_shot_clock_seconds:
 			b_min = maxi(1, shot_clock_remaining - 5)
 			b_max = maxi(b_min, shot_clock_remaining - 2)
@@ -612,8 +614,9 @@ func _roll_clock_phase_and_elapsed(
 		}
 
 	if ctx.endgame_action == Gameplan.EndgameAction.HURRY_UP_THREE:
-		var h_min: int = int(_config.tuning.get_value("tactics.endgame.hurry_up_min_seconds"))
-		var h_max: int = int(_config.tuning.get_value("tactics.endgame.hurry_up_max_seconds"))
+		var eg: SimulationTuningConfig.TacticsEndgameSection = _config.tuning.tactics.endgame
+		var h_min: int = eg.hurry_up_min_seconds
+		var h_max: int = eg.hurry_up_max_seconds
 		h_min = clampi(h_min, 1, max_allowed)
 		h_max = clampi(h_max, h_min, max_allowed)
 		var h_elapsed: int = h_max if h_min >= h_max else _rng.next_int(h_min, h_max + 1)
@@ -938,7 +941,7 @@ func _resolve_shot_stages_4_to_6(
 		draft.blocker_player_id = blocker_id
 		draft.outcome = PossessionResult.Outcome.MISSED_THREE_POINT if is_three else PossessionResult.Outcome.MISSED_TWO_POINT
 		if clock_after > 0:
-			var blk_def_share: float = float(_config.tuning.get_value("possession_rates.block_defense_recovery_share"))
+			var blk_def_share: float = _config.tuning.possession_rates.block_defense_recovery_share
 			_resolve_live_rebound(offense_side, offense, defense_side, defense, 1.0 - blk_def_share, zone, draft)
 		draft.summary = "%s %s blocked by %s." % [shooter_stats.player.player_name, ShotZone.to_label(zone), blocker_stats.player.player_name]
 		return
@@ -988,7 +991,7 @@ func _resolve_shot_stages_4_to_6(
 		shooter_stats.record_fg_miss()
 		draft.outcome = PossessionResult.Outcome.MISSED_THREE_POINT if is_three else PossessionResult.Outcome.MISSED_TWO_POINT
 		if clock_after > 0:
-			var base_orb: float = float(_config.tuning.get_value("shot_zones.%s.missed_orb_rate" % ShotZone.config_key(zone)))
+			var base_orb: float = _config.tuning.shot_zones.for_zone(zone).missed_orb_rate
 			var orb_prob: float = PossessionMath.compute_orb_probability(base_orb, ctx)
 			_resolve_live_rebound(offense_side, offense, defense_side, defense, orb_prob, zone, draft)
 		draft.summary = "%s misses %s (%s)." % [shooter_stats.player.player_name, ShotZone.to_label(zone), ShotQuality.to_label(openness)]
@@ -1308,19 +1311,19 @@ func _reset_live_carryover() -> void:
 func _home_court_foul_multiplier(offense_side: FranchiseSide.Side) -> float:
 	if _config.neutral_site:
 		return 1.0
-	var tilt: float = float(_config.tuning.get_value("home_court.foul_rate_tilt"))
+	var tilt: float = _config.tuning.home_court.foul_rate_tilt
 	return (1.0 + tilt) if offense_side == FranchiseSide.Side.HOME else maxf(0.5, 1.0 - tilt)
 
 
 func _home_court_shooting_delta_z(offense_side: FranchiseSide.Side) -> float:
 	if _config.neutral_site:
 		return 0.0
-	var half_dz: float = 0.5 * float(_config.tuning.get_value("home_court.shooting_delta_z"))
+	var half_dz: float = 0.5 * _config.tuning.home_court.shooting_delta_z
 	return half_dz if offense_side == FranchiseSide.Side.HOME else -half_dz
 
 
 func _build_hot_player_ids(state: _FranchiseState) -> Dictionary:
-	var hot_makes: int = int(_config.tuning.get_value("rhythm.hot_streak_makes"))
+	var hot_makes: int = _config.tuning.rhythm.hot_streak_makes
 	var hot: Dictionary = {}
 	for pid in state.lineup.player_ids:
 		var acc: _PlayerAccumulator = state.stats_by_player_id[pid]
