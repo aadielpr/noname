@@ -12,7 +12,19 @@ func after_each() -> void:
 	_remove_dir_recursive(_temp_base)
 
 
-func test_core_scripts_have_zero_sqlite_node_or_control_dependencies() -> void:
+func test_core_scripts_have_zero_sqlite_node_control_or_cli_dependencies() -> void:
+	var cli_tokens: Array[String] = ["scripts/cli/", "CliRunner"]
+	var cli_files: Array[String] = []
+	_collect_gd_files("res://scripts/cli", cli_files)
+	assert_gt(cli_files.size(), 0)
+	for cli_path in cli_files:
+		cli_tokens.append(cli_path.get_file().get_basename())
+		var cli_text: String = FileAccess.get_file_as_string(cli_path)
+		for line in cli_text.split("\n"):
+			var trimmed: String = line.strip_edges()
+			if trimmed.begins_with("class_name "):
+				cli_tokens.append(trimmed.trim_prefix("class_name ").strip_edges())
+
 	var files: Array[String] = []
 	_collect_gd_files("res://scripts/core", files)
 	assert_gt(files.size(), 10)
@@ -21,6 +33,8 @@ func test_core_scripts_have_zero_sqlite_node_or_control_dependencies() -> void:
 		assert_false(text.contains("SQLite"), "Core file %s must not reference SQLite" % path)
 		assert_false(text.contains("extends Node"), "Core file %s must not extend Node" % path)
 		assert_false(text.contains("extends Control"), "Core file %s must not extend Control" % path)
+		for token in cli_tokens:
+			assert_false(text.contains(token), "Core file %s must not reference CLI symbol '%s'" % [path, token])
 
 
 func test_open_write_close_reopen_round_trips_and_wal_checkpoints() -> void:

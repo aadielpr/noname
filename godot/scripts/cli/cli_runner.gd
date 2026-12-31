@@ -43,13 +43,7 @@ func _run_calibrate(parsed: CalibrationCliArgs) -> void:
 		quit(1)
 		return
 
-	var report: CalibrationReport = CalibrationRunner.run_calibrate(
-		parsed.mode,
-		tuning,
-		parsed.seasons,
-		parsed.seed_value,
-		parsed.matches
-	)
+	var report: CalibrationReport = CalibrationRunner.run_calibrate(parsed.to_calibration_request(tuning))
 	print(report.format(parsed.output_format))
 	quit(0 if report.is_all_passed() else 1)
 
@@ -60,67 +54,30 @@ func _run_sweep(parsed: CalibrationCliArgs) -> void:
 		quit(1)
 		return
 
-	if not tuning.has_key(parsed.param1):
-		printerr("Unknown SimulationTuningConfig key: '%s'" % parsed.param1)
+	var sweep_report: CalibrationReport.SweepReport = CalibrationRunner.run_sweep(parsed.to_sweep_request(), tuning)
+	if sweep_report.metadata.has("error"):
+		printerr(str(sweep_report.metadata["error"]))
 		quit(1)
 		return
-	if parsed.has_param2 and not tuning.has_key(parsed.param2):
-		printerr("Unknown SimulationTuningConfig key: '%s'" % parsed.param2)
-		quit(1)
-		return
-
-	var sweep_report: CalibrationReport.SweepReport = CalibrationRunner.run_sweep(parsed, tuning)
 	print(sweep_report.format(parsed.output_format))
 	quit(0 if sweep_report.has_passing_point() else 1)
 
 
 func _run_smoke(matches: int, start_seed: int) -> void:
-	var config := MatchConfig.default_config()
-	var total_points: int = 0
-	var total_possessions: int = 0
-	var overtime_matches: int = 0
-	var total_fga: int = 0
-	var total_fgm: int = 0
-	var total_3pa: int = 0
-	var total_3pm: int = 0
-	var failures: int = 0
-
-	var start_usec: int = Time.get_ticks_usec()
-	for offset in range(matches):
-		var seed_value: int = start_seed + offset
-		var matchup: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
-		var sim := MatchSimulator.new(config, matchup["home"], matchup["away"], seed_value)
-		var final_match: MatchState = sim.simulate_to_end()
-		var box: MatchBoxScore = final_match.box_score
-
-		if box.home.points == box.away.points:
-			push_error("Seed %d ended in a tie!" % seed_value)
-			failures += 1
-		if box.overtime_count > 0:
-			overtime_matches += 1
-
-		total_points += box.home.points + box.away.points
-		total_possessions += final_match.possession_count
-		total_fga += box.home.field_goals_attempted + box.away.field_goals_attempted
-		total_fgm += box.home.field_goals_made + box.away.field_goals_made
-		total_3pa += box.home.three_pointers_attempted + box.away.three_pointers_attempted
-		total_3pm += box.home.three_pointers_made + box.away.three_pointers_made
-
-	var elapsed_ms: float = float(Time.get_ticks_usec() - start_usec) / 1000.0
-	var team_games: float = float(matches * 2)
-	var ppg: float = float(total_points) / team_games
-	var pace: float = float(total_possessions) / float(matches)
-	var fg_pct: float = (100.0 * float(total_fgm) / float(total_fga)) if total_fga > 0 else 0.0
-	var tp_pct: float = (100.0 * float(total_3pm) / float(total_3pa)) if total_3pa > 0 else 0.0
-	var ot_pct: float = 100.0 * float(overtime_matches) / float(matches)
+	var result: CalibrationRunner.SmokeResult = CalibrationRunner.run_smoke(matches, start_seed)
+	var team_matches: float = float(result.matches * 2)
+	var ppg: float = float(result.total_points) / team_matches
+	var pace: float = float(result.total_possessions) / float(result.matches)
+	var fg_pct: float = (100.0 * float(result.total_fgm) / float(result.total_fga)) if result.total_fga > 0 else 0.0
+	var tp_pct: float = (100.0 * float(result.total_3pm) / float(result.total_3pa)) if result.total_3pa > 0 else 0.0
+	var ot_pct: float = 100.0 * float(result.overtime_matches) / float(result.matches)
 
 	print("Frontcourt Godot CLI Benchmark")
-	print("  Matches:   %d (start seed=%d)" % [matches, start_seed])
+	print("  Matches:   %d (start seed=%d)" % [result.matches, result.start_seed])
 	print("  PPG/team:  %.2f" % ppg)
 	print("  Poss/game: %.2f" % pace)
 	print("  FG%%:       %.1f%% | 3P%%: %.1f%%" % [fg_pct, tp_pct])
-	print("  OT Rate:   %d/%d (%.1f%%)" % [overtime_matches, matches, ot_pct])
-	print("  Elapsed:   %.1f ms (%.2f ms/match)" % [elapsed_ms, elapsed_ms / float(matches)])
-	print("  Failures:  %d" % failures)
-
-	quit(0 if failures == 0 else 1)
+	print("  OT Rate:   %d/%d (%.1f%%)" % [result.overtime_matches, result.matches, ot_pct])
+	print("  Elapsed:   %.1f ms (%.2f ms/match)" % [result.elapsed_ms, result.elapsed_ms / float(result.matches)])
+	print("  Failures:  %d" % result.failures)
+	quit(0 if result.is_passed() else 1)

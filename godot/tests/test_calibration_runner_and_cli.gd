@@ -16,8 +16,8 @@ func _collect_tiers(report: CalibrationReport) -> Dictionary:
 
 
 func test_mirror_mode_emits_tier_a_and_tier_c_deterministically_and_formats() -> void:
-	var report_a: CalibrationReport = CalibrationRunner.run_calibrate("mirror", null, 1, 17, 4)
-	var report_b: CalibrationReport = CalibrationRunner.run_calibrate("mirror", null, 1, 17, 4)
+	var report_a: CalibrationReport = CalibrationRunner.run_calibrate(CalibrationRunner.CalibrationRequest.make("mirror", null, 1, 17, 4))
+	var report_b: CalibrationReport = CalibrationRunner.run_calibrate(CalibrationRunner.CalibrationRequest.make("mirror", null, 1, 17, 4))
 
 	assert_eq(report_a.mode, "mirror")
 	assert_eq(report_a.seed_value, 17)
@@ -90,7 +90,7 @@ func test_mirror_mode_emits_tier_a_and_tier_c_deterministically_and_formats() ->
 
 
 func test_season_mode_emits_tier_a_b_c_with_matches_override() -> void:
-	var report: CalibrationReport = CalibrationRunner.run_calibrate("season", null, 1, 7, 8)
+	var report: CalibrationReport = CalibrationRunner.run_calibrate(CalibrationRunner.CalibrationRequest.make("season", null, 1, 7, 8))
 
 	assert_eq(report.mode, "season")
 	assert_eq(report.seasons, 1)
@@ -134,7 +134,7 @@ func test_season_mode_emits_tier_a_b_c_with_matches_override() -> void:
 
 
 func test_tactics_mode_emits_all_tier_d_checks() -> void:
-	var report: CalibrationReport = CalibrationRunner.run_calibrate("tactics", null, 1, 3, 2)
+	var report: CalibrationReport = CalibrationRunner.run_calibrate(CalibrationRunner.CalibrationRequest.make("tactics", null, 1, 3, 2))
 
 	assert_eq(report.mode, "tactics")
 	assert_gt(report.matches_simulated, 0)
@@ -175,7 +175,7 @@ func test_tactics_mode_emits_all_tier_d_checks() -> void:
 
 
 func test_deep_mode_combines_all_four_tiers() -> void:
-	var report: CalibrationReport = CalibrationRunner.run_calibrate("deep", null, 1, 5, 1)
+	var report: CalibrationReport = CalibrationRunner.run_calibrate(CalibrationRunner.CalibrationRequest.make("deep", null, 1, 5, 1))
 
 	assert_eq(report.mode, "deep")
 	var tiers: Dictionary = _collect_tiers(report)
@@ -197,7 +197,7 @@ func test_sweep_1d_and_2d_and_rejects_unknown_key() -> void:
 		"--seed", "1",
 	]))
 	assert_true(args_1d.is_valid())
-	var sweep_1d: CalibrationReport.SweepReport = CalibrationRunner.run_sweep(args_1d)
+	var sweep_1d: CalibrationReport.SweepReport = CalibrationRunner.run_sweep(args_1d.to_sweep_request())
 	assert_false(sweep_1d.is_2d())
 	assert_eq(sweep_1d.points.size(), 2)
 	assert_almost_eq(sweep_1d.points[0].param1_value, 0.020, 0.0001)
@@ -222,7 +222,7 @@ func test_sweep_1d_and_2d_and_rejects_unknown_key() -> void:
 		"--seed", "1",
 	]))
 	assert_true(args_2d.is_valid())
-	var sweep_2d: CalibrationReport.SweepReport = CalibrationRunner.run_sweep(args_2d)
+	var sweep_2d: CalibrationReport.SweepReport = CalibrationRunner.run_sweep(args_2d.to_sweep_request())
 	assert_true(sweep_2d.is_2d())
 	assert_eq(sweep_2d.points.size(), 4)
 	assert_true(sweep_2d.points[0].has_param2)
@@ -237,9 +237,20 @@ func test_sweep_1d_and_2d_and_rejects_unknown_key() -> void:
 		"--matches", "2",
 	]))
 	assert_true(args_bad.is_valid())
-	var sweep_bad: CalibrationReport.SweepReport = CalibrationRunner.run_sweep(args_bad)
+	var sweep_bad: CalibrationReport.SweepReport = CalibrationRunner.run_sweep(args_bad.to_sweep_request())
 	assert_eq(sweep_bad.points.size(), 0)
 	assert_true(sweep_bad.metadata.has("error"))
+
+
+func test_run_smoke_is_deterministic() -> void:
+	var result_a: CalibrationRunner.SmokeResult = CalibrationRunner.run_smoke(2, 1)
+	var result_b: CalibrationRunner.SmokeResult = CalibrationRunner.run_smoke(2, 1)
+	assert_true(result_a.is_passed())
+	assert_eq(result_a.matches, 2)
+	assert_eq(result_a.start_seed, 1)
+	assert_eq(result_a.total_points, result_b.total_points)
+	assert_eq(result_a.total_possessions, result_b.total_possessions)
+	assert_eq(result_a.total_fga, result_b.total_fga)
 
 
 func test_cli_runner_executes_with_config_json_and_report_formats() -> void:

@@ -3,9 +3,68 @@ extends RefCounted
 
 const DEFAULT_MIRROR_MATCHES: int = 100
 const DEFAULT_TACTICS_MATCHES: int = 100
+const VALID_CALIBRATE_MODES: Array[String] = ["mirror", "season", "deep", "tactics"]
+const VALID_SWEEP_MODES: Array[String] = ["mirror", "season", "tactics"]
+const MAX_SWEEP_STEPS: int = 100000
 const MOREY_PYTHAGOREAN_EXPONENT: float = 13.91
 const REGULATION_SECONDS: float = 2880.0
 const OVERTIME_SECONDS: float = 300.0
+
+
+class CalibrationRequest extends RefCounted:
+	var mode: String = "mirror"
+	var seasons: int = 1
+	var matches: int = 0
+	var seed_value: int = 1
+	var tuning: SimulationTuningConfig = null
+
+	static func make(
+		p_mode: String = "mirror",
+		p_tuning: SimulationTuningConfig = null,
+		p_seasons: int = 1,
+		p_seed_value: int = 1,
+		p_matches: int = 0
+	) -> CalibrationRequest:
+		var req := CalibrationRequest.new()
+		req.mode = p_mode
+		req.tuning = p_tuning
+		req.seasons = p_seasons
+		req.seed_value = p_seed_value
+		req.matches = p_matches
+		return req
+
+
+class SweepRequest extends RefCounted:
+	var mode: String = "mirror"
+	var seasons: int = 1
+	var matches: int = 0
+	var seed_value: int = 1
+	var param1: String = ""
+	var from1: float = 0.0
+	var to1: float = 0.0
+	var step1: float = 0.0
+	var has_param2: bool = false
+	var param2: String = ""
+	var from2: float = 0.0
+	var to2: float = 0.0
+	var step2: float = 0.0
+
+
+class SmokeResult extends RefCounted:
+	var matches: int = 0
+	var start_seed: int = 1
+	var total_points: int = 0
+	var total_possessions: int = 0
+	var overtime_matches: int = 0
+	var total_fga: int = 0
+	var total_fgm: int = 0
+	var total_3pa: int = 0
+	var total_3pm: int = 0
+	var failures: int = 0
+	var elapsed_ms: float = 0.0
+
+	func is_passed() -> bool:
+		return failures == 0
 
 
 class _AggregateAccumulator extends RefCounted:
@@ -204,6 +263,41 @@ class _FixtureBatchResult extends RefCounted:
 	var tracked_away_seconds: int = 0
 	var away_total_player_seconds: int = 0
 
+	func record_possession(res: PossessionResult) -> void:
+		var is_home_off: bool = (res.offense_side == FranchiseSide.Side.HOME)
+		var is_possession_end: bool = (
+			res.period_ended
+			or (not res.offensive_rebound_retained_possession and res.outcome != PossessionResult.Outcome.NON_SHOOTING_FOUL)
+		)
+		var is_fg_attempt: bool = (
+			res.outcome == PossessionResult.Outcome.MADE_TWO_POINT
+			or res.outcome == PossessionResult.Outcome.MISSED_TWO_POINT
+			or res.outcome == PossessionResult.Outcome.MADE_THREE_POINT
+			or res.outcome == PossessionResult.Outcome.MISSED_THREE_POINT
+		)
+
+		if is_home_off:
+			if is_possession_end:
+				home_possessions += 1
+			home_elapsed_seconds += res.clock_elapsed_seconds
+			if res.shot_clock_phase == ShotClockPhase.Phase.TRANSITION:
+				home_transition_points += res.points_scored
+			if is_fg_attempt and res.has_shot_zone and res.shot_zone == ShotZone.Zone.AT_RIM:
+				home_at_rim_fga += 1
+		else:
+			if is_possession_end:
+				away_possessions += 1
+			away_elapsed_seconds += res.clock_elapsed_seconds
+			if res.shot_clock_phase == ShotClockPhase.Phase.TRANSITION:
+				away_transition_points += res.points_scored
+			if is_fg_attempt and res.has_shot_zone:
+				if res.shot_zone == ShotZone.Zone.AT_RIM:
+					away_at_rim_fga += 1
+				elif res.shot_zone == ShotZone.Zone.CORNER_3 and res.has_shot_quality and ShotQuality.is_open(res.shot_quality):
+					away_open_corner3_fga += 1
+			if res.outcome == PossessionResult.Outcome.TURNOVER and not res.stealer_player_id.is_empty():
+				away_live_ball_tov += 1
+
 	func home_win_pct() -> float:
 		return (100.0 * float(home_wins) / float(matches)) if matches > 0 else 0.0
 
@@ -273,23 +367,129 @@ class _FixtureBatchResult extends RefCounted:
 		return 100.0 * (player_used * team_slot_seconds) / (float(tracked_away_seconds) * team_denom)
 
 
-static func run_calibrate(
-	mode: String,
-	tuning: SimulationTuningConfig = null,
-	seasons: int = 1,
-	seed_value: int = 1,
-	matches_override: int = 0
-) -> CalibrationReport:
+static func validate_calibrate_mode(mode: String) -> String:
+	if VALID_CALIBRATE_MODES.has(mode):
+		return ""
+	return "Invalid --mode '%s' (expected: %s)" % [mode, ", ".join(VALID_CALIBRATE_MODES)]
+
+
+static func validate_sweep_mode(mode: String) -> String:
+	if VALID_SWEEP_MODES.has(mode):
+		return ""
+	return "Invalid sweep --mode '%s' (expected: %s)" % [mode, ", ".join(VALID_SWEEP_MODES)]
+
+
+static func validate_sweep_request(request: SweepRequest, tuning: SimulationTuningConfig = null) -> String:
+	if request == null:
+		return "SweepRequest cannot be null"
+	var mode_error: String = validate_sweep_mode(request.mode)
+	if not mode_error.is_empty():
+		return mode_error
+	var axis1_error: String = _validate_sweep_axis("", request.param1, request.from1, request.to1, request.step1, tuning)
+	if not axis1_error.is_empty():
+		return axis1_error
+	if request.has_param2:
+		return _validate_sweep_axis("2", request.param2, request.from2, request.to2, request.step2, tuning)
+	return ""
+
+
+static func _validate_sweep_axis(
+	suffix: String,
+	param: String,
+	from_val: float,
+	to_val: float,
+	step_val: float,
+	tuning: SimulationTuningConfig
+) -> String:
+	if param.is_empty():
+		if suffix.is_empty():
+			return "sweep requires --param <Key>"
+		return "2D sweep requires all of --param2, --from2, --to2, and --step2"
+	if tuning != null and not tuning.has_key(param):
+		return "Unknown SimulationTuningConfig key: '%s'" % param
+	if step_val <= 0.0:
+		return "--step%s must be > 0 (got %s)" % [suffix, str(step_val)]
+	if from_val > to_val:
+		return "--from%s (%s) cannot be greater than --to%s (%s)" % [suffix, str(from_val), suffix, str(to_val)]
+	return ""
+
+
+static func build_sweep_values(from_val: float, to_val: float, step_val: float) -> Array[float]:
+	var values: Array[float] = []
+	if step_val <= 0.0 or from_val > to_val:
+		return values
+	var eps: float = maxf(1e-9, absf(step_val) * 1e-6)
+	var idx: int = 0
+	while idx < MAX_SWEEP_STEPS:
+		var val: float = from_val + float(idx) * step_val
+		if val > to_val + eps:
+			break
+		if val > to_val:
+			val = to_val
+		values.append(val)
+		idx += 1
+	return values
+
+
+static func run_smoke(matches: int = 50, start_seed: int = 1) -> SmokeResult:
+	var config := MatchConfig.default_config()
+	var result := SmokeResult.new()
+	result.matches = matches
+	result.start_seed = start_seed
+
 	var start_usec: int = Time.get_ticks_usec()
-	var effective_tuning: SimulationTuningConfig = tuning if tuning != null else SimulationTuningConfig.default_config()
-	var effective_seasons: int = maxi(1, seasons)
+	for offset in range(matches):
+		var seed_value: int = start_seed + offset
+		var matchup: Dictionary = ExhibitionFactory.create_mirror_72_matchup()
+		var final_match: MatchState = _simulate_match(
+			config,
+			matchup["home"] as Franchise,
+			matchup["away"] as Franchise,
+			seed_value,
+			false
+		)
+		var box: MatchBoxScore = final_match.box_score
+
+		if box.home.points == box.away.points:
+			push_error("Seed %d ended in a tie!" % seed_value)
+			result.failures += 1
+		if box.overtime_count > 0:
+			result.overtime_matches += 1
+
+		result.total_points += box.home.points + box.away.points
+		result.total_possessions += final_match.possession_count
+		result.total_fga += box.home.field_goals_attempted + box.away.field_goals_attempted
+		result.total_fgm += box.home.field_goals_made + box.away.field_goals_made
+		result.total_3pa += box.home.three_pointers_attempted + box.away.three_pointers_attempted
+		result.total_3pm += box.home.three_pointers_made + box.away.three_pointers_made
+
+	result.elapsed_ms = float(Time.get_ticks_usec() - start_usec) / 1000.0
+	return result
+
+
+static func run_calibrate(request: CalibrationRequest) -> CalibrationReport:
+	var start_usec: int = Time.get_ticks_usec()
+	var effective_mode: String = request.mode if request != null else ""
+	var effective_tuning: SimulationTuningConfig = (
+		request.tuning if (request != null and request.tuning != null) else SimulationTuningConfig.default_config()
+	)
+	var effective_seasons: int = maxi(1, request.seasons) if request != null else 1
+	var seed_value: int = request.seed_value if request != null else 1
+	var matches_override: int = request.matches if request != null else 0
 
 	var report := CalibrationReport.new()
-	report.mode = mode
+	report.mode = effective_mode
 	report.seed_value = seed_value
 	report.seasons = effective_seasons
 
-	match mode:
+	var mode_error: String = validate_calibrate_mode(effective_mode)
+	if not mode_error.is_empty():
+		push_error(mode_error)
+		report.metadata["error"] = mode_error
+		report.elapsed_ms = float(Time.get_ticks_usec() - start_usec) / 1000.0
+		return report
+
+	match effective_mode:
 		"mirror":
 			_run_mirror_mode(report, effective_tuning, seed_value, matches_override)
 		"season":
@@ -299,66 +499,52 @@ static func run_calibrate(
 		"deep":
 			_run_season_mode(report, effective_tuning, effective_seasons, seed_value, matches_override)
 			_run_tactics_mode(report, effective_tuning, seed_value + 100000, matches_override)
-		_:
-			push_error("Unsupported CalibrationRunner mode: '%s'" % mode)
-			report.metadata["error"] = "Unsupported mode: %s" % mode
 
 	report.elapsed_ms = float(Time.get_ticks_usec() - start_usec) / 1000.0
 	return report
 
 
 static func run_sweep(
-	args: CalibrationCliArgs,
+	request: SweepRequest,
 	base_tuning: SimulationTuningConfig = null
 ) -> CalibrationReport.SweepReport:
 	var start_usec: int = Time.get_ticks_usec()
 	var effective_base: SimulationTuningConfig = base_tuning if base_tuning != null else SimulationTuningConfig.default_config()
 
 	var sweep := CalibrationReport.SweepReport.new()
-	sweep.mode = args.mode
-	sweep.seed_value = args.seed_value
-	sweep.seasons = args.seasons
-	sweep.param1_key = args.param1
-	sweep.param2_key = args.param2 if args.has_param2 else ""
+	if request != null:
+		sweep.mode = request.mode
+		sweep.seed_value = request.seed_value
+		sweep.seasons = request.seasons
+		sweep.param1_key = request.param1
+		sweep.param2_key = request.param2 if request.has_param2 else ""
 
-	if not effective_base.has_key(args.param1):
-		sweep.metadata["error"] = "Unknown SimulationTuningConfig key: '%s'" % args.param1
+	var validation_error: String = validate_sweep_request(request, effective_base)
+	if not validation_error.is_empty():
+		sweep.metadata["error"] = validation_error
 		sweep.elapsed_ms = float(Time.get_ticks_usec() - start_usec) / 1000.0
 		return sweep
 
-	if args.has_param2 and not effective_base.has_key(args.param2):
-		sweep.metadata["error"] = "Unknown SimulationTuningConfig key: '%s'" % args.param2
-		sweep.elapsed_ms = float(Time.get_ticks_usec() - start_usec) / 1000.0
-		return sweep
-
-	var values1: Array[float] = CalibrationCliArgs.build_sweep_values(args.from1, args.to1, args.step1)
+	var values1: Array[float] = build_sweep_values(request.from1, request.to1, request.step1)
 	var values2: Array[float] = []
-	if args.has_param2:
-		values2 = CalibrationCliArgs.build_sweep_values(args.from2, args.to2, args.step2)
+	if request.has_param2:
+		values2 = build_sweep_values(request.from2, request.to2, request.step2)
 
-	if args.has_param2:
+	if request.has_param2:
 		for v1 in values1:
 			for v2 in values2:
-				var overrides: Dictionary = {args.param1: v1, args.param2: v2}
+				var overrides: Dictionary = {request.param1: v1, request.param2: v2}
 				var point_tuning: SimulationTuningConfig = effective_base.with_overrides(overrides)
 				var cal_report: CalibrationReport = run_calibrate(
-					args.mode,
-					point_tuning,
-					args.seasons,
-					args.seed_value,
-					args.matches
+					CalibrationRequest.make(request.mode, point_tuning, request.seasons, request.seed_value, request.matches)
 				)
 				sweep.points.append(_build_sweep_point(cal_report, v1, true, v2))
 	else:
 		for v1 in values1:
-			var overrides: Dictionary = {args.param1: v1}
+			var overrides: Dictionary = {request.param1: v1}
 			var point_tuning: SimulationTuningConfig = effective_base.with_overrides(overrides)
 			var cal_report: CalibrationReport = run_calibrate(
-				args.mode,
-				point_tuning,
-				args.seasons,
-				args.seed_value,
-				args.matches
+				CalibrationRequest.make(request.mode, point_tuning, request.seasons, request.seed_value, request.matches)
 			)
 			sweep.points.append(_build_sweep_point(cal_report, v1, false, 0.0))
 
@@ -385,18 +571,17 @@ static func _run_mirror_mode(
 
 	var agg := _AggregateAccumulator.new()
 	for i in range(match_count):
-		var sim := MatchSimulator.new(config, home, away, seed_value + i)
-		var coach := AutoCoach.new()
-		while not sim.current_match.is_complete:
-			var res: PossessionResult = sim.step_possession()
-			if res == null:
-				break
-			agg.record_possession(res)
-			if not sim.current_match.is_complete:
-				coach.observe_possession(res)
-				coach.step_side(sim, FranchiseSide.Side.HOME, res)
-				coach.step_side(sim, FranchiseSide.Side.AWAY, res)
-		agg.record_match_end(sim.current_match)
+		var final_state: MatchState = _simulate_match(
+			config,
+			home,
+			away,
+			seed_value + i,
+			true,
+			true,
+			true,
+			agg.record_possession
+		)
+		agg.record_match_end(final_state)
 
 	report.matches_simulated += agg.matches
 	_append_tier_a_checks(report, agg)
@@ -497,19 +682,16 @@ static func _run_season_mode(
 			cfg.away_is_back_to_back = sched.away_is_back_to_back
 			cfg.neutral_site = false
 
-			var sim := MatchSimulator.new(cfg, home, away, season_seed + 100 + m_idx)
-			var coach := AutoCoach.new()
-			while not sim.current_match.is_complete:
-				var res: PossessionResult = sim.step_possession()
-				if res == null:
-					break
-				agg.record_possession(res)
-				if not sim.current_match.is_complete:
-					coach.observe_possession(res)
-					coach.step_side(sim, FranchiseSide.Side.HOME, res)
-					coach.step_side(sim, FranchiseSide.Side.AWAY, res)
-
-			var final_state: MatchState = sim.current_match
+			var final_state: MatchState = _simulate_match(
+				cfg,
+				home,
+				away,
+				season_seed + 100 + m_idx,
+				true,
+				true,
+				true,
+				agg.record_possession
+			)
 			agg.record_match_end(final_state)
 
 			var box: MatchBoxScore = final_state.box_score
@@ -860,6 +1042,36 @@ static func _run_tactics_mode(
 # Helpers
 # ---------------------------------------------------------------------------
 
+static func _simulate_match(
+	config: MatchConfig,
+	home: Franchise,
+	away: Franchise,
+	seed_value: int,
+	use_auto_coach: bool = true,
+	home_auto_subs: bool = true,
+	away_auto_subs: bool = true,
+	on_possession: Callable = Callable()
+) -> MatchState:
+	var sim := MatchSimulator.new(config, home, away, seed_value)
+	var coach: AutoCoach = AutoCoach.new() if use_auto_coach else null
+	if use_auto_coach:
+		if not home_auto_subs:
+			sim.submit_command(CoachCommand.set_auto_subs(FranchiseSide.Side.HOME, false))
+		if not away_auto_subs:
+			sim.submit_command(CoachCommand.set_auto_subs(FranchiseSide.Side.AWAY, false))
+	while not sim.current_match.is_complete:
+		var res: PossessionResult = sim.step_possession()
+		if res == null:
+			break
+		if on_possession.is_valid():
+			on_possession.call(res)
+		if coach != null and not sim.current_match.is_complete:
+			coach.observe_possession(res)
+			coach.step_side(sim, FranchiseSide.Side.HOME, res)
+			coach.step_side(sim, FranchiseSide.Side.AWAY, res)
+	return sim.current_match
+
+
 static func _run_fixture_batch(
 	fixture: Dictionary,
 	tuning: SimulationTuningConfig,
@@ -879,57 +1091,16 @@ static func _run_fixture_batch(
 
 	var batch := _FixtureBatchResult.new()
 	for i in range(match_count):
-		var sim := MatchSimulator.new(cfg, home, away, seed_start + i)
-		var coach := AutoCoach.new()
-		if not home_auto_subs:
-			sim.submit_command(CoachCommand.set_auto_subs(FranchiseSide.Side.HOME, false))
-		if not away_auto_subs:
-			sim.submit_command(CoachCommand.set_auto_subs(FranchiseSide.Side.AWAY, false))
-
-		while not sim.current_match.is_complete:
-			var res: PossessionResult = sim.step_possession()
-			if res == null:
-				break
-			var is_home_off: bool = (res.offense_side == FranchiseSide.Side.HOME)
-			var is_possession_end: bool = (
-				res.period_ended
-				or (not res.offensive_rebound_retained_possession and res.outcome != PossessionResult.Outcome.NON_SHOOTING_FOUL)
-			)
-			var is_fg_attempt: bool = (
-				res.outcome == PossessionResult.Outcome.MADE_TWO_POINT
-				or res.outcome == PossessionResult.Outcome.MISSED_TWO_POINT
-				or res.outcome == PossessionResult.Outcome.MADE_THREE_POINT
-				or res.outcome == PossessionResult.Outcome.MISSED_THREE_POINT
-			)
-
-			if is_home_off:
-				if is_possession_end:
-					batch.home_possessions += 1
-				batch.home_elapsed_seconds += res.clock_elapsed_seconds
-				if res.shot_clock_phase == ShotClockPhase.Phase.TRANSITION:
-					batch.home_transition_points += res.points_scored
-				if is_fg_attempt and res.has_shot_zone and res.shot_zone == ShotZone.Zone.AT_RIM:
-					batch.home_at_rim_fga += 1
-			else:
-				if is_possession_end:
-					batch.away_possessions += 1
-				batch.away_elapsed_seconds += res.clock_elapsed_seconds
-				if res.shot_clock_phase == ShotClockPhase.Phase.TRANSITION:
-					batch.away_transition_points += res.points_scored
-				if is_fg_attempt and res.has_shot_zone:
-					if res.shot_zone == ShotZone.Zone.AT_RIM:
-						batch.away_at_rim_fga += 1
-					elif res.shot_zone == ShotZone.Zone.CORNER_3 and res.has_shot_quality and ShotQuality.is_open(res.shot_quality):
-						batch.away_open_corner3_fga += 1
-				if res.outcome == PossessionResult.Outcome.TURNOVER and not res.stealer_player_id.is_empty():
-					batch.away_live_ball_tov += 1
-
-			if not sim.current_match.is_complete:
-				coach.observe_possession(res)
-				coach.step_side(sim, FranchiseSide.Side.HOME, res)
-				coach.step_side(sim, FranchiseSide.Side.AWAY, res)
-
-		var final_state: MatchState = sim.current_match
+		var final_state: MatchState = _simulate_match(
+			cfg,
+			home,
+			away,
+			seed_start + i,
+			true,
+			home_auto_subs,
+			away_auto_subs,
+			batch.record_possession
+		)
 		var box: MatchBoxScore = final_state.box_score
 		var h: FranchiseBoxScore = box.home
 		var a: FranchiseBoxScore = box.away

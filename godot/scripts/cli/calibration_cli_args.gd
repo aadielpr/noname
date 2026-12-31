@@ -1,10 +1,7 @@
 class_name CalibrationCliArgs
 extends RefCounted
 
-const VALID_CALIBRATE_MODES: Array[String] = ["mirror", "season", "deep", "tactics"]
-const VALID_SWEEP_MODES: Array[String] = ["mirror", "season", "tactics"]
 const VALID_FORMATS: Array[String] = ["table", "json", "md"]
-const MAX_SWEEP_STEPS: int = 100000
 
 var command: String = "smoke"
 var mode: String = "mirror"
@@ -30,6 +27,28 @@ var error: String = ""
 
 func is_valid() -> bool:
 	return error.is_empty()
+
+
+func to_calibration_request(tuning: SimulationTuningConfig = null) -> CalibrationRunner.CalibrationRequest:
+	return CalibrationRunner.CalibrationRequest.make(mode, tuning, seasons, seed_value, matches)
+
+
+func to_sweep_request() -> CalibrationRunner.SweepRequest:
+	var req := CalibrationRunner.SweepRequest.new()
+	req.mode = mode
+	req.seasons = seasons
+	req.matches = matches
+	req.seed_value = seed_value
+	req.param1 = param1
+	req.from1 = from1
+	req.to1 = to1
+	req.step1 = step1
+	req.has_param2 = has_param2
+	req.param2 = param2
+	req.from2 = from2
+	req.to2 = to2
+	req.step2 = step2
+	return req
 
 
 static func parse(args: PackedStringArray) -> CalibrationCliArgs:
@@ -96,8 +115,9 @@ static func _parse_calibrate(parsed: CalibrationCliArgs, args: PackedStringArray
 			var val: String = _next_value(parsed, args, i, flag)
 			if not parsed.is_valid():
 				return parsed
-			if not VALID_CALIBRATE_MODES.has(val):
-				parsed.error = "Invalid --mode '%s' (expected: %s)" % [val, ", ".join(VALID_CALIBRATE_MODES)]
+			var mode_error: String = CalibrationRunner.validate_calibrate_mode(val)
+			if not mode_error.is_empty():
+				parsed.error = mode_error
 				return parsed
 			parsed.mode = val
 			i += 2
@@ -245,8 +265,9 @@ static func _parse_sweep(parsed: CalibrationCliArgs, args: PackedStringArray, st
 			var val: String = _next_value(parsed, args, i, flag)
 			if not parsed.is_valid():
 				return parsed
-			if not VALID_SWEEP_MODES.has(val):
-				parsed.error = "Invalid sweep --mode '%s' (expected: %s)" % [val, ", ".join(VALID_SWEEP_MODES)]
+			var mode_error: String = CalibrationRunner.validate_sweep_mode(val)
+			if not mode_error.is_empty():
+				parsed.error = mode_error
 				return parsed
 			parsed.mode = val
 			i += 2
@@ -299,31 +320,21 @@ static func _parse_sweep(parsed: CalibrationCliArgs, args: PackedStringArray, st
 			parsed.error = "Unknown flag for sweep: '%s'" % flag
 			return parsed
 
-	if parsed.param1.is_empty():
-		parsed.error = "sweep requires --param <Key>"
-		return parsed
 	if not (has_from1 and has_to1 and has_step1):
 		parsed.error = "sweep requires --from, --to, and --step"
-		return parsed
-	if parsed.step1 <= 0.0:
-		parsed.error = "--step must be > 0 (got %s)" % str(parsed.step1)
-		return parsed
-	if parsed.from1 > parsed.to1:
-		parsed.error = "--from (%s) cannot be greater than --to (%s)" % [str(parsed.from1), str(parsed.to1)]
 		return parsed
 
 	var any_p2: bool = has_p2_key or has_from2 or has_to2 or has_step2
 	if any_p2:
-		if not (has_p2_key and has_from2 and has_to2 and has_step2) or parsed.param2.is_empty():
+		if not (has_p2_key and has_from2 and has_to2 and has_step2):
 			parsed.error = "2D sweep requires all of --param2, --from2, --to2, and --step2"
 			return parsed
-		if parsed.step2 <= 0.0:
-			parsed.error = "--step2 must be > 0 (got %s)" % str(parsed.step2)
-			return parsed
-		if parsed.from2 > parsed.to2:
-			parsed.error = "--from2 (%s) cannot be greater than --to2 (%s)" % [str(parsed.from2), str(parsed.to2)]
-			return parsed
 		parsed.has_param2 = true
+
+	var validation_error: String = CalibrationRunner.validate_sweep_request(parsed.to_sweep_request(), null)
+	if not validation_error.is_empty():
+		parsed.error = validation_error
+		return parsed
 
 	return parsed
 
@@ -333,20 +344,3 @@ static func _next_value(parsed: CalibrationCliArgs, args: PackedStringArray, idx
 		parsed.error = "Missing value for %s" % flag
 		return ""
 	return args[idx + 1]
-
-
-static func build_sweep_values(from_val: float, to_val: float, step_val: float) -> Array[float]:
-	var values: Array[float] = []
-	if step_val <= 0.0 or from_val > to_val:
-		return values
-	var eps: float = maxf(1e-9, absf(step_val) * 1e-6)
-	var idx: int = 0
-	while idx < MAX_SWEEP_STEPS:
-		var val: float = from_val + float(idx) * step_val
-		if val > to_val + eps:
-			break
-		if val > to_val:
-			val = to_val
-		values.append(val)
-		idx += 1
-	return values

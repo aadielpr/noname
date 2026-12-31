@@ -320,17 +320,17 @@ func test_cli_args_sweep_1d_and_2d_and_grid_builder() -> void:
 	assert_almost_eq(sw2.to2, 0.018, 0.0001)
 	assert_almost_eq(sw2.step2, 0.003, 0.0001)
 
-	# Floating-point grid builder
-	var vals: Array[float] = CalibrationCliArgs.build_sweep_values(0.0, 0.3, 0.1)
+	# Floating-point grid builder (lives in core CalibrationRunner)
+	var vals: Array[float] = CalibrationRunner.build_sweep_values(0.0, 0.3, 0.1)
 	assert_eq(vals.size(), 4)
 	assert_almost_eq(vals[0], 0.0, 0.0001)
 	assert_almost_eq(vals[1], 0.1, 0.0001)
 	assert_almost_eq(vals[2], 0.2, 0.0001)
 	assert_almost_eq(vals[3], 0.3, 0.0001)
 
-	var invalid_vals: Array[float] = CalibrationCliArgs.build_sweep_values(1.0, 0.5, 0.1)
+	var invalid_vals: Array[float] = CalibrationRunner.build_sweep_values(1.0, 0.5, 0.1)
 	assert_eq(invalid_vals.size(), 0)
-	var zero_step: Array[float] = CalibrationCliArgs.build_sweep_values(0.0, 1.0, 0.0)
+	var zero_step: Array[float] = CalibrationRunner.build_sweep_values(0.0, 1.0, 0.0)
 	assert_eq(zero_step.size(), 0)
 
 
