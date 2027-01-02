@@ -1,0 +1,4161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Frontcourt — Pre-Milestone 2 Visual Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;0,900;1,700;1,800;1,900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&family=Public+Sans:wght@500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=Space+Mono:wght@400;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/* ==========================================================================
+   FRONTCOURT PRE-M2 VISUAL PROTOTYPE
+   Question: Which visual mood, portrait style, and 2D court actor style best
+   deliver a zero-scroll Console Sports Career Mode feel across 1440x900 & 1280x720?
+   ========================================================================== */
+
+:root {
+  --font-display: 'Barlow Condensed', 'DIN Condensed', 'Arial Narrow', 'Impact', system-ui, sans-serif;
+  --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Dynamic Franchise Color (used heavily in Team-Colored Bold & as accent elsewhere) */
+  --team-primary: #c8102e;
+  --team-primary-dark: #7d091c;
+  --team-primary-light: #ef3340;
+  --team-accent: #f4b400;
+  --team-on-primary: #ffffff;
+
+  /* Frame dimensions */
+  --frame-w: 1440px;
+  --frame-h: 900px;
+  --scale: 1;
+}
+
+/* 5 Live Typography Options: Barlow Cond (favorite) + 4 Neo-Brutalist Pairings */
+body[data-font="condensed"] {
+  --font-display: 'Barlow Condensed', 'DIN Condensed', 'Arial Narrow', sans-serif;
+  --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+body[data-font="anton"] {
+  --font-display: 'Anton', 'Impact', sans-serif;
+  --font-ui: 'Space Grotesk', -apple-system, sans-serif;
+  --font-mono: 'Space Mono', ui-monospace, monospace;
+}
+body[data-font="archivo"] {
+  --font-display: 'Archivo Black', 'Impact', sans-serif;
+  --font-ui: 'Public Sans', -apple-system, sans-serif;
+  --font-mono: 'Space Mono', ui-monospace, monospace;
+}
+body[data-font="grotesk"] {
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-ui: 'Space Grotesk', -apple-system, sans-serif;
+  --font-mono: 'Space Mono', ui-monospace, monospace;
+}
+body[data-font="syne"] {
+  --font-display: 'Syne', system-ui, sans-serif;
+  --font-ui: 'Public Sans', -apple-system, sans-serif;
+  --font-mono: 'Space Mono', ui-monospace, monospace;
+}
+
+/* Franchise Color Presets */
+body[data-team-color="red"] {
+  --team-primary: #c41e3a;
+  --team-primary-dark: #750d20;
+  --team-primary-light: #e63956;
+  --team-accent: #ffb81c;
+  --team-on-primary: #ffffff;
+}
+body[data-team-color="blue"] {
+  --team-primary: #0057b8;
+  --team-primary-dark: #002d62;
+  --team-primary-light: #1e7ae0;
+  --team-accent: #ffd100;
+  --team-on-primary: #ffffff;
+}
+body[data-team-color="gold"] {
+  --team-primary: #c98a00;
+  --team-primary-dark: #6b4600;
+  --team-primary-light: #f0b429;
+  --team-accent: #1d1160;
+  --team-on-primary: #141210;
+}
+
+/* ==========================================================================
+   MOOD 1: LIGHT ARENA GLASS (FIFA 14 sunlit stadium + frosted glass + dark hero)
+   ========================================================================== */
+body[data-mood="light-glass"] {
+  --bg-backdrop:
+    radial-gradient(ellipse 90% 55% at 50% -8%, rgba(255,255,255,0.95) 0%, rgba(226,236,248,0.88) 45%, rgba(176,196,216,0.92) 100%),
+    linear-gradient(180deg, #dce7f3 0%, #b7cadb 55%, #466052 100%);
+  --bg-stadium-glow: radial-gradient(circle at 22% 10%, rgba(255,255,255,0.85), transparent 45%), radial-gradient(circle at 78% 10%, rgba(255,255,255,0.75), transparent 45%);
+  --surface: rgba(255, 255, 255, 0.78);
+  --surface-strong: rgba(255, 255, 255, 0.92);
+  --surface-muted: rgba(236, 242, 248, 0.75);
+  --surface-border: rgba(255, 255, 255, 0.85);
+  --surface-border-subtle: rgba(15, 28, 46, 0.12);
+  --surface-shadow: 0 8px 24px rgba(24, 42, 66, 0.12);
+  --hero-bg: linear-gradient(135deg, #171d26 0%, #252f3d 60%, #11161d 100%);
+  --hero-text: #ffffff;
+  --hero-sub: #b4c2d4;
+  --hero-accent: #52d1a0;
+  --accent: #0f62fe;
+  --accent-2: #0ea572;
+  --text-main: #131c29;
+  --text-muted: #52647a;
+  --text-invert: #ffffff;
+  --tab-bg: rgba(255, 255, 255, 0.52);
+  --tab-text: #33475e;
+  --tab-active-bg: #171d26;
+  --tab-active-text: #ffffff;
+  --bottom-bar-bg: rgba(17, 24, 34, 0.82);
+  --bottom-bar-text: #e2eaf4;
+  --radius-card: 6px;
+  --radius-pill: 4px;
+  --card-border-w: 1px;
+  --court-surface: #e3b882;
+  --court-paint: rgba(15, 98, 254, 0.18);
+  --court-line: rgba(255, 255, 255, 0.88);
+  --badge-bg: rgba(19, 28, 41, 0.08);
+  --positive: #0d9464;
+  --warning: #d97706;
+  --danger: #dc2626;
+}
+
+/* ==========================================================================
+   SLEEK MODERN CONSOLE-SPORTS PALETTES (1px crisp borders + soft depth)
+   ========================================================================== */
+
+/* PALETTE 1: DARK LIME (Deep Indigo + Electric Volt Lime + Cyan) */
+body[data-mood="dark-lime"] {
+  --bg-backdrop:
+    radial-gradient(ellipse 65% 48% at 84% -4%, rgba(56, 189, 248, 0.28) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 44% at 10% 10%, rgba(215, 255, 56, 0.08) 0%, transparent 55%),
+    linear-gradient(170deg, #0c1024 0%, #111735 55%, #090c1b 100%);
+  --bg-stadium-glow: linear-gradient(125deg, transparent 35%, rgba(99, 145, 255, 0.06) 46%, transparent 58%);
+  --surface: rgba(20, 26, 54, 0.86);
+  --surface-strong: rgba(26, 35, 70, 0.94);
+  --surface-muted: rgba(12, 17, 36, 0.84);
+  --surface-border: rgba(118, 152, 255, 0.22);
+  --surface-border-subtle: rgba(148, 178, 255, 0.14);
+  --surface-shadow: 0 12px 28px rgba(3, 6, 18, 0.48);
+  --hero-bg: linear-gradient(135deg, #d7ff38 0%, #b9f527 100%);
+  --hero-text: #090c1b;
+  --hero-sub: #1e2c0e;
+  --hero-accent: #090c1b;
+  --accent: #d7ff38;
+  --accent-2: #38bdf8;
+  --text-main: #f2f6ff;
+  --text-muted: #9aaad6;
+  --text-invert: #090c1b;
+  --tab-bg: rgba(20, 26, 54, 0.72);
+  --tab-text: #b7c6eb;
+  --tab-active-bg: #d7ff38;
+  --tab-active-text: #090c1b;
+  --bottom-bar-bg: rgba(6, 8, 20, 0.92);
+  --bottom-bar-text: #d1dcf7;
+  --radius-card: 8px;
+  --radius-pill: 5px;
+  --card-border-w: 1px;
+  --court-surface: #c8965d;
+  --court-paint: rgba(56, 189, 248, 0.24);
+  --court-line: rgba(255, 255, 255, 0.86);
+  --badge-bg: rgba(255, 255, 255, 0.08);
+  --positive: #34d399;
+  --warning: #fbbf24;
+  --danger: #fb7185;
+}
+
+/* PALETTE 2: CITY POP (Midnight Violet + Hot Coral Pink + Mint Cyan) */
+body[data-mood="city-pop"] {
+  --bg-backdrop:
+    radial-gradient(ellipse 65% 50% at 86% 0%, rgba(255, 77, 148, 0.28) 0%, transparent 58%),
+    radial-gradient(ellipse 55% 48% at 10% 92%, rgba(34, 243, 230, 0.18) 0%, transparent 56%),
+    linear-gradient(170deg, #160f30 0%, #110c28 55%, #0c081e 100%);
+  --bg-stadium-glow: linear-gradient(125deg, transparent 35%, rgba(255, 77, 148, 0.05) 46%, transparent 58%);
+  --surface: rgba(32, 23, 66, 0.86);
+  --surface-strong: rgba(41, 30, 84, 0.94);
+  --surface-muted: rgba(20, 14, 44, 0.84);
+  --surface-border: rgba(164, 140, 255, 0.24);
+  --surface-border-subtle: rgba(188, 168, 255, 0.14);
+  --surface-shadow: 0 12px 28px rgba(7, 3, 20, 0.52);
+  --hero-bg: linear-gradient(135deg, #ff4d94 0%, #ff758f 100%);
+  --hero-text: #120926;
+  --hero-sub: #300a24;
+  --hero-accent: #120926;
+  --accent: #22f3e6;
+  --accent-2: #ff4d94;
+  --text-main: #fdf4ff;
+  --text-muted: #b6a6db;
+  --text-invert: #120926;
+  --tab-bg: rgba(32, 23, 66, 0.72);
+  --tab-text: #d4c7f5;
+  --tab-active-bg: #22f3e6;
+  --tab-active-text: #120926;
+  --bottom-bar-bg: rgba(10, 6, 26, 0.92);
+  --bottom-bar-text: #e6dcff;
+  --radius-card: 8px;
+  --radius-pill: 5px;
+  --card-border-w: 1px;
+  --court-surface: #cc9866;
+  --court-paint: rgba(255, 77, 148, 0.26);
+  --court-line: rgba(255, 255, 255, 0.86);
+  --badge-bg: rgba(255, 255, 255, 0.09);
+  --positive: #22f3e6;
+  --warning: #ffd166;
+  --danger: #ff4d94;
+}
+
+/* PALETTE 3: CYBER COURT (Carbon Obsidian + Cyber Cyan + Acid Yellow) */
+body[data-mood="cyber-court"] {
+  --bg-backdrop:
+    radial-gradient(ellipse 60% 48% at 84% 0%, rgba(0, 240, 255, 0.22) 0%, transparent 56%),
+    radial-gradient(ellipse 45% 40% at 14% 92%, rgba(252, 238, 10, 0.09) 0%, transparent 52%),
+    linear-gradient(175deg, #0d0f17 0%, #0a0c13 55%, #07080d 100%);
+  --bg-stadium-glow: linear-gradient(125deg, transparent 35%, rgba(0, 240, 255, 0.05) 46%, transparent 58%);
+  --surface: rgba(21, 25, 38, 0.88);
+  --surface-strong: rgba(28, 34, 51, 0.94);
+  --surface-muted: rgba(13, 16, 25, 0.86);
+  --surface-border: rgba(56, 217, 245, 0.24);
+  --surface-border-subtle: rgba(56, 217, 245, 0.14);
+  --surface-shadow: 0 12px 28px rgba(2, 3, 6, 0.56);
+  --hero-bg: linear-gradient(135deg, #fcee0a 0%, #e5ff00 100%);
+  --hero-text: #08090e;
+  --hero-sub: #292900;
+  --hero-accent: #08090e;
+  --accent: #00f0ff;
+  --accent-2: #fcee0a;
+  --text-main: #f0f9ff;
+  --text-muted: #8ea4bf;
+  --text-invert: #08090e;
+  --tab-bg: rgba(21, 25, 38, 0.74);
+  --tab-text: #b7d0e8;
+  --tab-active-bg: #00f0ff;
+  --tab-active-text: #08090e;
+  --bottom-bar-bg: rgba(5, 6, 10, 0.94);
+  --bottom-bar-text: #cceeff;
+  --radius-card: 8px;
+  --radius-pill: 5px;
+  --card-border-w: 1px;
+  --court-surface: #c8965d;
+  --court-paint: rgba(0, 240, 255, 0.22);
+  --court-line: rgba(255, 255, 255, 0.86);
+  --badge-bg: rgba(0, 240, 255, 0.1);
+  --positive: #00f59b;
+  --warning: #fcee0a;
+  --danger: #ff3864;
+}
+
+/* PALETTE 4: SUNSET SYNTH (Midnight Dusk + Electric Gold + Neon Violet) */
+body[data-mood="sunset-synth"] {
+  --bg-backdrop:
+    radial-gradient(ellipse 64% 50% at 84% 0%, rgba(199, 125, 255, 0.28) 0%, transparent 58%),
+    radial-gradient(ellipse 50% 44% at 14% 92%, rgba(255, 183, 3, 0.16) 0%, transparent 54%),
+    linear-gradient(170deg, #121126 0%, #0e0d20 55%, #090816 100%);
+  --bg-stadium-glow: linear-gradient(125deg, transparent 35%, rgba(199, 125, 255, 0.05) 46%, transparent 58%);
+  --surface: rgba(27, 26, 54, 0.88);
+  --surface-strong: rgba(35, 34, 69, 0.94);
+  --surface-muted: rgba(18, 17, 38, 0.86);
+  --surface-border: rgba(199, 125, 255, 0.24);
+  --surface-border-subtle: rgba(199, 125, 255, 0.14);
+  --surface-shadow: 0 12px 28px rgba(5, 4, 13, 0.54);
+  --hero-bg: linear-gradient(135deg, #ffb703 0%, #fb8500 100%);
+  --hero-text: #120d1f;
+  --hero-sub: #301c05;
+  --hero-accent: #120d1f;
+  --accent: #ffb703;
+  --accent-2: #c77dff;
+  --text-main: #f8f5ff;
+  --text-muted: #aca6cc;
+  --text-invert: #120d1f;
+  --tab-bg: rgba(27, 26, 54, 0.74);
+  --tab-text: #d0cbe8;
+  --tab-active-bg: #ffb703;
+  --tab-active-text: #120d1f;
+  --bottom-bar-bg: rgba(8, 7, 20, 0.94);
+  --bottom-bar-text: #e2dcf7;
+  --radius-card: 8px;
+  --radius-pill: 5px;
+  --card-border-w: 1px;
+  --court-surface: #cc9864;
+  --court-paint: rgba(199, 125, 255, 0.24);
+  --court-line: rgba(255, 255, 255, 0.86);
+  --badge-bg: rgba(255, 255, 255, 0.09);
+  --positive: #34d399;
+  --warning: #ffb703;
+  --danger: #ff4d6d;
+}
+
+/* ==========================================================================
+   MOOD 3: TEAM-COLORED BOLD (FIFA 20 / NBA 2K22 dynamic Franchise-color backdrop)
+   ========================================================================== */
+body[data-mood="team-bold"] {
+  --bg-backdrop:
+    radial-gradient(ellipse 75% 60% at 85% 0%, rgba(255,255,255,0.16) 0%, transparent 55%),
+    linear-gradient(155deg, var(--team-primary) 0%, var(--team-primary-dark) 62%, #0e1017 100%);
+  --bg-stadium-glow: repeating-linear-gradient(-28deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 24px, transparent 24px, transparent 60px);
+  --surface: rgba(14, 18, 28, 0.78);
+  --surface-strong: rgba(20, 25, 38, 0.92);
+  --surface-muted: rgba(0, 0, 0, 0.34);
+  --surface-border: rgba(255, 255, 255, 0.16);
+  --surface-border-subtle: rgba(255, 255, 255, 0.12);
+  --surface-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+  --hero-bg: linear-gradient(135deg, #11141c 0%, #1d2230 65%, #0a0c12 100%);
+  --hero-text: #ffffff;
+  --hero-sub: #c6cedf;
+  --hero-accent: var(--team-accent);
+  --accent: var(--team-accent);
+  --accent-2: var(--team-primary-light);
+  --text-main: #ffffff;
+  --text-muted: #c9d2e3;
+  --text-invert: #11141c;
+  --tab-bg: rgba(12, 16, 26, 0.64);
+  --tab-text: #dde4f2;
+  --tab-active-bg: #ffffff;
+  --tab-active-text: #11141c;
+  --bottom-bar-bg: rgba(8, 10, 16, 0.9);
+  --bottom-bar-text: #e4e9f5;
+  --radius-card: 4px;
+  --radius-pill: 3px;
+  --card-border-w: 1px;
+  --court-surface: #d4a166;
+  --court-paint: color-mix(in srgb, var(--team-primary) 35%, transparent);
+  --court-line: rgba(255, 255, 255, 0.9);
+  --badge-bg: rgba(255, 255, 255, 0.12);
+  --positive: #4ade80;
+  --warning: #fbbf24;
+  --danger: #f87171;
+}
+
+/* ==========================================================================
+   PALETTE 5: LIGHT MODE (Clean Warm Maple / Daylight Twin)
+   ========================================================================== */
+body[data-mood="warm-arcade"] {
+  --bg-backdrop:
+    radial-gradient(ellipse 65% 50% at 82% 0%, rgba(244, 180, 74, 0.22) 0%, transparent 55%),
+    linear-gradient(180deg, #f7f1e6 0%, #ece2d0 100%);
+  --bg-stadium-glow: none;
+  --surface: rgba(255, 252, 246, 0.92);
+  --surface-strong: #ffffff;
+  --surface-muted: #f1e7d6;
+  --surface-border: rgba(30, 26, 22, 0.14);
+  --surface-border-subtle: rgba(30, 26, 22, 0.1);
+  --surface-shadow: 0 8px 24px rgba(45, 34, 20, 0.09);
+  --hero-bg: linear-gradient(135deg, #1b1815 0%, #2d2620 100%);
+  --hero-text: #fff9ef;
+  --hero-sub: #d9c7ad;
+  --hero-accent: #f97316;
+  --accent: #ea580c;
+  --accent-2: #0f766e;
+  --text-main: #1e1a16;
+  --text-muted: #655747;
+  --text-invert: #fffaf0;
+  --tab-bg: rgba(255, 250, 240, 0.72);
+  --tab-text: #463a2e;
+  --tab-active-bg: #ea580c;
+  --tab-active-text: #fffaf0;
+  --bottom-bar-bg: rgba(24, 20, 17, 0.92);
+  --bottom-bar-text: #f5e6cf;
+  --radius-card: 8px;
+  --radius-pill: 5px;
+  --card-border-w: 1px;
+  --court-surface: #e8ba7c;
+  --court-paint: rgba(234, 88, 12, 0.22);
+  --court-line: rgba(255, 255, 255, 0.9);
+  --badge-bg: rgba(30, 26, 22, 0.07);
+  --positive: #0f766e;
+  --warning: #d97706;
+  --danger: #dc2626;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 100%;
+  height: 100%;
+  background: #0d1016;
+  font-family: var(--font-ui);
+  color: var(--text-main);
+  overflow: hidden;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ==========================================================================
+   FLOATING PROTOTYPE TOOLBAR (Always visible at top)
+   ========================================================================== */
+#proto-toolbar {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px;
+  background: rgba(15, 18, 25, 0.94);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  color: #e5eaf5;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.pt-tag {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fbbf24;
+  padding-right: 6px;
+  border-right: 1px solid rgba(255,255,255,0.16);
+  font-size: 12px;
+}
+.pt-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 8px;
+  border-right: 1px solid rgba(255,255,255,0.12);
+}
+.pt-group:last-child { border-right: none; padding-right: 0; }
+.pt-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #8b98b4;
+  margin-right: 2px;
+  font-weight: 600;
+}
+.pt-btn {
+  border: 1px solid rgba(255,255,255,0.14);
+  background: rgba(255,255,255,0.06);
+  color: #cfd8ea;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.pt-btn:hover { background: rgba(255,255,255,0.15); color: #fff; }
+.pt-btn.active {
+  background: #ffffff;
+  color: #0f131c;
+  border-color: #ffffff;
+}
+.pt-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.35);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+.pt-swatch:hover { transform: scale(1.15); }
+.pt-swatch.active { border-color: #ffffff; box-shadow: 0 0 0 2px rgba(255,255,255,0.4); transform: scale(1.12); }
+
+/* ==========================================================================
+   VIEWPORT STAGE (Centers & scales exact 1440x900 or 1280x720 frame)
+   ========================================================================== */
+#stage {
+  position: fixed;
+  inset: 46px 0 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 8px;
+}
+
+#app-frame {
+  width: var(--frame-w);
+  height: var(--frame-h);
+  transform: scale(var(--scale));
+  transform-origin: center center;
+  position: relative;
+  overflow: hidden; /* HARD ZERO-SCROLL ENFORCEMENT */
+  border-radius: 10px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255,255,255,0.12);
+  background: var(--bg-backdrop);
+  display: flex;
+  flex-direction: column;
+  transition: width 0.2s ease, height 0.2s ease;
+}
+#app-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--bg-stadium-glow);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Compact adjustments when in 1280x720 viewport mode */
+body[data-vp="1280x720"] {
+  --frame-w: 1280px;
+  --frame-h: 720px;
+}
+body[data-vp="1440x900"] {
+  --frame-w: 1440px;
+  --frame-h: 900px;
+}
+
+/* ==========================================================================
+   TOP FRANCHISE HEADER & PARALLELOGRAM TAB BAR
+   ========================================================================== */
+.app-header {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 22px 6px;
+  flex-shrink: 0;
+}
+body[data-vp="1280x720"] .app-header { padding: 7px 16px 4px; }
+
+.franchise-pill {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--surface-strong);
+  border: var(--card-border-w) solid var(--surface-border);
+  box-shadow: var(--surface-shadow);
+  padding: 6px 16px 6px 10px;
+  border-radius: var(--radius-card);
+  backdrop-filter: blur(12px);
+}
+body[data-vp="1280x720"] .franchise-pill { padding: 4px 12px 4px 8px; gap: 9px; }
+
+.franchise-meta { display: flex; flex-direction: column; gap: 1px; }
+.franchise-name-row { display: flex; align-items: baseline; gap: 8px; }
+.franchise-name {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+body[data-vp="1280x720"] .franchise-name { font-size: 18px; }
+
+.franchise-record {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.franchise-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.form-dots { display: inline-flex; gap: 3px; align-items: center; }
+.form-dot {
+  width: 14px; height: 14px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: #fff;
+}
+.form-dot.W { background: #16a34a; }
+.form-dot.L { background: #dc2626; }
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hud-chip {
+  background: var(--surface-strong);
+  border: var(--card-border-w) solid var(--surface-border);
+  border-radius: var(--radius-card);
+  padding: 6px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  backdrop-filter: blur(12px);
+  box-shadow: var(--surface-shadow);
+}
+body[data-vp="1280x720"] .hud-chip { padding: 4px 10px; }
+.hud-chip-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.hud-chip-val {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+}
+body[data-vp="1280x720"] .hud-chip-val { font-size: 15px; }
+
+/* Horizontal Tab Bar (FIFA/2K slanted tabs) */
+.tab-bar-wrap {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 22px 8px;
+  flex-shrink: 0;
+}
+body[data-vp="1280x720"] .tab-bar-wrap { padding: 2px 16px 6px; }
+
+.tab-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.nav-tab {
+  position: relative;
+  border: none;
+  background: var(--tab-bg);
+  color: var(--tab-text);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  padding: 7px 24px;
+  cursor: pointer;
+  transform: skewX(-14deg);
+  border-radius: 3px;
+  border: var(--card-border-w) solid var(--surface-border-subtle);
+  transition: all 0.14s ease;
+  backdrop-filter: blur(8px);
+}
+body[data-vp="1280x720"] .nav-tab { font-size: 14px; padding: 5px 18px; }
+.nav-tab > span { display: inline-flex; align-items: center; gap: 6px; transform: skewX(14deg); font-style: italic; }
+.nav-tab:hover { filter: brightness(1.1); }
+.nav-tab.active {
+  background: var(--tab-active-bg);
+  color: var(--tab-active-text);
+  border-color: transparent;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.22);
+}
+.tab-badge {
+  font-family: var(--font-ui);
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: var(--text-invert);
+}
+.tab-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.live-jump-btn {
+  border: none;
+  background: var(--accent);
+  color: var(--text-invert);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.22);
+}
+.live-jump-btn:hover { filter: brightness(1.08); }
+.pulse-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 0 2px rgba(239,68,68,0.35);
+  animation: pulse 1.4s infinite;
+}
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+/* ==========================================================================
+   MAIN CONTENT AREA (Flex: 1, min-height: 0, strict overflow: hidden)
+   ========================================================================== */
+#screen-root {
+  position: relative;
+  z-index: 4;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 22px 8px;
+  display: flex;
+  flex-direction: column;
+}
+body[data-vp="1280x720"] #screen-root { padding: 0 16px 6px; }
+
+/* Common Card Primitive */
+.card {
+  background: var(--surface);
+  border: var(--card-border-w) solid var(--surface-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--surface-shadow);
+  backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+}
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 13px 6px;
+  border-bottom: 1px solid var(--surface-border-subtle);
+  flex-shrink: 0;
+}
+body[data-vp="1280x720"] .card-header { padding: 6px 10px 4px; }
+
+.card-title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+body[data-vp="1280x720"] .card-title { font-size: 14px; }
+
+.card-subtitle {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+/* Dot Pagination */
+.dot-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.dot-btn {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  border: none;
+  background: var(--text-muted);
+  opacity: 0.35;
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.14s ease;
+}
+.dot-btn.active {
+  opacity: 1;
+  background: var(--accent);
+  width: 18px;
+  border-radius: 99px;
+}
+.pager-arrow {
+  border: none;
+  background: var(--badge-bg);
+  color: var(--text-main);
+  width: 20px; height: 20px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.pager-arrow:hover { background: var(--accent); color: var(--text-invert); }
+
+/* ==========================================================================
+   BOTTOM CONSOLE SHORTCUT BAR
+   ========================================================================== */
+.bottom-bar {
+  position: relative;
+  z-index: 5;
+  height: 34px;
+  flex-shrink: 0;
+  background: var(--bottom-bar-bg);
+  color: var(--bottom-bar-text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 22px;
+  font-size: 11px;
+  border-top: 1px solid rgba(255,255,255,0.08);
+}
+body[data-vp="1280x720"] .bottom-bar { height: 28px; padding: 0 16px; font-size: 10px; }
+
+.shortcut-list { display: flex; align-items: center; gap: 16px; }
+.shortcut-item { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; opacity: 0.9; }
+.shortcut-item:hover { opacity: 1; }
+.keycap {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 19px; height: 19px; padding: 0 5px;
+  border-radius: 4px;
+  background: rgba(255,255,255,0.16);
+  border: 1px solid rgba(255,255,255,0.24);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+}
+body[data-vp="1280x720"] .keycap { min-width: 17px; height: 17px; font-size: 9px; }
+
+/* ==========================================================================
+   SCREEN 1: FRANCHISE HUB & CALENDAR
+   ========================================================================== */
+.hub-grid {
+  display: grid;
+  grid-template-rows: 1.05fr 1fr 132px;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+body[data-vp="1280x720"] .hub-grid { grid-template-rows: 1.02fr 1fr 106px; gap: 8px; }
+
+.hub-top-row {
+  display: grid;
+  grid-template-columns: 1.55fr 0.62fr 0.62fr 1.15fr;
+  gap: 12px;
+  min-height: 0;
+}
+body[data-vp="1280x720"] .hub-top-row { gap: 8px; }
+
+.hero-match-card {
+  background: var(--hero-bg);
+  color: var(--hero-text);
+  border: var(--card-border-w) solid var(--surface-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--surface-shadow);
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+body[data-vp="1280x720"] .hero-match-card { padding: 11px 14px; }
+.hero-match-card:hover { transform: translateY(-2px); }
+.hero-kicker {
+  display: flex; align-items: center; justify-content: space-between;
+  font-family: var(--font-display);
+  font-size: 13px; font-weight: 800; letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--hero-accent);
+}
+.hero-title {
+  font-family: var(--font-display);
+  font-size: 38px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.03em;
+  line-height: 0.95;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+body[data-vp="1280x720"] .hero-title { font-size: 29px; }
+
+.hero-matchup-body {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 8px 0;
+}
+.hero-opp-info { display: flex; flex-direction: column; gap: 3px; }
+.hero-opp-name {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: 1;
+}
+body[data-vp="1280x720"] .hero-opp-name { font-size: 21px; }
+.hero-opp-meta { font-size: 12px; color: var(--hero-sub); display: flex; align-items: center; gap: 8px; }
+.hero-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid rgba(128,128,128,0.22);
+  font-size: 12px;
+  color: var(--hero-sub);
+}
+
+.action-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px;
+  cursor: pointer;
+  text-align: center;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+.action-tile:hover { transform: translateY(-2px); border-color: var(--accent); }
+.action-tile-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+body[data-vp="1280x720"] .action-tile-title { font-size: 18px; }
+.action-tile-desc { font-size: 11px; color: var(--text-muted); line-height: 1.3; }
+.action-icon-circle {
+  width: 58px; height: 58px;
+  border-radius: 50%;
+  background: var(--badge-bg);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--accent);
+}
+body[data-vp="1280x720"] .action-icon-circle { width: 44px; height: 44px; }
+
+.hub-mid-row {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  gap: 12px;
+  min-height: 0;
+}
+body[data-vp="1280x720"] .hub-mid-row { gap: 8px; }
+
+/* Standings Table inside Hub */
+.compact-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+body[data-vp="1280x720"] .compact-table { font-size: 11px; }
+.compact-table th {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  padding: 5px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--surface-border-subtle);
+}
+.compact-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--surface-border-subtle);
+  vertical-align: middle;
+}
+body[data-vp="1280x720"] .compact-table td { padding: 4px 7px; }
+.compact-table tr.is-user {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  font-weight: 700;
+}
+.team-cell { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+
+/* 7-Day NBA 2K Schedule Strip */
+.schedule-strip-card {
+  display: grid;
+  grid-template-columns: 155px repeat(7, 1fr);
+  gap: 8px;
+  padding: 10px 12px;
+  align-items: stretch;
+}
+body[data-vp="1280x720"] .schedule-strip-card { grid-template-columns: 132px repeat(7, 1fr); padding: 7px 10px; gap: 6px; }
+
+.sched-summary {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-right: 8px;
+  border-right: 1px solid var(--surface-border-subtle);
+}
+.sched-day {
+  background: var(--surface-muted);
+  border: 1px solid var(--surface-border-subtle);
+  border-radius: var(--radius-pill);
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+.sched-day:hover { transform: translateY(-2px); border-color: var(--accent); }
+.sched-day.is-today {
+  border: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface-strong));
+}
+.sched-day-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.sched-day-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 2px 0;
+}
+.sched-day-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 700;
+}
+.result-pill {
+  padding: 1px 5px; border-radius: 3px; font-size: 10px; font-weight: 800; color: #fff;
+}
+.result-pill.W { background: #16a34a; }
+.result-pill.L { background: #dc2626; }
+
+/* ==========================================================================
+   SCREEN 2: ROSTER & LINEUP (EA FC Spatial Half-Court + Bench + Inspector)
+   ========================================================================== */
+.roster-grid {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+body[data-vp="1280x720"] .roster-grid { gap: 8px; }
+
+.roster-left {
+  display: grid;
+  grid-template-rows: 1fr 164px;
+  gap: 10px;
+  min-height: 0;
+}
+body[data-vp="1280x720"] .roster-left { grid-template-rows: 1fr 132px; gap: 7px; }
+
+.half-court-stage {
+  position: relative;
+  border-radius: var(--radius-card);
+  border: var(--card-border-w) solid var(--surface-border);
+  box-shadow: var(--surface-shadow);
+  overflow: hidden;
+  background: var(--surface-muted);
+}
+.half-court-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Spatial Player Card on Half-Court */
+.court-player-card {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 146px;
+  background: var(--surface-strong);
+  border: var(--card-border-w) solid var(--surface-border);
+  border-radius: var(--radius-card);
+  box-shadow: 0 8px 20px rgba(0,0,0,0.28);
+  padding: 6px 8px;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+  z-index: 2;
+}
+body[data-vp="1280x720"] .court-player-card { width: 126px; padding: 5px 6px; }
+.court-player-card:hover { transform: translate(-50%, -54%); border-color: var(--accent); z-index: 4; }
+.court-player-card.selected {
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent), 0 10px 24px rgba(0,0,0,0.35);
+  z-index: 5;
+}
+.court-player-card.swap-target {
+  border: 2px dashed var(--accent-2);
+  animation: swapPulse 1s infinite;
+}
+@keyframes swapPulse { 0%,100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-2) 35%, transparent); } 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent-2) 55%, transparent); } }
+
+.cpc-top { display: flex; align-items: center; gap: 7px; }
+.ovr-shield {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px; height: 30px;
+  background: var(--hero-bg);
+  color: var(--hero-text);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 900;
+  clip-path: polygon(50% 0%, 100% 18%, 100% 76%, 50% 100%, 0% 76%, 0% 18%);
+  flex-shrink: 0;
+}
+body[data-vp="1280x720"] .ovr-shield { width: 26px; height: 26px; font-size: 14px; }
+
+.cpc-name {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: 1.05;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body[data-vp="1280x720"] .cpc-name { font-size: 12px; }
+
+.cpc-pos-row {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 10px; font-weight: 700; color: var(--text-muted);
+  margin-top: 2px;
+}
+.stamina-bar {
+  height: 4px;
+  border-radius: 99px;
+  background: var(--badge-bg);
+  overflow: hidden;
+  margin-top: 4px;
+}
+.stamina-fill { height: 100%; border-radius: 99px; }
+
+/* Bench & Reserve Horizontal Tray */
+.bench-tray-list {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 7px;
+  padding: 8px 10px;
+  flex: 1;
+  min-height: 0;
+}
+body[data-vp="1280x720"] .bench-tray-list { gap: 5px; padding: 6px 8px; }
+
+.bench-card {
+  background: var(--surface-muted);
+  border: 1px solid var(--surface-border-subtle);
+  border-radius: var(--radius-pill);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  text-align: center;
+}
+.bench-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.bench-card.selected { border: 2px solid var(--accent); background: var(--surface-strong); }
+
+/* Right-hand Player Inspector */
+.inspector-card { padding: 0; }
+.inspector-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  background: var(--hero-bg);
+  color: var(--hero-text);
+  flex-shrink: 0;
+}
+body[data-vp="1280x720"] .inspector-hero { padding: 10px 12px; gap: 10px; }
+
+.inspector-body {
+  padding: 12px 16px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+body[data-vp="1280x720"] .inspector-body { padding: 8px 12px; }
+
+.attr-grid-2col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 14px;
+}
+body[data-vp="1280x720"] .attr-grid-2col { gap: 5px 10px; }
+
+.attr-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.attr-row-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 600;
+}
+body[data-vp="1280x720"] .attr-row-top { font-size: 10px; }
+.attr-bar-bg {
+  height: 5px;
+  background: var(--badge-bg);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.attr-bar-fill { height: 100%; border-radius: 99px; }
+
+/* SVG Trait Diamond Badge */
+.trait-diamond {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+/* ==========================================================================
+   SCREEN 3: TACTICS & ROTATION
+   ========================================================================== */
+.subtab-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  flex-shrink: 0;
+}
+body[data-vp="1280x720"] .subtab-bar { margin-bottom: 6px; }
+
+.pill-tabs {
+  display: inline-flex;
+  background: var(--surface-muted);
+  border: 1px solid var(--surface-border-subtle);
+  border-radius: var(--radius-pill);
+  padding: 3px;
+  gap: 4px;
+}
+.pill-tab {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 5px 16px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.pill-tab.active {
+  background: var(--accent);
+  color: var(--text-invert);
+}
+
+.gameplan-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1.1fr;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+body[data-vp="1280x720"] .gameplan-grid { gap: 8px; }
+
+.scheme-grid-6 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  padding: 10px;
+}
+body[data-vp="1280x720"] .scheme-grid-6 { gap: 5px; padding: 7px; }
+
+.scheme-card {
+  background: var(--surface-muted);
+  border: 1px solid var(--surface-border-subtle);
+  border-radius: var(--radius-pill);
+  padding: 6px 8px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+body[data-vp="1280x720"] .scheme-card { padding: 4px 6px; gap: 6px; }
+.scheme-icon-box {
+  width: 44px;
+  height: 36px;
+  border-radius: 4px;
+  background: rgba(8, 13, 24, 0.72);
+  border: 1px solid rgba(255,255,255,0.14);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+body[data-vp="1280x720"] .scheme-icon-box { width: 38px; height: 30px; }
+.scheme-card.active .scheme-icon-box {
+  border-color: var(--accent);
+  background: rgba(8, 13, 24, 0.92);
+}
+.scheme-card:hover { border-color: var(--accent); }
+.scheme-card.active {
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface-strong));
+  border: 2px solid var(--accent);
+}
+.scheme-card-name {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+body[data-vp="1280x720"] .scheme-card-name { font-size: 12.5px; }
+.scheme-card-tag { font-size: 10px; color: var(--text-muted); }
+
+/* Segmented Dial Control */
+.dial-group { display: flex; flex-direction: column; gap: 4px; }
+.dial-label {
+  display: flex; justify-content: space-between;
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted);
+}
+.seg-control {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  background: var(--surface-muted);
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--surface-border-subtle);
+}
+.seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 4px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+body[data-vp="1280x720"] .seg-btn { padding: 3px 3px; font-size: 10px; }
+.seg-btn.active { background: var(--accent); color: var(--text-invert); }
+
+/* Rotation Sub-Tab */
+.rotation-grid {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+body[data-vp="1280x720"] .rotation-grid { gap: 8px; }
+
+.min-row {
+  display: grid;
+  grid-template-columns: 145px 68px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--surface-border-subtle);
+  font-size: 12px;
+}
+body[data-vp="1280x720"] .min-row { padding: 3.5px 8px; font-size: 11px; grid-template-columns: 125px 62px 1fr 38px; }
+
+.min-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.step-btn {
+  width: 20px; height: 20px;
+  border-radius: 4px;
+  border: 1px solid var(--surface-border-subtle);
+  background: var(--surface-muted);
+  color: var(--text-main);
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.step-btn:hover { background: var(--accent); color: var(--text-invert); }
+
+.stint-track {
+  height: 14px;
+  background: var(--badge-bg);
+  border-radius: 3px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+}
+.stint-block {
+  position: absolute;
+  top: 2px; bottom: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+/* ==========================================================================
+   SCREEN 4: LIVE 2D MATCH VIEWER (Full-Frame Child Route)
+   ========================================================================== */
+.live-match-shell {
+  display: grid;
+  grid-template-rows: 62px 1fr 64px;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+}
+body[data-vp="1280x720"] .live-match-shell { grid-template-rows: 52px 1fr 54px; gap: 7px; }
+
+.scorebug {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 18px;
+  background: var(--hero-bg);
+  color: var(--hero-text);
+  border: var(--card-border-w) solid var(--surface-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--surface-shadow);
+}
+.sb-team {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sb-team.right { justify-content: flex-end; text-align: right; }
+.sb-score {
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 900;
+  line-height: 1;
+  min-width: 56px;
+  text-align: center;
+}
+body[data-vp="1280x720"] .sb-score { font-size: 32px; }
+.sb-clock-box {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 18px;
+  background: rgba(0,0,0,0.28);
+  border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.12);
+}
+.sb-quarter {
+  font-family: var(--font-display);
+  font-size: 20px; font-weight: 900; color: var(--hero-accent);
+}
+.sb-time {
+  font-family: var(--font-mono);
+  font-size: 22px; font-weight: 800;
+}
+.sb-shot {
+  font-family: var(--font-mono);
+  font-size: 16px; font-weight: 800;
+  padding: 2px 7px; border-radius: 4px;
+  background: #dc2626; color: #fff;
+}
+
+.live-main-area {
+  display: grid;
+  grid-template-columns: 1fr 330px;
+  gap: 10px;
+  min-height: 0;
+  transition: grid-template-columns 0.18s ease;
+}
+.live-main-area.drawer-closed {
+  grid-template-columns: 1fr 0px;
+  gap: 0px;
+}
+body[data-vp="1280x720"] .live-main-area { grid-template-columns: 1fr 290px; }
+body[data-vp="1280x720"] .live-main-area.drawer-closed { grid-template-columns: 1fr 0px; }
+
+.court-canvas-wrap {
+  position: relative;
+  border-radius: var(--radius-card);
+  border: var(--card-border-w) solid var(--surface-border);
+  box-shadow: var(--surface-shadow);
+  overflow: hidden;
+  background: #1a1510;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#live-court-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.pbp-toast {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(12, 16, 24, 0.88);
+  color: #fff;
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.18);
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.overlay-badge {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  display: flex;
+  gap: 6px;
+}
+.live-controls-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+}
+
+/* ==========================================================================
+   FULL DOSSIER CHILD ROUTE & STUB TABS
+   ========================================================================== */
+.dossier-grid {
+  display: grid;
+  grid-template-columns: 310px 1fr 1fr;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+body[data-vp="1280x720"] .dossier-grid { grid-template-columns: 270px 1fr 1fr; gap: 8px; }
+
+.stub-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: 1fr 1fr;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+body[data-vp="1280x720"] .stub-grid { gap: 8px; }
+
+/* Buttons & Utility Badges */
+.btn {
+  border: 1px solid var(--surface-border-subtle);
+  background: var(--surface-strong);
+  color: var(--text-main);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 6px 13px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.12s ease;
+}
+body[data-vp="1280x720"] .btn { font-size: 12.5px; padding: 4px 10px; }
+.btn:hover { border-color: var(--accent); }
+.btn-primary {
+  background: var(--accent);
+  color: var(--text-invert);
+  border-color: transparent;
+  font-style: italic;
+}
+.btn-primary:hover { filter: brightness(1.08); }
+.btn-danger { background: #dc2626; color: #fff; border-color: transparent; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--badge-bg);
+}
+.pill-pos { background: rgba(22, 163, 74, 0.18); color: var(--positive); }
+.pill-warn { background: rgba(217, 119, 6, 0.2); color: var(--warning); }
+.pill-danger { background: rgba(220, 38, 38, 0.2); color: var(--danger); }
+
+.toast-banner {
+  position: absolute;
+  top: 14px;
+  right: 22px;
+  z-index: 60;
+  background: var(--hero-bg);
+  color: var(--hero-text);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-card);
+  padding: 9px 15px;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.4);
+  opacity: 0;
+  transform: translateY(-10px);
+  pointer-events: none;
+  transition: all 0.2s ease;
+}
+.toast-banner.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body data-mood="dark-lime" data-font="grotesk" data-team-color="red" data-portrait="jersey" data-actor="circles" data-vp="1440x900">
+
+<!-- FLOATING PROTOTYPE TOOLBAR -->
+<div id="proto-toolbar">
+  <span class="pt-tag">M2 PROTO</span>
+
+  <div class="pt-group">
+    <span class="pt-label">Theme</span>
+    <button class="pt-btn active" data-set-mood="dark-lime">Dark Spotlight</button>
+    <button class="pt-btn" data-set-mood="city-pop">City Pop</button>
+    <button class="pt-btn" data-set-mood="cyber-court">Cyber Court</button>
+    <button class="pt-btn" data-set-mood="sunset-synth">Sunset</button>
+    <button class="pt-btn" data-set-mood="warm-arcade">Light</button>
+  </div>
+
+  <div class="pt-group" title="Compare Space Grotesk (default) vs other fonts">
+    <span class="pt-label">Font</span>
+    <button class="pt-btn active" data-set-font="grotesk">Space Gr.</button>
+    <button class="pt-btn" data-set-font="condensed">Barlow</button>
+    <button class="pt-btn" data-set-font="anton">Anton</button>
+    <button class="pt-btn" data-set-font="archivo">Archivo</button>
+    <button class="pt-btn" data-set-font="syne">Syne</button>
+  </div>
+
+  <div class="pt-group" id="team-color-group" title="Franchise Color Swap">
+    <span class="pt-label">Team</span>
+    <button class="pt-swatch active" data-set-team="red" style="background:#c41e3a;" title="Crimson Red"></button>
+    <button class="pt-swatch" data-set-team="blue" style="background:#0057b8;" title="Royal Blue"></button>
+    <button class="pt-swatch" data-set-team="gold" style="background:#d99800;" title="Championship Gold"></button>
+  </div>
+
+  <div class="pt-group">
+    <span class="pt-label">Portrait</span>
+    <button class="pt-btn" data-set-portrait="avatar">Avatars</button>
+    <button class="pt-btn active" data-set-portrait="jersey">Jerseys</button>
+  </div>
+
+  <div class="pt-group">
+    <span class="pt-label">Court</span>
+    <button class="pt-btn active" data-set-actor="circles">Circles</button>
+    <button class="pt-btn" data-set-actor="hoopers">Hoopers</button>
+  </div>
+
+  <div class="pt-group">
+    <span class="pt-label">Frame</span>
+    <button class="pt-btn active" data-set-vp="1440x900">1440</button>
+    <button class="pt-btn" data-set-vp="1280x720">1280</button>
+  </div>
+</div>
+
+<!-- FIXED-FRAME VIEWPORT STAGE -->
+<div id="stage">
+  <div id="app-frame">
+    <div id="toast" class="toast-banner"></div>
+
+    <!-- COMPACT FRANCHISE HEADER -->
+    <header class="app-header" id="app-header"></header>
+
+    <!-- TOP HORIZONTAL TAB BAR -->
+    <nav class="tab-bar-wrap" id="tab-bar-wrap"></nav>
+
+    <!-- ACTIVE SCREEN CONTAINER (ZERO VERTICAL SCROLL) -->
+    <main id="screen-root"></main>
+
+    <!-- SUBTLE BOTTOM SHORTCUT HINT BAR -->
+    <footer class="bottom-bar" id="bottom-bar"></footer>
+  </div>
+</div>
+<script>
+/* ==========================================================================
+   1. CANONICAL MOCK DATA (Frontcourt Domain Model)
+   ========================================================================== */
+const TEAM_PRESETS = {
+  red:  { city: 'Chicago', name: 'Redhawks', abbr: 'CHI', primary: '#c41e3a', secondary: '#ffb81c', dark: '#750d20', shape: 'shield' },
+  blue: { city: 'Seattle', name: 'Tide',     abbr: 'SEA', primary: '#0057b8', secondary: '#ffd100', dark: '#002d62', shape: 'hex' },
+  gold: { city: 'Bay City', name: 'Solars',  abbr: 'BAY', primary: '#c98a00', secondary: '#1d1160', dark: '#6b4600', shape: 'crown' },
+};
+
+const FRANCHISES = {
+  BOS: { city: 'Boston', name: 'Shamrocks', abbr: 'BOS', primary: '#007a33', secondary: '#ba9653', shape: 'shield', rec: '11-2', seed: '1st East', form: ['W','W','W','L','W'] },
+  NYK: { city: 'New York', name: 'Empire', abbr: 'NYK', primary: '#006bb6', secondary: '#f58426', shape: 'diamond', rec: '9-4', seed: '3rd East', form: ['W','L','W','W','W'] },
+  MIL: { city: 'Milwaukee', name: 'Stags', abbr: 'MIL', primary: '#00471b', secondary: '#eee1c6', shape: 'hex', rec: '8-5', seed: '4th East', form: ['L','W','W','L','W'] },
+  MIA: { city: 'Miami', name: 'Blaze', abbr: 'MIA', primary: '#98002e', secondary: '#f9a01b', shape: 'crown', rec: '7-5', seed: '5th East', form: ['W','W','L','L','W'] },
+  CLE: { city: 'Cleveland', name: 'Ironworks', abbr: 'CLE', primary: '#6f263d', secondary: '#ffb81c', shape: 'shield', rec: '7-6', seed: '6th East', form: ['L','W','L','W','W'] },
+  DEN: { city: 'Denver', name: 'Peaks', abbr: 'DEN', primary: '#0e2240', secondary: '#fec524', shape: 'diamond', rec: '10-3', seed: '1st West', form: ['W','W','W','W','L'] },
+  OKC: { city: 'Oklahoma', name: 'Storm', abbr: 'OKC', primary: '#007ac1', secondary: '#ef3b24', shape: 'hex', rec: '9-3', seed: '2nd West', form: ['W','W','L','W','W'] },
+  DAL: { city: 'Dallas', name: 'Mustangs', abbr: 'DAL', primary: '#00538c', secondary: '#b8c4ca', shape: 'shield', rec: '8-4', seed: '3rd West', form: ['W','L','W','W','L'] },
+  MIN: { city: 'Minnesota', name: 'Timber', abbr: 'MIN', primary: '#0c2340', secondary: '#78be20', shape: 'hex', rec: '8-5', seed: '4th West', form: ['W','L','W','L','W'] },
+  LAL: { city: 'Los Angeles', name: 'Royals', abbr: 'LAL', primary: '#552583', secondary: '#fdb927', shape: 'crown', rec: '7-6', seed: '5th West', form: ['L','W','W','L','L'] },
+  PHX: { city: 'Phoenix', name: 'Flares', abbr: 'PHX', primary: '#1d1160', secondary: '#e56020', shape: 'diamond', rec: '7-6', seed: '6th West', form: ['W','L','L','W','W'] },
+};
+
+const TRAITS = {
+  FLOOR_GENERAL:     { name: 'Floor General',     pos: 'PG', color: '#38bdf8', desc: '+4% assisted Shot Quality & -12% turnover rate for teammates on court.' },
+  SHOT_CREATOR:      { name: 'Shot Creator',      pos: 'SG', color: '#f59e0b', desc: 'Reduces pull-up & late-clock contest penalty in Mid-Range and 3PT.' },
+  TWO_WAY_DISRUPTOR: { name: 'Two-Way Disruptor', pos: 'SF', color: '#a855f7', desc: '+18% steal/deflection odds & neutralizes weak-link hunting.' },
+  GLASS_CLEANER:     { name: 'Glass Cleaner',     pos: 'PF', color: '#10b981', desc: '+15% offensive & defensive rebounding box-out win rate.' },
+  PAINT_ANCHOR:      { name: 'Paint Anchor',      pos: 'C',  color: '#ef4444', desc: 'Stronger rim deterrence (-6% opponent Restricted Area FG%).' },
+  SHARPSHOOTER:      { name: 'Sharpshooter',      pos: 'ALL', color: '#22d3ee', desc: '+4.5% Catch-and-Shoot Three-Point make boost.' },
+  RIM_FINISHER:      { name: 'Rim Finisher',      pos: 'ALL', color: '#f97316', desc: '+5% Restricted Area finishing through contact & higher foul draw.' },
+  CLUTCH:            { name: 'Clutch',            pos: 'ALL', color: '#eab308', desc: 'Negates late-clock and final-2-minute pressure penalties.' },
+  LOCKDOWN_DEFENDER: { name: 'Lockdown Defender', pos: 'ALL', color: '#6366f1', desc: 'Lowers assigned star Usage efficiency & tightens contest tier.' },
+  IRONMAN:           { name: 'Ironman',           pos: 'ALL', color: '#14b8a6', desc: '-25% in-match stamina drain & lower Day-to-Day injury risk.' },
+};
+
+const OFFENSIVE_SCHEMES = [
+  { id: 'balanced',       name: 'Balanced',            tag: 'Neutral profile · Even Usage',         zones: [31, 14, 15, 11, 29], fg: [64, 44, 42, 39, 36], bars: { spacing: 68, rim: 66, tov: 38, tempo: 60 } },
+  { id: 'pace_and_space', name: 'Pace & Space',        tag: '5-Out 3PT barrage · High Tempo',       zones: [26, 10,  7, 17, 40], fg: [66, 43, 40, 41, 38], bars: { spacing: 94, rim: 62, tov: 46, tempo: 88 } },
+  { id: 'pick_and_roll',  name: 'Pick & Roll Heavy',   tag: 'Ball-screen rim & lob pressure',       zones: [38, 17, 11, 11, 23], fg: [67, 47, 43, 38, 36], bars: { spacing: 74, rim: 88, tov: 52, tempo: 66 } },
+  { id: 'motion',         name: 'Motion',              tag: 'Off-ball cuts · High Assist %',        zones: [30, 13, 14, 16, 27], fg: [66, 45, 44, 41, 37], bars: { spacing: 84, rim: 70, tov: 44, tempo: 72 } },
+  { id: 'paint_post',     name: 'Paint / Post Attack', tag: 'Interior bully-ball · Free Throws',    zones: [41, 22, 14,  8, 15], fg: [65, 49, 43, 37, 34], bars: { spacing: 46, rim: 95, tov: 48, tempo: 42 } },
+  { id: 'iso_star',       name: 'Iso / Star-Heavy',    tag: 'Low TOV · Go-To Scorer creation',      zones: [29, 13, 22,  9, 27], fg: [63, 44, 46, 38, 37], bars: { spacing: 70, rim: 72, tov: 28, tempo: 50 } },
+];
+
+const DEFENSIVE_SCHEMES = [
+  { id: 'balanced_man',      name: 'Balanced Man-to-Man', tag: 'Versatile · No glaring hole' },
+  { id: 'drop_coverage',     name: 'Drop Coverage',       tag: 'Protects rim · Concedes pull-up 3s' },
+  { id: 'switch_everything', name: 'Switch Everything',   tag: 'Kills PnR · Vulnerable to post mismatches' },
+  { id: 'blitz_trap',        name: 'Blitz / Trap',        tag: 'Forces turnovers · Risks corner 3s' },
+  { id: 'pack_the_paint',    name: 'Pack the Paint',      tag: 'Walls off RA · Gives up perimeter 3s' },
+  { id: 'zone_2_3',          name: '2-3 Zone',            tag: 'Hides weak defenders · Weak vs. corner 3' },
+];
+
+const ROSTER = [
+  // Starting 5
+  { id: 'p1', num: 4,  name: 'Marcus Vance',    short: 'M. VANCE',    pos: 'PG', sec: 'SG', age: 25, ht: '6\'3"', wt: 196, ovr: 89, pot: '91-93', playstyle: 'Playmaker',         status: 'Healthy', stamina: 96, form: '+2', salary: '$34.2M', yrs: 3, traits: ['FLOOR_GENERAL', 'CLUTCH'],           starter: true,  closing: true,  min: 36, skin: '#8d5524', hair: '#1a1412', hairStyle: 'fade',   stats: { ppg: 23.4, rpg: 4.8, apg: 9.6, fg: '48.2%', tp: '39.4%', ft: '88.1%' }, attrs: { inside_finishing: 82, mid_range: 86, three_point: 85, free_throw: 89, ball_handling: 93, passing: 94, offensive_iq: 92, perimeter_defense: 79, interior_defense: 54, rebounding: 58, defensive_iq: 80, speed: 89, strength: 68, vertical: 80, stamina: 90, durability: 86 } },
+  { id: 'p2', num: 11, name: 'Devin Mercer',    short: 'D. MERCER',   pos: 'SG', sec: 'SF', age: 24, ht: '6\'6"', wt: 208, ovr: 85, pot: '88-90', playstyle: 'Perimeter Shooter', status: 'Healthy', stamina: 92, form: '+1', salary: '$26.5M', yrs: 4, traits: ['SHARPSHOOTER', 'SHOT_CREATOR'],      starter: true,  closing: true,  min: 34, skin: '#c68642', hair: '#231812', hairStyle: 'locs',   stats: { ppg: 21.8, rpg: 4.1, apg: 3.4, fg: '47.1%', tp: '43.2%', ft: '86.4%' }, attrs: { inside_finishing: 78, mid_range: 88, three_point: 92, free_throw: 88, ball_handling: 83, passing: 75, offensive_iq: 84, perimeter_defense: 78, interior_defense: 58, rebounding: 61, defensive_iq: 77, speed: 83, strength: 71, vertical: 79, stamina: 86, durability: 84 } },
+  { id: 'p3', num: 23, name: 'Jalen Brooks',    short: 'J. BROOKS',   pos: 'SF', sec: 'PF', age: 26, ht: '6\'8"', wt: 224, ovr: 84, pot: '85-87', playstyle: '3-and-D Wing',      status: 'Healthy', stamina: 94, form: '+1', salary: '$24.0M', yrs: 2, traits: ['TWO_WAY_DISRUPTOR', 'LOCKDOWN_DEFENDER'], starter: true, closing: true, min: 34, skin: '#5c3820', hair: '#121010', hairStyle: 'buzz',   stats: { ppg: 16.2, rpg: 6.4, apg: 2.9, fg: '46.8%', tp: '38.7%', ft: '80.2%' }, attrs: { inside_finishing: 80, mid_range: 74, three_point: 83, free_throw: 80, ball_handling: 74, passing: 71, offensive_iq: 78, perimeter_defense: 91, interior_defense: 77, rebounding: 74, defensive_iq: 89, speed: 82, strength: 81, vertical: 82, stamina: 89, durability: 88 } },
+  { id: 'p4', num: 7,  name: 'Luka Novak',      short: 'L. NOVAK',    pos: 'PF', sec: 'C',  age: 22, ht: '6\'10"',wt: 238, ovr: 82, pot: '89-92', playstyle: 'Stretch Four',      status: 'Day-to-Day', stamina: 79, form: '+3', salary: '$11.8M', yrs: 2, traits: ['SHARPSHOOTER'],                   starter: true,  closing: true,  min: 31, skin: '#f1c27d', hair: '#4a3520', hairStyle: 'wave',   stats: { ppg: 17.5, rpg: 8.2, apg: 3.1, fg: '49.4%', tp: '40.8%', ft: '82.5%' }, attrs: { inside_finishing: 81, mid_range: 80, three_point: 86, free_throw: 82, ball_handling: 70, passing: 74, offensive_iq: 82, perimeter_defense: 71, interior_defense: 78, rebounding: 82, defensive_iq: 77, speed: 75, strength: 79, vertical: 76, stamina: 81, durability: 76 } },
+  { id: 'p5', num: 33, name: 'Tariq Okafor',    short: 'T. OKAFOR',   pos: 'C',  sec: '',   age: 27, ht: '7\'0"', wt: 262, ovr: 83, pot: '83-85', playstyle: 'Rim Protector',     status: 'Healthy', stamina: 91, form: '0',  salary: '$21.4M', yrs: 3, traits: ['PAINT_ANCHOR', 'GLASS_CLEANER'],      starter: true,  closing: true,  min: 32, skin: '#4a2b18', hair: '#111111', hairStyle: 'high',   stats: { ppg: 13.8, rpg: 11.4, apg: 1.9, fg: '62.1%', tp: '24.0%', ft: '69.4%' }, attrs: { inside_finishing: 86, mid_range: 62, three_point: 52, free_throw: 69, ball_handling: 55, passing: 64, offensive_iq: 73, perimeter_defense: 64, interior_defense: 92, rebounding: 91, defensive_iq: 87, speed: 68, strength: 90, vertical: 85, stamina: 82, durability: 85 } },
+
+  // Bench (7)
+  { id: 'p6', num: 1,  name: 'Caleb Hayes',     short: 'C. HAYES',    pos: 'PG', sec: 'SG', age: 23, ht: '6\'2"', wt: 188, ovr: 77, pot: '82-85', playstyle: 'Athletic Guard',    status: 'Healthy', stamina: 98, form: '+1', salary: '$7.2M',  yrs: 2, traits: ['RIM_FINISHER'],                       starter: false, closing: false, min: 19, skin: '#8d5524', hair: '#181412', hairStyle: 'fade',   stats: { ppg: 11.2, rpg: 2.6, apg: 4.3, fg: '45.8%', tp: '33.1%', ft: '77.0%' }, attrs: { inside_finishing: 85, mid_range: 71, three_point: 70, free_throw: 76, ball_handling: 81, passing: 77, offensive_iq: 74, perimeter_defense: 78, interior_defense: 52, rebounding: 56, defensive_iq: 73, speed: 89, strength: 67, vertical: 88, stamina: 84, durability: 80 } },
+  { id: 'p7', num: 15, name: 'Soren Lindqvist', short: 'S. LINDQVIST',pos: 'SG', sec: 'SF', age: 28, ht: '6\'7"', wt: 212, ovr: 76, pot: '76-77', playstyle: 'Two-Way Guard',     status: 'Healthy', stamina: 95, form: '0',  salary: '$8.4M',  yrs: 1, traits: ['IRONMAN'],                            starter: false, closing: false, min: 18, skin: '#ffdbac', hair: '#c9a659', hairStyle: 'wave',   stats: { ppg: 9.4,  rpg: 3.3, apg: 2.1, fg: '44.9%', tp: '37.8%', ft: '81.5%' }, attrs: { inside_finishing: 74, mid_range: 75, three_point: 79, free_throw: 81, ball_handling: 73, passing: 72, offensive_iq: 76, perimeter_defense: 82, interior_defense: 62, rebounding: 64, defensive_iq: 81, speed: 77, strength: 74, vertical: 74, stamina: 88, durability: 89 } },
+  { id: 'p8', num: 9,  name: 'Malik Dorsey',    short: 'M. DORSEY',   pos: 'SF', sec: 'PF', age: 25, ht: '6\'7"', wt: 222, ovr: 75, pot: '78-80', playstyle: 'Slashing Wing',     status: 'Healthy', stamina: 97, form: '+1', salary: '$5.6M',  yrs: 2, traits: ['RIM_FINISHER'],                       starter: false, closing: false, min: 14, skin: '#6b3e26', hair: '#121010', hairStyle: 'locs',   stats: { ppg: 8.6,  rpg: 4.0, apg: 1.4, fg: '50.2%', tp: '32.0%', ft: '73.2%' }, attrs: { inside_finishing: 86, mid_range: 70, three_point: 68, free_throw: 73, ball_handling: 73, passing: 66, offensive_iq: 72, perimeter_defense: 77, interior_defense: 68, rebounding: 71, defensive_iq: 74, speed: 83, strength: 79, vertical: 86, stamina: 82, durability: 81 } },
+  { id: 'p9', num: 44, name: 'Mateo Silva',     short: 'M. SILVA',    pos: 'PF', sec: 'C',  age: 29, ht: '6\'9"', wt: 244, ovr: 75, pot: '75-76', playstyle: 'Defensive Four',    status: 'Healthy', stamina: 96, form: '0',  salary: '$6.1M',  yrs: 2, traits: ['LOCKDOWN_DEFENDER'],                  starter: false, closing: false, min: 13, skin: '#c68642', hair: '#1f1612', hairStyle: 'buzz',   stats: { ppg: 6.4,  rpg: 5.9, apg: 1.3, fg: '51.0%', tp: '31.4%', ft: '71.0%' }, attrs: { inside_finishing: 75, mid_range: 67, three_point: 66, free_throw: 71, ball_handling: 59, passing: 64, offensive_iq: 71, perimeter_defense: 79, interior_defense: 85, rebounding: 83, defensive_iq: 83, speed: 73, strength: 84, vertical: 77, stamina: 81, durability: 84 } },
+  { id: 'p10',num: 55, name: 'Dante Coleman',   short: 'D. COLEMAN',  pos: 'C',  sec: '',   age: 30, ht: '6\'11"',wt: 258, ovr: 74, pot: '74-75', playstyle: 'Post Scorer',       status: 'Healthy', stamina: 99, form: '-1', salary: '$4.5M',  yrs: 1, traits: [],                                     starter: false, closing: false, min: 9,  skin: '#5c3820', hair: '#121010', hairStyle: 'buzz',   stats: { ppg: 6.8,  rpg: 5.1, apg: 1.1, fg: '55.6%', tp: '18.0%', ft: '70.2%' }, attrs: { inside_finishing: 83, mid_range: 73, three_point: 55, free_throw: 70, ball_handling: 58, passing: 66, offensive_iq: 75, perimeter_defense: 56, interior_defense: 78, rebounding: 82, defensive_iq: 74, speed: 60, strength: 87, vertical: 72, stamina: 76, durability: 82 } },
+  { id: 'p11',num: 3,  name: 'Noah Sterling',   short: 'N. STERLING', pos: 'SG', sec: 'PG', age: 21, ht: '6\'5"', wt: 198, ovr: 72, pot: '81-86', playstyle: 'Slasher',           status: 'Healthy', stamina: 100,form: '+2', salary: '$3.2M',  yrs: 3, traits: [],                                     starter: false, closing: false, min: 0,  skin: '#c68642', hair: '#1a120e', hairStyle: 'high',   stats: { ppg: 4.5,  rpg: 1.8, apg: 1.6, fg: '44.0%', tp: '34.2%', ft: '75.0%' }, attrs: { inside_finishing: 79, mid_range: 70, three_point: 70, free_throw: 75, ball_handling: 74, passing: 69, offensive_iq: 70, perimeter_defense: 72, interior_defense: 54, rebounding: 58, defensive_iq: 70, speed: 84, strength: 68, vertical: 83, stamina: 80, durability: 79 } },
+  { id: 'p12',num: 21, name: 'Victor Kalu',     short: 'V. KALU',     pos: 'PF', sec: 'SF', age: 24, ht: '6\'8"', wt: 232, ovr: 71, pot: '74-77', playstyle: 'Power Slasher',     status: 'Out (4d)', stamina: 60, form: '-1', salary: '$2.4M', yrs: 1, traits: [],                                     starter: false, closing: false, min: 0,  skin: '#4a2b18', hair: '#111111', hairStyle: 'fade',   stats: { ppg: 3.9,  rpg: 3.2, apg: 0.7, fg: '48.8%', tp: '28.5%', ft: '68.0%' }, attrs: { inside_finishing: 81, mid_range: 64, three_point: 60, free_throw: 68, ball_handling: 62, passing: 60, offensive_iq: 68, perimeter_defense: 67, interior_defense: 75, rebounding: 78, defensive_iq: 71, speed: 75, strength: 82, vertical: 81, stamina: 76, durability: 66 } },
+];
+
+const RESERVE_SQUAD = [
+  { id: 'r1', num: 18, name: 'Kai Takahashi',   short: 'K. TAKAHASHI', pos: 'PG', sec: '', age: 19, ht: '6\'1"', wt: 178, ovr: 68, pot: '82-88', playstyle: 'Scoring Guard', status: 'Healthy', stamina: 100, form: '+2', salary: '$1.4M (Exempt)', yrs: 2, traits: [], min: 0, skin: '#f1c27d', hair: '#151515', hairStyle: 'wave', stats: { ppg: 0, rpg: 0, apg: 0, fg: '—', tp: '—', ft: '—' }, attrs: { inside_finishing: 68, mid_range: 73, three_point: 76, free_throw: 79, ball_handling: 74, passing: 70, offensive_iq: 71, perimeter_defense: 65, interior_defense: 46, rebounding: 50, defensive_iq: 66, speed: 80, strength: 58, vertical: 72, stamina: 76, durability: 75 } },
+  { id: 'r2', num: 30, name: 'Eliot Moreau',    short: 'E. MOREAU',    pos: 'SF', sec: 'PF', age: 20, ht: '6\'9"', wt: 214, ovr: 69, pot: '84-90', playstyle: 'Point Forward', status: 'Healthy', stamina: 100, form: '+1', salary: '$1.8M (Exempt)', yrs: 3, traits: [], min: 0, skin: '#ffdbac', hair: '#5a3d24', hairStyle: 'wave', stats: { ppg: 0, rpg: 0, apg: 0, fg: '—', tp: '—', ft: '—' }, attrs: { inside_finishing: 71, mid_range: 70, three_point: 71, free_throw: 74, ball_handling: 74, passing: 76, offensive_iq: 75, perimeter_defense: 69, interior_defense: 61, rebounding: 67, defensive_iq: 70, speed: 74, strength: 69, vertical: 73, stamina: 75, durability: 77 } },
+  { id: 'r3', num: 50, name: 'Bamba Diallo',    short: 'B. DIALLO',    pos: 'C',  sec: '', age: 21, ht: '7\'1"', wt: 242, ovr: 67, pot: '80-85', playstyle: 'Rim Protector', status: 'Healthy', stamina: 100, form: '+1', salary: '$1.2M (Exempt)', yrs: 2, traits: [], min: 0, skin: '#3b2214', hair: '#111111', hairStyle: 'buzz', stats: { ppg: 0, rpg: 0, apg: 0, fg: '—', tp: '—', ft: '—' }, attrs: { inside_finishing: 73, mid_range: 52, three_point: 45, free_throw: 61, ball_handling: 47, passing: 54, offensive_iq: 62, perimeter_defense: 55, interior_defense: 82, rebounding: 80, defensive_iq: 74, speed: 63, strength: 77, vertical: 82, stamina: 73, durability: 76 } },
+];
+
+const SCHEDULE_7DAY = [
+  { date: 'NOV 12', dow: 'THU', type: 'match', opp: 'MIL', home: true,  result: 'W 118-109' },
+  { date: 'NOV 13', dow: 'FRI', type: 'practice', label: 'Film & Shootaround' },
+  { date: 'NOV 14', dow: 'SAT', type: 'match', opp: 'BOS', home: true,  today: true },
+  { date: 'NOV 15', dow: 'SUN', type: 'practice', label: 'Recovery Day' },
+  { date: 'NOV 16', dow: 'MON', type: 'match', opp: 'NYK', home: false },
+  { date: 'NOV 17', dow: 'TUE', type: 'match', opp: 'MIA', home: false },
+  { date: 'NOV 18', dow: 'WED', type: 'practice', label: 'Tactical Walkthrough' },
+];
+
+/* ==========================================================================
+   2. APPLICATION STATE
+   ========================================================================== */
+const state = {
+  mood: 'dark-lime',
+  font: 'grotesk',
+  teamColor: 'red',
+  portrait: 'jersey',
+  actor: 'circles',
+  vp: '1440x900',
+  activeTab: 'hub',          // hub | roster | tactics | frontoffice | league | live | dossier
+  prevTab: 'hub',
+  standingsPage: 0,          // 0=East, 1=West, 2=Leaders
+  spotlightPage: 0,          // 0=Rising Player, 1=Medical/Training
+  selectedPlayerId: 'p1',
+  rosterTray: 'bench',       // bench | reserve
+  inspectorPage: 0,          // 0=Attributes, 1=Playstyle/Traits, 2=Stats/Contract
+  swapSourceId: null,
+  tacticsSubTab: 'gameplan', // gameplan | rotation
+  tacticsBoardMode: 'chalkboard', // chalkboard | heatmap
+  offScheme: 'pace_and_space',
+  defScheme: 'switch_everything',
+  paceDial: 'FAST',
+  glassDial: 'BALANCED',
+  pressDial: 'NORMAL',
+  doubleTeam: 'AUTO_ON_HOT_STAR',
+  matchup1: 'J. Brooks → J. Tatum-type (BOS #0)',
+  matchup2: 'M. Vance → D. White-type (BOS #9)',
+  hoveredZone: null,
+  userWins: 10,
+  userLosses: 3,
+  userForm: ['W','W','L','W','W'],
+  todayIndex: 2,
+  // Live 2D match state
+  live: {
+    playing: true,
+    speed: 1,
+    overlay: 'broadcast', // broadcast | tactical
+    drawerOpen: true,
+    drawerTab: 'gameplan', // gameplan | subs | pbp
+    quarter: 3,
+    clockSec: 412,        // 6:52
+    shotClock: 18,
+    homeScore: 76,
+    awayScore: 73,
+    homeTO: 4,
+    awayTO: 5,
+    atoActive: false,
+    pbpText: 'M. Vance brings it up — Pace & Space 5-Out set',
+    pbpLog: [
+      'Q3 7:18 — M. Vance drives & kicks to D. Mercer for 3PT (GOOD! 76-73)',
+      'Q3 7:42 — BOS #0 pull-up Mid-Range jumper over J. Brooks (GOOD 73-73)',
+      'Q3 8:05 — T. Okafor blocks drive at Restricted Area, secures board',
+      'Q3 8:24 — L. Novak Catch-and-Shoot Corner 3 (GOOD! 73-71)',
+    ],
+  }
+};
+
+function getUserTeam() {
+  const t = TEAM_PRESETS[state.teamColor];
+  return { ...t, rec: `${state.userWins}-${state.userLosses}`, seed: '2nd East', form: state.userForm };
+}
+
+function getAllPlayers() {
+  return [...ROSTER, ...RESERVE_SQUAD];
+}
+
+function getPlayer(id) {
+  return getAllPlayers().find(p => p.id === id) || ROSTER[0];
+}
+
+/* ==========================================================================
+   3. PROCEDURAL SVG GENERATORS (Crests, Trait Diamonds, Dual Portraits)
+   ========================================================================== */
+function svgCrest(team, size = 40) {
+  const p = team.primary || '#c41e3a';
+  const s = team.secondary || '#ffb81c';
+  const abbr = team.abbr || 'CHI';
+  let shapePath = '';
+  if (team.shape === 'hex') {
+    shapePath = `<polygon points="32,3 58,17 58,47 32,61 6,47 6,17" fill="${p}" stroke="${s}" stroke-width="3.5"/>`;
+  } else if (team.shape === 'diamond') {
+    shapePath = `<polygon points="32,3 60,32 32,61 4,32" fill="${p}" stroke="${s}" stroke-width="3.5"/>`;
+  } else if (team.shape === 'crown') {
+    shapePath = `<path d="M8,16 L20,28 L32,10 L44,28 L56,16 L52,54 L12,54 Z" fill="${p}" stroke="${s}" stroke-width="3.5" stroke-linejoin="round"/>`;
+  } else {
+    shapePath = `<path d="M10,8 H54 V34 C54,48 32,60 32,60 C32,60 10,48 10,34 Z" fill="${p}" stroke="${s}" stroke-width="3.5"/>`;
+  }
+  return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" style="flex-shrink:0;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.28));">
+    ${shapePath}
+    <circle cx="32" cy="32" r="14" fill="rgba(0,0,0,0.22)" stroke="${s}" stroke-width="1.5" stroke-dasharray="3 2"/>
+    <text x="32" y="37" text-anchor="middle" fill="#fff" font-family="Barlow Condensed, Impact, sans-serif" font-weight="900" font-size="16" letter-spacing="0.5">${abbr}</text>
+  </svg>`;
+}
+
+function svgTraitDiamond(traitId, size = 22) {
+  const tr = TRAITS[traitId];
+  if (!tr) return '';
+  const icons = {
+    FLOOR_GENERAL: '<circle cx="16" cy="16" r="4" fill="none" stroke="#fff" stroke-width="2"/><path d="M16,8 V11 M16,21 V24 M8,16 H11 M21,16 H24" stroke="#fff" stroke-width="2"/>',
+    SHOT_CREATOR: '<path d="M11,21 L16,10 L21,21 M13,17 H19" fill="none" stroke="#fff" stroke-width="2"/>',
+    TWO_WAY_DISRUPTOR: '<path d="M10,16 L16,10 L22,16 L16,22 Z" fill="none" stroke="#fff" stroke-width="2"/>',
+    GLASS_CLEANER: '<rect x="10" y="11" width="12" height="10" fill="none" stroke="#fff" stroke-width="2"/><path d="M13,18 L16,14 L19,18" fill="none" stroke="#fff" stroke-width="1.8"/>',
+    PAINT_ANCHOR: '<path d="M16,9 L22,13 V19 L16,23 L10,19 V13 Z" fill="none" stroke="#fff" stroke-width="2"/>',
+    SHARPSHOOTER: '<circle cx="16" cy="16" r="5" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="16" cy="16" r="1.8" fill="#fff"/>',
+    RIM_FINISHER: '<path d="M12,21 L16,11 L20,21" fill="none" stroke="#fff" stroke-width="2"/><circle cx="16" cy="10" r="2" fill="#fff"/>',
+    CLUTCH: '<path d="M17,9 L11,17 H16 L15,23 L21,15 H16 Z" fill="#fff"/>',
+    LOCKDOWN_DEFENDER: '<rect x="12" y="15" width="8" height="7" rx="1" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M13.5,15 V12.5 A2.5,2.5 0 0 1 18.5,12.5 V15" fill="none" stroke="#fff" stroke-width="1.8"/>',
+    IRONMAN: '<path d="M16,10 L21,14 L19,22 H13 L11,14 Z" fill="none" stroke="#fff" stroke-width="2"/>',
+  };
+  return `<span class="trait-diamond" title="${tr.name}: ${tr.desc}">
+    <svg width="${size}" height="${size}" viewBox="0 0 32 32">
+      <polygon points="16,2 30,16 16,30 2,16" fill="${tr.color}" stroke="#ffffff" stroke-width="1.6"/>
+      ${icons[traitId] || ''}
+    </svg>
+  </span>`;
+}
+
+function svgPortrait(player, size = 44) {
+  const team = getUserTeam();
+  const pCol = team.primary;
+  const sCol = team.secondary;
+
+  if (state.portrait === 'jersey') {
+    // Stylized Jersey-Badge Card
+    return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" style="flex-shrink:0;border-radius:6px;background:linear-gradient(155deg,${team.dark},#111520);border:1.5px solid rgba(255,255,255,0.2);">
+      <path d="M18,12 L25,12 C26,18 38,18 39,12 L46,12 L52,24 L45,28 L45,56 L19,56 L19,28 L12,24 Z" fill="${pCol}" stroke="${sCol}" stroke-width="2"/>
+      <path d="M19,28 H45" stroke="${sCol}" stroke-width="1.2" opacity="0.45"/>
+      <text x="32" y="44" text-anchor="middle" fill="#fff" font-family="Barlow Condensed, Impact, sans-serif" font-weight="900" font-size="22">${player.num}</text>
+      <text x="32" y="24" text-anchor="middle" fill="${sCol}" font-family="Barlow Condensed, sans-serif" font-weight="800" font-size="7.5" letter-spacing="1">${player.pos}</text>
+    </svg>`;
+  }
+
+  // Procedural Vector Avatar
+  let hairSvg = `<path d="M20,24 C20,13 44,13 44,24 C42,19 22,19 20,24 Z" fill="${player.hair}"/>`;
+  if (player.hairStyle === 'locs') {
+    hairSvg = `<path d="M18,26 C18,12 46,12 46,26 L48,34 L43,32 L43,21 H21 L21,32 L16,34 Z" fill="${player.hair}"/>`;
+  } else if (player.hairStyle === 'high') {
+    hairSvg = `<rect x="21" y="10" width="22" height="12" rx="4" fill="${player.hair}"/>`;
+  } else if (player.hairStyle === 'wave') {
+    hairSvg = `<path d="M19,25 C19,11 45,11 45,25 C40,20 35,23 30,20 C25,22 22,20 19,25 Z" fill="${player.hair}"/>`;
+  }
+  return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" style="flex-shrink:0;border-radius:6px;background:radial-gradient(circle at 50% 30%, ${pCol}55, #141926);border:1.5px solid rgba(255,255,255,0.22);">
+    <path d="M10,64 C12,48 22,44 32,44 C42,44 52,48 54,64 Z" fill="${pCol}"/>
+    <path d="M24,45 L32,54 L40,45" fill="none" stroke="${sCol}" stroke-width="2.5"/>
+    <rect x="27" y="37" width="10" height="9" rx="3" fill="${player.skin}"/>
+    <ellipse cx="32" cy="28" rx="12" ry="13.5" fill="${player.skin}"/>
+    ${hairSvg}
+    <circle cx="27.5" cy="28" r="1.5" fill="#141210"/>
+    <circle cx="36.5" cy="28" r="1.5" fill="#141210"/>
+    <path d="M28,34 Q32,36.5 36,34" fill="none" stroke="#141210" stroke-width="1.5" stroke-linecap="round"/>
+    <rect x="43" y="47" width="17" height="13" rx="3" fill="rgba(0,0,0,0.68)"/>
+    <text x="51.5" y="57" text-anchor="middle" fill="#fff" font-family="Barlow Condensed, sans-serif" font-weight="800" font-size="10">#${player.num}</text>
+  </svg>`;
+}
+
+/* ==========================================================================
+   4. SHELL RENDERERS (Header, Tab Bar, Bottom Shortcut Bar)
+   ========================================================================== */
+function renderHeader() {
+  const user = getUserTeam();
+  const isChildRoute = state.activeTab === 'live' || state.activeTab === 'dossier';
+  document.getElementById('app-header').innerHTML = `
+    <div class="franchise-pill">
+      ${svgCrest(user, state.vp === '1280x720' ? 36 : 42)}
+      <div class="franchise-meta">
+        <div class="franchise-name-row">
+          <span class="franchise-name">${user.city} ${user.name}</span>
+          <span class="franchise-record">${user.rec} · ${user.seed}</span>
+        </div>
+        <div class="franchise-sub">
+          <span>Manager: Coach A. Mercer</span>
+          <span>•</span>
+          <span class="form-dots">
+            ${user.form.map(f => `<span class="form-dot ${f}">${f}</span>`).join('')}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <div class="hud-chip">
+        <span class="hud-chip-label">Regular Season</span>
+        <span class="hud-chip-val">SAT, NOV 14 · 2026</span>
+      </div>
+      <div class="hud-chip">
+        <span class="hud-chip-label">Salary Cap / Cash</span>
+        <span class="hud-chip-val">$136.4M <span style="font-size:12px;color:var(--positive);">$42.5M</span></span>
+      </div>
+      <div class="hud-chip">
+        <span class="hud-chip-label">Window</span>
+        <span class="hud-chip-val" style="color:var(--accent);">CONTENDING</span>
+      </div>
+    </div>
+  `;
+
+  const tabs = [
+    { id: 'hub', label: 'Hub' },
+    { id: 'roster', label: 'Roster' },
+    { id: 'tactics', label: 'Tactics' },
+    { id: 'frontoffice', label: 'Front Office', badge: 'M4' },
+    { id: 'league', label: 'League', badge: 'M4' },
+  ];
+
+  document.getElementById('tab-bar-wrap').innerHTML = `
+    <div class="tab-bar">
+      ${tabs.map((t, idx) => `
+        <button class="nav-tab ${state.activeTab === t.id ? 'active' : ''}" onclick="switchTab('${t.id}')">
+          <span>${t.label}${t.badge ? `<em class="tab-badge">${t.badge}</em>` : ''}</span>
+        </button>
+      `).join('')}
+    </div>
+    <div class="tab-bar-right">
+      ${isChildRoute
+        ? `<button class="btn" onclick="switchTab('${state.prevTab || 'hub'}')">← Back to ${state.prevTab === 'roster' ? 'Roster' : 'Hub'}</button>`
+        : `<button class="live-jump-btn" onclick="openLiveMatch()"><span class="pulse-dot"></span> Live 2D Match</button>`
+      }
+    </div>
+  `;
+
+  const hints = state.activeTab === 'live'
+    ? [
+        ['Space', 'Play / Pause', 'toggleLivePlay()'],
+        ['T', 'Broadcast / Tactical', 'toggleLiveOverlay()'],
+        ['O', 'Timeout', 'callLiveTimeout()'],
+        ['Esc', 'Exit to Hub', "switchTab('hub')"],
+      ]
+    : state.activeTab === 'roster'
+    ? [
+        ['1–5', 'Switch Tabs', null],
+        ['D', 'Full Dossier', 'openDossier()'],
+        ['S', 'Swap Mode', 'toggleSwapMode()'],
+        ['L', 'Live 2D Match', 'openLiveMatch()'],
+      ]
+    : [
+        ['1–5', 'Switch Tabs', null],
+        ['Space', 'Quick Sim Match', 'quickSimNextMatch()'],
+        ['L', 'Live 2D Match', 'openLiveMatch()'],
+        ['M', 'Cycle Mood', 'cycleMood()'],
+      ];
+
+  document.getElementById('bottom-bar').innerHTML = `
+    <div class="shortcut-list">
+      ${hints.map(([k, lbl, fn]) => `
+        <span class="shortcut-item" ${fn ? `onclick="${fn}"` : ''}>
+          <span class="keycap">${k}</span> ${lbl}
+        </span>
+      `).join('')}
+    </div>
+    <div style="opacity:0.75;font-family:var(--font-mono);font-size:10px;">
+      ZERO-SCROLL FRAME: ${state.vp} · MOOD: ${state.mood.toUpperCase()} · PORTRAIT: ${state.portrait.toUpperCase()}
+    </div>
+  `;
+}
+
+/* ==========================================================================
+   5. SCREEN 1: FRANCHISE HUB & CALENDAR
+   ========================================================================== */
+function renderHub() {
+  const user = getUserTeam();
+  const opp = FRANCHISES.BOS;
+  const rising = ROSTER[3]; // Luka Novak
+
+  const standingsPages = [
+    {
+      title: 'Eastern Conference',
+      rows: [
+        { rk: 1, team: FRANCHISES.BOS, w: 11, l: 2, gb: '—' },
+        { rk: 2, team: user, w: state.userWins, l: state.userLosses, gb: '1.0', isUser: true },
+        { rk: 3, team: FRANCHISES.NYK, w: 9, l: 4, gb: '2.0' },
+        { rk: 4, team: FRANCHISES.MIL, w: 8, l: 5, gb: '3.0' },
+        { rk: 5, team: FRANCHISES.MIA, w: 7, l: 5, gb: '3.5' },
+        { rk: 6, team: FRANCHISES.CLE, w: 7, l: 6, gb: '4.0' },
+      ]
+    },
+    {
+      title: 'Western Conference',
+      rows: [
+        { rk: 1, team: FRANCHISES.DEN, w: 10, l: 3, gb: '—' },
+        { rk: 2, team: FRANCHISES.OKC, w: 9, l: 3, gb: '0.5' },
+        { rk: 3, team: FRANCHISES.DAL, w: 8, l: 4, gb: '1.5' },
+        { rk: 4, team: FRANCHISES.MIN, w: 8, l: 5, gb: '2.0' },
+        { rk: 5, team: FRANCHISES.LAL, w: 7, l: 6, gb: '3.0' },
+        { rk: 6, team: FRANCHISES.PHX, w: 7, l: 6, gb: '3.0' },
+      ]
+    },
+    {
+      title: 'League Leaders',
+      leaders: [
+        { cat: 'PPG', player: 'M. Vance (CHI)', val: '23.4' },
+        { cat: 'APG', player: 'M. Vance (CHI)', val: '9.6' },
+        { cat: 'RPG', player: 'T. Okafor (CHI)', val: '11.4' },
+        { cat: '3P%', player: 'D. Mercer (CHI)', val: '43.2%' },
+        { cat: 'BPG', player: 'T. Okafor (CHI)', val: '2.4' },
+      ]
+    }
+  ];
+  const sp = standingsPages[state.standingsPage];
+
+  return `
+    <div class="hub-grid">
+      <!-- TOP ROW: Hero Play Match + Quick Sim + Live 2D + Next Opponent Scouting -->
+      <div class="hub-top-row">
+        <div class="hero-match-card" onclick="openLiveMatch()">
+          <div class="hero-kicker">
+            <span>HOME MATCH · UNITED ARENA</span>
+            <span>MATCH #14 OF 82</span>
+          </div>
+          <div>
+            <div class="hero-title">PLAY MATCH</div>
+            <div class="hero-matchup-body">
+              ${svgCrest(opp, state.vp === '1280x720' ? 52 : 64)}
+              <div class="hero-opp-info">
+                <div class="hero-opp-name">VS ${opp.city} ${opp.name}</div>
+                <div class="hero-opp-meta">
+                  <strong>${opp.rec} (${opp.seed})</strong>
+                  <span>•</span>
+                  <span class="form-dots">${opp.form.map(f => `<span class="form-dot ${f}">${f}</span>`).join('')}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="hero-footer">
+            <span>Key Matchup: <strong>J. Brooks</strong> vs BOS Wing Star</span>
+            <span style="font-weight:800;color:var(--hero-accent);">ENTER ARENA →</span>
+          </div>
+        </div>
+
+        <div class="card action-tile" onclick="quickSimNextMatch()">
+          <div class="action-icon-circle">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"/></svg>
+          </div>
+          <div>
+            <div class="action-tile-title">Quick Sim</div>
+            <div class="action-tile-desc">Instant box score & advance calendar</div>
+          </div>
+        </div>
+
+        <div class="card action-tile" onclick="openLiveMatch()">
+          <div class="action-icon-circle" style="color:var(--accent-2);">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="5" x2="12" y2="19"/></svg>
+          </div>
+          <div>
+            <div class="action-tile-title">Live 2D</div>
+            <div class="action-tile-desc">Coach live on the 2D court (1×–8×)</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Gameplan Readiness</span>
+            <button class="btn" style="padding:2px 8px;font-size:11px;" onclick="switchTab('tactics')">Edit →</button>
+          </div>
+          <div style="padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;flex:1;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div style="background:var(--surface-muted);padding:7px 9px;border-radius:4px;">
+                <div style="font-size:9px;text-transform:uppercase;color:var(--text-muted);font-weight:700;">Offensive Scheme</div>
+                <div style="font-family:var(--font-display);font-size:15px;font-weight:800;">${OFFENSIVE_SCHEMES.find(s=>s.id===state.offScheme).name}</div>
+              </div>
+              <div style="background:var(--surface-muted);padding:7px 9px;border-radius:4px;">
+                <div style="font-size:9px;text-transform:uppercase;color:var(--text-muted);font-weight:700;">Defensive Scheme</div>
+                <div style="font-family:var(--font-display);font-size:15px;font-weight:800;">${DEFENSIVE_SCHEMES.find(s=>s.id===state.defScheme).name}</div>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;padding-top:6px;border-top:1px solid var(--surface-border-subtle);">
+              <span>Rotation: <strong>240/240 min</strong></span>
+              <span class="pill pill-warn">L. Novak: Day-to-Day</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MID ROW: Dot-Paginated Standings + Rising Player Spotlight + Training/Medical Spotlight -->
+      <div class="hub-mid-row">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Standings · ${sp.title}</span>
+            <div class="dot-pager">
+              <button class="pager-arrow" onclick="setStandingsPage((state.standingsPage+2)%3)">‹</button>
+              ${[0,1,2].map(i => `<button class="dot-btn ${state.standingsPage===i?'active':''}" onclick="setStandingsPage(${i})"></button>`).join('')}
+              <button class="pager-arrow" onclick="setStandingsPage((state.standingsPage+1)%3)">›</button>
+            </div>
+          </div>
+          <div style="padding:4px 6px;flex:1;overflow:hidden;">
+            ${sp.rows ? `
+              <table class="compact-table">
+                <thead><tr><th>#</th><th>Franchise</th><th>W-L</th><th>GB</th></tr></thead>
+                <tbody>
+                  ${sp.rows.map(r => `
+                    <tr class="${r.isUser ? 'is-user' : ''}">
+                      <td style="font-weight:800;color:var(--text-muted);">${r.rk}</td>
+                      <td><div class="team-cell">${svgCrest(r.team, 20)} ${r.team.city} ${r.team.name}</div></td>
+                      <td style="font-family:var(--font-mono);font-weight:700;">${r.w}-${r.l}</td>
+                      <td style="font-family:var(--font-mono);color:var(--text-muted);">${r.gb}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            ` : `
+              <table class="compact-table">
+                <thead><tr><th>Cat</th><th>Player</th><th style="text-align:right;">Avg</th></tr></thead>
+                <tbody>
+                  ${sp.leaders.map(l => `
+                    <tr>
+                      <td><span class="pill">${l.cat}</span></td>
+                      <td style="font-weight:700;">${l.player}</td>
+                      <td style="text-align:right;font-family:var(--font-mono);font-weight:800;color:var(--accent);">${l.val}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            `}
+          </div>
+        </div>
+
+        <!-- Rising Player Spotlight -->
+        <div class="card" style="cursor:pointer;" onclick="inspectPlayerFromHub('${rising.id}')">
+          <div class="card-header">
+            <span class="card-title">Rising Player Spotlight</span>
+            <span class="pill pill-pos">HOT STREAK +3</span>
+          </div>
+          <div style="padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;flex:1;">
+            <div style="display:flex;align-items:center;gap:12px;">
+              ${svgPortrait(rising, state.vp === '1280x720' ? 54 : 66)}
+              <div style="flex:1;">
+                <div style="font-family:var(--font-display);font-size:21px;font-weight:900;text-transform:uppercase;line-height:1;">${rising.name}</div>
+                <div style="font-size:11px;color:var(--text-muted);margin:3px 0;">${rising.pos} · ${rising.playstyle} · Age ${rising.age}</div>
+                <div style="display:flex;align-items:center;gap:6px;margin-top:4px;">
+                  <span class="ovr-shield">${rising.ovr}</span>
+                  <span style="font-size:11px;font-weight:700;">POT ${rising.pot}</span>
+                  ${rising.traits.map(t => svgTraitDiamond(t, 20)).join('')}
+                </div>
+              </div>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;margin-bottom:4px;">
+                <span>Season Development Progress</span>
+                <span style="color:var(--positive);">+2.4 OVR Trajectory</span>
+              </div>
+              <div class="attr-bar-bg" style="height:7px;">
+                <div class="attr-bar-fill" style="width:76%;background:linear-gradient(90deg,var(--accent),var(--positive));"></div>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:6px;">
+                <span>${rising.stats.ppg} PPG · ${rising.stats.rpg} RPG · ${rising.stats.tp} 3P%</span>
+                <span style="color:var(--accent);font-weight:700;">Inspect →</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Training & Medical Card (Dot-Paginated) -->
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">${state.spotlightPage === 0 ? 'Training & Reserve Watch' : 'Medical & Locker Room'}</span>
+            <div class="dot-pager">
+              ${[0,1].map(i => `<button class="dot-btn ${state.spotlightPage===i?'active':''}" onclick="setSpotlightPage(${i})"></button>`).join('')}
+            </div>
+          </div>
+          <div style="padding:10px 14px;display:flex;flex-direction:column;justify-content:space-between;flex:1;">
+            ${state.spotlightPage === 0 ? `
+              <div style="display:flex;align-items:center;gap:10px;padding:7px 9px;background:var(--surface-muted);border-radius:5px;">
+                ${svgPortrait(RESERVE_SQUAD[1], 42)}
+                <div style="flex:1;">
+                  <div style="font-weight:800;font-size:12px;">Eliot Moreau <span class="pill" style="margin-left:4px;">Reserve</span></div>
+                  <div style="font-size:11px;color:var(--text-muted);">69 OVR · POT 84–90 · +1 Passing this month</div>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;padding:7px 9px;background:var(--surface-muted);border-radius:5px;">
+                ${svgPortrait(ROSTER[5], 42)}
+                <div style="flex:1;">
+                  <div style="font-weight:800;font-size:12px;">Caleb Hayes <span class="pill pill-pos" style="margin-left:4px;">6th Man</span></div>
+                  <div style="font-size:11px;color:var(--text-muted);">Training Focus: Three-Point (70 → 73)</div>
+                </div>
+              </div>
+              <div style="font-size:11px;color:var(--text-muted);display:flex;justify-content:space-between;">
+                <span>Training Facility: <strong>Lv. 4</strong></span>
+                <span style="color:var(--accent);font-weight:700;cursor:pointer;" onclick="switchTab('roster')">Open Roster →</span>
+              </div>
+            ` : `
+              <div style="padding:8px 10px;background:var(--surface-muted);border-radius:5px;border-left:3px solid var(--warning);">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <strong>Luka Novak (PF)</strong>
+                  <span class="pill pill-warn">Day-to-Day</span>
+                </div>
+                <div style="font-size:11px;color:var(--text-muted);margin-top:3px;">Ankle soreness · Playable at −5% with aggravation risk.</div>
+              </div>
+              <div style="padding:8px 10px;background:var(--surface-muted);border-radius:5px;border-left:3px solid var(--danger);">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <strong>Victor Kalu (PF)</strong>
+                  <span class="pill pill-danger">Out (4 Days)</span>
+                </div>
+                <div style="font-size:11px;color:var(--text-muted);margin-top:3px;">Hamstring strain · Expected return Nov 18.</div>
+              </div>
+              <div style="font-size:11px;color:var(--text-muted);">Medical Center: <strong>Lv. 2</strong> · Roster Availability: <strong>11/12</strong></div>
+            `}
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM ROW: NBA 2K-style Horizontal 7-Day Opponent-Logo Schedule Strip -->
+      <div class="card schedule-strip-card">
+        <div class="sched-summary">
+          <div>
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text-muted);letter-spacing:0.06em;">7-Day Schedule</div>
+            <div style="font-family:var(--font-display);font-size:22px;font-weight:900;line-height:1.05;">NOVEMBER</div>
+          </div>
+          <div style="font-size:11px;color:var(--text-muted);">
+            Next 7 Days:<br/><strong>2 Home · 2 Away</strong>
+          </div>
+        </div>
+        ${SCHEDULE_7DAY.map((d, i) => {
+          const isMatch = d.type === 'match';
+          const oppT = isMatch ? FRANCHISES[d.opp] : null;
+          return `
+            <div class="sched-day ${d.today ? 'is-today' : ''}" onclick="clickScheduleDay(${i})">
+              <div class="sched-day-top">
+                <span>${d.date}</span>
+                <span>${d.dow}</span>
+              </div>
+              <div class="sched-day-center">
+                ${isMatch
+                  ? `${svgCrest(oppT, state.vp === '1280x720' ? 32 : 40)}`
+                  : `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 3v2h6V3M8 10l3 3m0-3l-3 3M14 14h3"/></svg>`
+                }
+              </div>
+              <div class="sched-day-bottom">
+                ${isMatch
+                  ? `<span>${d.home ? 'vs' : '@'} ${d.opp}</span>${d.result ? `<span class="result-pill ${d.result[0]}">${d.result}</span>` : (d.today ? `<span class="pill" style="background:var(--accent);color:var(--text-invert);">TODAY</span>` : `<span style="color:var(--text-muted);">7:30P</span>`)}`
+                  : `<span style="color:var(--text-muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${d.label}</span>`
+                }
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+/* ==========================================================================
+   6. SCREEN 2: ROSTER & LINEUP (EA FC Spatial Half-Court + Bench + Inspector)
+   ========================================================================== */
+function renderRoster() {
+  const starters = ROSTER.filter(p => p.starter);
+  const bench = ROSTER.filter(p => !p.starter);
+  const trayList = state.rosterTray === 'bench' ? bench : RESERVE_SQUAD;
+  const sel = getPlayer(state.selectedPlayerId);
+
+  // Spatial half-court coordinates for PG, SG, SF, PF, C (percentage x, y)
+  const posCoords = {
+    PG: { x: 50, y: 78 },
+    SG: { x: 19, y: 58 },
+    SF: { x: 81, y: 58 },
+    PF: { x: 26, y: 26 },
+    C:  { x: 66, y: 23 },
+  };
+
+  const staminaColor = s => s >= 85 ? 'var(--positive)' : s >= 70 ? 'var(--warning)' : 'var(--danger)';
+
+  return `
+    <div class="roster-grid">
+      <div class="roster-left">
+        <!-- Spatial Half-Court -->
+        <div class="half-court-stage">
+          <svg class="half-court-svg" viewBox="0 0 800 500" preserveAspectRatio="none">
+            <rect width="800" height="500" fill="var(--court-surface)" opacity="0.26"/>
+            <!-- Paint / Lane -->
+            <rect x="295" y="0" width="210" height="225" fill="var(--court-paint)" stroke="var(--court-line)" stroke-width="2.5"/>
+            <circle cx="400" cy="225" r="70" fill="none" stroke="var(--court-line)" stroke-width="2.5"/>
+            <!-- Basket & Backboard -->
+            <line x1="362" y1="36" x2="438" y2="36" stroke="var(--court-line)" stroke-width="4"/>
+            <circle cx="400" cy="52" r="10" fill="none" stroke="#ea580c" stroke-width="3"/>
+            <path d="M352,52 A48,48 0 0 0 448,52" fill="none" stroke="var(--court-line)" stroke-width="2" stroke-dasharray="6 4"/>
+            <!-- 3-Point Arc -->
+            <path d="M70,0 L70,130 A330,300 0 0 0 730,130 L730,0" fill="none" stroke="var(--court-line)" stroke-width="3"/>
+            <!-- Half-court line -->
+            <line x1="0" y1="496" x2="800" y2="496" stroke="var(--court-line)" stroke-width="3"/>
+            <path d="M330,500 A70,70 0 0 1 470,500" fill="none" stroke="var(--court-line)" stroke-width="2.5"/>
+          </svg>
+
+          <!-- Top-left floating header inside court -->
+          <div style="position:absolute;top:10px;left:12px;z-index:6;display:flex;align-items:center;gap:8px;">
+            <span class="pill" style="background:var(--hero-bg);color:var(--hero-text);padding:4px 10px;">STARTING LINEUP · AVG OVR ${Math.round(starters.reduce((a,b)=>a+b.ovr,0)/5)}</span>
+            ${state.swapSourceId ? `<span class="pill pill-warn">SWAP MODE: Click another player to swap with ${getPlayer(state.swapSourceId).short}</span>` : ''}
+          </div>
+
+          <!-- Starting 5 Player Cards -->
+          ${starters.map(p => {
+            const c = posCoords[p.pos] || { x: 50, y: 50 };
+            const isSel = p.id === state.selectedPlayerId;
+            const isSwapTarget = state.swapSourceId && state.swapSourceId !== p.id;
+            return `
+              <div class="court-player-card ${isSel ? 'selected' : ''} ${isSwapTarget ? 'swap-target' : ''}"
+                   style="left:${c.x}%;top:${c.y}%;"
+                   onclick="clickPlayerCard('${p.id}')">
+                <div class="cpc-top">
+                  ${svgPortrait(p, state.vp === '1280x720' ? 36 : 42)}
+                  <div style="min-width:0;flex:1;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
+                      <span style="font-size:10px;font-weight:800;color:var(--accent);">${p.pos}</span>
+                      <span class="ovr-shield" style="width:24px;height:24px;font-size:13px;">${p.ovr}</span>
+                    </div>
+                    <div class="cpc-name">${p.short}</div>
+                  </div>
+                </div>
+                <div class="cpc-pos-row">
+                  <span style="color:${p.status==='Healthy'?'var(--positive)':'var(--warning)'};">${p.status==='Healthy'?'● Healthy':'▲ DTD'}</span>
+                  <span style="display:inline-flex;gap:2px;">${p.traits.map(t => svgTraitDiamond(t, 16)).join('')}</span>
+                </div>
+                <div class="stamina-bar"><div class="stamina-fill" style="width:${p.stamina}%;background:${staminaColor(p.stamina)};"></div></div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <!-- Horizontal Bench + Reserve Squad Tray -->
+        <div class="card">
+          <div class="card-header">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div class="pill-tabs" style="padding:2px;">
+                <button class="pill-tab ${state.rosterTray==='bench'?'active':''}" style="font-size:12px;padding:3px 10px;" onclick="setRosterTray('bench')">Bench (${bench.length})</button>
+                <button class="pill-tab ${state.rosterTray==='reserve'?'active':''}" style="font-size:12px;padding:3px 10px;" onclick="setRosterTray('reserve')">Reserve Squad (${RESERVE_SQUAD.length})</button>
+              </div>
+            </div>
+            <button class="btn ${state.swapSourceId ? 'btn-primary' : ''}" style="padding:3px 10px;font-size:11px;" onclick="toggleSwapMode()">
+              ${state.swapSourceId ? 'Cancel Swap' : '⇄ Swap Lineup'}
+            </button>
+          </div>
+          <div class="bench-tray-list" style="grid-template-columns:repeat(${trayList.length}, 1fr);">
+            ${trayList.map(p => `
+              <div class="bench-card ${p.id === state.selectedPlayerId ? 'selected' : ''}" onclick="clickPlayerCard('${p.id}')">
+                <div style="display:flex;align-items:center;justify-content:space-between;width:100%;font-size:10px;font-weight:800;">
+                  <span style="color:var(--text-muted);">${p.pos}</span>
+                  <span style="color:var(--accent);">${p.ovr}</span>
+                </div>
+                ${svgPortrait(p, state.vp === '1280x720' ? 34 : 42)}
+                <div style="font-family:var(--font-display);font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${p.short}</div>
+                <div class="stamina-bar" style="width:100%;margin-top:2px;"><div class="stamina-fill" style="width:${p.stamina}%;background:${staminaColor(p.stamina)};"></div></div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT HAND: Selected Player Inspector -->
+      <div class="card inspector-card">
+        <div class="inspector-hero">
+          ${svgPortrait(sel, state.vp === '1280x720' ? 60 : 72)}
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:11px;font-weight:700;color:var(--hero-accent);letter-spacing:0.06em;text-transform:uppercase;">
+              ${sel.pos}${sel.sec ? ' / ' + sel.sec : ''} · ${sel.playstyle}
+            </div>
+            <div style="font-family:var(--font-display);font-size:28px;font-weight:900;text-transform:uppercase;line-height:1;">${sel.name}</div>
+            <div style="font-size:11px;color:var(--hero-sub);margin-top:4px;">
+              Age ${sel.age} · ${sel.ht} · ${sel.wt} lbs · POT ${sel.pot}
+            </div>
+          </div>
+          <div class="ovr-shield" style="width:46px;height:46px;font-size:24px;background:var(--accent);color:var(--text-invert);">${sel.ovr}</div>
+        </div>
+
+        <div class="inspector-body">
+          <!-- Status Strip -->
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px;">
+            <div style="background:var(--surface-muted);padding:6px 8px;border-radius:4px;text-align:center;">
+              <div style="font-size:9px;color:var(--text-muted);text-transform:uppercase;font-weight:700;">Form</div>
+              <div style="font-size:13px;font-weight:800;color:var(--positive);">${sel.form} OVR</div>
+            </div>
+            <div style="background:var(--surface-muted);padding:6px 8px;border-radius:4px;text-align:center;">
+              <div style="font-size:9px;color:var(--text-muted);text-transform:uppercase;font-weight:700;">Stamina</div>
+              <div style="font-size:13px;font-weight:800;">${sel.stamina}%</div>
+            </div>
+            <div style="background:var(--surface-muted);padding:6px 8px;border-radius:4px;text-align:center;">
+              <div style="font-size:9px;color:var(--text-muted);text-transform:uppercase;font-weight:700;">Status</div>
+              <div style="font-size:12px;font-weight:800;color:${sel.status==='Healthy'?'var(--positive)':'var(--warning)'};">${sel.status}</div>
+            </div>
+          </div>
+
+          <!-- Dot-Paginated Inspector Content -->
+          <div style="flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;">
+            ${state.inspectorPage === 0 ? `
+              <div class="attr-grid-2col">
+                ${[
+                  ['Inside Finishing', sel.attrs.inside_finishing],
+                  ['Perimeter Def', sel.attrs.perimeter_defense],
+                  ['Mid-Range', sel.attrs.mid_range],
+                  ['Interior Def', sel.attrs.interior_defense],
+                  ['Three-Point', sel.attrs.three_point],
+                  ['Rebounding', sel.attrs.rebounding],
+                  ['Ball Handling', sel.attrs.ball_handling],
+                  ['Speed', sel.attrs.speed],
+                  ['Passing', sel.attrs.passing],
+                  ['Strength', sel.attrs.strength],
+                  ['Offensive IQ', sel.attrs.offensive_iq],
+                  ['Vertical', sel.attrs.vertical],
+                ].map(([label, val]) => `
+                  <div class="attr-row">
+                    <div class="attr-row-top">
+                      <span>${label}</span>
+                      <span style="font-family:var(--font-mono);font-weight:800;color:${val>=85?'var(--positive)':val>=75?'var(--accent)':'var(--text-main)'};">${val}</span>
+                    </div>
+                    <div class="attr-bar-bg">
+                      <div class="attr-bar-fill" style="width:${val}%;background:${val>=85?'var(--positive)':val>=75?'var(--accent)':'var(--text-muted)'};"></div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : state.inspectorPage === 1 ? `
+              <div style="display:flex;flex-direction:column;gap:10px;">
+                <div style="background:var(--surface-muted);padding:10px;border-radius:5px;">
+                  <div style="font-size:10px;text-transform:uppercase;color:var(--text-muted);font-weight:700;">Playstyle Archetype</div>
+                  <div style="font-family:var(--font-display);font-size:18px;font-weight:800;margin-top:2px;">${sel.playstyle} (${sel.pos})</div>
+                  <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">Shapes per-Attribute development ceilings and Training Camp affinity Traits.</div>
+                </div>
+                <div style="font-size:10px;text-transform:uppercase;color:var(--text-muted);font-weight:700;">Equipped Traits (${sel.traits.length} / 2 Slots)</div>
+                ${sel.traits.length ? sel.traits.map(t => `
+                  <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--surface-muted);border-radius:5px;border-left:3px solid ${TRAITS[t].color};">
+                    ${svgTraitDiamond(t, 28)}
+                    <div>
+                      <div style="font-weight:800;font-size:12px;">${TRAITS[t].name}</div>
+                      <div style="font-size:11px;color:var(--text-muted);">${TRAITS[t].desc}</div>
+                    </div>
+                  </div>
+                `).join('') : `<div style="font-size:12px;color:var(--text-muted);padding:10px;background:var(--surface-muted);border-radius:5px;">No Traits unlocked yet. Train prerequisite Attributes in Training Camp.</div>`}
+              </div>
+            ` : `
+              <div style="display:flex;flex-direction:column;gap:10px;">
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+                  ${[['PPG', sel.stats.ppg],['RPG', sel.stats.rpg],['APG', sel.stats.apg],['FG%', sel.stats.fg],['3P%', sel.stats.tp],['FT%', sel.stats.ft]].map(([k,v]) => `
+                    <div style="background:var(--surface-muted);padding:10px;border-radius:5px;text-align:center;">
+                      <div style="font-size:10px;color:var(--text-muted);font-weight:700;">${k}</div>
+                      <div style="font-family:var(--font-display);font-size:24px;font-weight:900;">${v}</div>
+                    </div>
+                  `).join('')}
+                </div>
+                <div style="background:var(--surface-muted);padding:10px 12px;border-radius:5px;display:flex;justify-content:space-between;align-items:center;">
+                  <div>
+                    <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;font-weight:700;">Contract</div>
+                    <div style="font-family:var(--font-display);font-size:19px;font-weight:800;">${sel.salary} / yr · ${sel.yrs} yrs left</div>
+                  </div>
+                  <span class="pill">Guaranteed</span>
+                </div>
+              </div>
+            `}
+          </div>
+
+          <!-- Inspector Footer: Dot Pager + Full Dossier Button -->
+          <div style="display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid var(--surface-border-subtle);margin-top:8px;">
+            <div class="dot-pager">
+              <button class="pager-arrow" onclick="setInspectorPage((state.inspectorPage+2)%3)">‹</button>
+              ${['Attributes','Playstyle & Traits','Stats & Contract'].map((lbl, i) => `
+                <button class="dot-btn ${state.inspectorPage===i?'active':''}" title="${lbl}" onclick="setInspectorPage(${i})"></button>
+              `).join('')}
+              <button class="pager-arrow" onclick="setInspectorPage((state.inspectorPage+1)%3)">›</button>
+              <span style="font-size:10px;color:var(--text-muted);margin-left:4px;font-weight:700;">
+                ${['Attributes','Playstyle & Traits','Stats'][state.inspectorPage]}
+              </span>
+            </div>
+            <button class="btn btn-primary" onclick="openDossier()">Full Dossier →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* ==========================================================================
+   6B. CHILD ROUTE: PLAYER FULL DOSSIER (Zero-Scroll)
+   ========================================================================== */
+function renderDossier() {
+  const p = getPlayer(state.selectedPlayerId);
+  const categories = [
+    { name: 'Scoring', keys: [['Inside Finishing','inside_finishing'],['Mid-Range','mid_range'],['Three-Point','three_point'],['Free Throw','free_throw']] },
+    { name: 'Playmaking', keys: [['Ball Handling','ball_handling'],['Passing','passing'],['Offensive IQ','offensive_iq']] },
+    { name: 'Defense & Boards', keys: [['Perimeter Def','perimeter_defense'],['Interior Def','interior_defense'],['Rebounding','rebounding'],['Defensive IQ','defensive_iq']] },
+    { name: 'Physical', keys: [['Speed','speed'],['Strength','strength'],['Vertical','vertical'],['Stamina','stamina'],['Durability','durability']] },
+  ];
+
+  // Build 6-axis radar SVG
+  const radarVals = [
+    (p.attrs.inside_finishing + p.attrs.mid_range + p.attrs.three_point) / 3,
+    (p.attrs.ball_handling + p.attrs.passing + p.attrs.offensive_iq) / 3,
+    p.attrs.perimeter_defense,
+    (p.attrs.interior_defense + p.attrs.rebounding) / 2,
+    (p.attrs.speed + p.attrs.vertical) / 2,
+    (p.attrs.strength + p.attrs.stamina) / 2,
+  ];
+  const radarLabels = ['SCORING','PLAYMK','PERIM D','PAINT/REB','ATHLETIC','MOTOR'];
+  const cx = 130, cy = 115, rMax = 78;
+  const pts = radarVals.map((v, i) => {
+    const a = -Math.PI / 2 + (i * Math.PI * 2) / 6;
+    const r = (v / 100) * rMax;
+    return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`;
+  }).join(' ');
+
+  return `
+    <div class="dossier-grid">
+      <div class="card">
+        <div class="inspector-hero" style="flex-direction:column;align-items:flex-start;gap:10px;">
+          <div style="display:flex;align-items:center;gap:12px;width:100%;">
+            ${svgPortrait(p, 72)}
+            <div style="flex:1;">
+              <div style="font-size:11px;color:var(--hero-accent);font-weight:800;">#${p.num} · ${p.pos}${p.sec ? '/'+p.sec : ''} · ${p.playstyle}</div>
+              <div style="font-family:var(--font-display);font-size:28px;font-weight:900;line-height:1;">${p.name}</div>
+              <div style="font-size:11px;color:var(--hero-sub);margin-top:3px;">Age ${p.age} · ${p.ht} · ${p.wt} lbs</div>
+            </div>
+            <div class="ovr-shield" style="width:44px;height:44px;font-size:22px;background:var(--accent);color:var(--text-invert);">${p.ovr}</div>
+          </div>
+        </div>
+        <div style="padding:10px 14px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;flex:1;">
+          <svg width="260" height="228" viewBox="0 0 260 228">
+            ${[0.33, 0.66, 1].map(f => {
+              const ring = [0,1,2,3,4,5].map(i => {
+                const a = -Math.PI/2 + i*Math.PI/3;
+                return `${(cx + rMax*f*Math.cos(a)).toFixed(1)},${(cy + rMax*f*Math.sin(a)).toFixed(1)}`;
+              }).join(' ');
+              return `<polygon points="${ring}" fill="none" stroke="var(--surface-border-subtle)" stroke-width="1.2"/>`;
+            }).join('')}
+            <polygon points="${pts}" fill="color-mix(in srgb, var(--accent) 32%, transparent)" stroke="var(--accent)" stroke-width="2.5"/>
+            ${radarLabels.map((lbl, i) => {
+              const a = -Math.PI/2 + i*Math.PI/3;
+              const lx = cx + (rMax + 24) * Math.cos(a);
+              const ly = cy + (rMax + 18) * Math.sin(a);
+              return `<text x="${lx}" y="${ly}" text-anchor="middle" fill="var(--text-muted)" font-size="9.5" font-weight="800">${lbl}</text>`;
+            }).join('')}
+          </svg>
+          <div style="width:100%;display:flex;justify-content:space-between;padding-top:8px;border-top:1px solid var(--surface-border-subtle);font-size:11px;">
+            <span>Contract: <strong>${p.salary}</strong></span>
+            <span>Potential: <strong style="color:var(--positive);">${p.pot}</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 16 Attributes (2 columns of categories) -->
+      ${[0, 2].map(startIdx => `
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">${categories[startIdx].name} & ${categories[startIdx+1].name}</span>
+            <span class="card-subtitle">1–99 Scale</span>
+          </div>
+          <div style="padding:12px 14px;display:flex;flex-direction:column;gap:14px;flex:1;justify-content:space-between;">
+            ${categories.slice(startIdx, startIdx + 2).map(cat => `
+              <div>
+                <div style="font-family:var(--font-display);font-size:13px;font-weight:800;text-transform:uppercase;color:var(--accent);margin-bottom:6px;">${cat.name}</div>
+                <div style="display:flex;flex-direction:column;gap:7px;">
+                  ${cat.keys.map(([lbl, k]) => {
+                    const v = p.attrs[k];
+                    return `
+                      <div class="attr-row">
+                        <div class="attr-row-top">
+                          <span>${lbl}</span>
+                          <span style="font-family:var(--font-mono);font-weight:800;">${v}</span>
+                        </div>
+                        <div class="attr-bar-bg" style="height:6px;">
+                          <div class="attr-bar-fill" style="width:${v}%;background:${v>=85?'var(--positive)':v>=75?'var(--accent)':'var(--text-muted)'};"></div>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+/* ==========================================================================
+   7. SCREEN 3: TACTICS & ROTATION (Sub-Tabbed, Zero Scroll)
+   ========================================================================== */
+function svgSchemeDiagram(id, isOff) {
+  const cO = '#d7ff38'; // Offense O chalk
+  const cX = '#38bdf8'; // Defense X chalk
+  const cA = '#fb923c'; // Arrow / action chalk
+  const base = `<rect x="1" y="1" width="42" height="34" rx="2" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+    <path d="M13,1 V13 H31 V1" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1"/>
+    <circle cx="22" cy="5" r="2" fill="none" stroke="#f97316" stroke-width="1.2"/>`;
+
+  const offDiagrams = {
+    balanced: `${base}
+      <circle cx="22" cy="29" r="2.6" fill="none" stroke="${cO}" stroke-width="1.6"/>
+      <circle cx="11" cy="18" r="2.6" fill="none" stroke="${cO}" stroke-width="1.6"/>
+      <circle cx="33" cy="18" r="2.6" fill="none" stroke="${cO}" stroke-width="1.6"/>
+      <path d="M22,26 L14,20 M22,26 L30,20" stroke="${cA}" stroke-width="1.3" stroke-dasharray="2 1.5"/>`,
+    pace_and_space: `${base}
+      <circle cx="6" cy="9" r="2.3" fill="none" stroke="${cO}" stroke-width="1.5"/>
+      <circle cx="38" cy="9" r="2.3" fill="none" stroke="${cO}" stroke-width="1.5"/>
+      <circle cx="9" cy="24" r="2.3" fill="none" stroke="${cO}" stroke-width="1.5"/>
+      <circle cx="35" cy="24" r="2.3" fill="none" stroke="${cO}" stroke-width="1.5"/>
+      <circle cx="22" cy="30" r="2.5" fill="none" stroke="${cO}" stroke-width="1.6"/>
+      <path d="M22,27 L22,14 M22,14 L9,10 M22,14 L35,10" stroke="${cA}" stroke-width="1.3"/>`,
+    pick_and_roll: `${base}
+      <circle cx="26" cy="28" r="2.6" fill="none" stroke="${cO}" stroke-width="1.6"/>
+      <circle cx="19" cy="21" r="2.6" fill="none" stroke="${cO}" stroke-width="1.6"/>
+      <path d="M16,21 H22 M19,21 L19,11" stroke="${cA}" stroke-width="1.5"/>
+      <path d="M26,25 Q16,25 14,13" fill="none" stroke="${cO}" stroke-width="1.4"/>
+      <polygon points="14,10 12,14 16,14" fill="${cO}"/>`,
+    motion: `${base}
+      <circle cx="10" cy="22" r="2.4" fill="none" stroke="${cO}" stroke-width="1.5"/>
+      <circle cx="34" cy="22" r="2.4" fill="none" stroke="${cO}" stroke-width="1.5"/>
+      <circle cx="22" cy="29" r="2.4" fill="none" stroke="${cO}" stroke-width="1.5"/>
+      <path d="M10,19 Q22,10 34,19" fill="none" stroke="${cA}" stroke-width="1.4"/>
+      <path d="M33,24 Q22,21 11,24" fill="none" stroke="${cO}" stroke-width="1.3" stroke-dasharray="2 1.5"/>`,
+    paint_post: `${base}
+      <circle cx="15" cy="11" r="2.8" fill="none" stroke="${cO}" stroke-width="1.7"/>
+      <circle cx="29" cy="15" r="2.5" fill="none" stroke="${cO}" stroke-width="1.5"/>
+      <circle cx="10" cy="26" r="2.4" fill="none" stroke="${cO}" stroke-width="1.5"/>
+      <path d="M11,23 L14,14" stroke="${cA}" stroke-width="1.4" stroke-dasharray="2 1.5"/>
+      <path d="M17,11 L21,7" stroke="${cO}" stroke-width="1.6"/>`,
+    iso_star: `${base}
+      <circle cx="22" cy="27" r="3" fill="none" stroke="${cO}" stroke-width="1.8"/>
+      <circle cx="6" cy="9" r="2" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1.2"/>
+      <circle cx="38" cy="9" r="2" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1.2"/>
+      <path d="M22,24 C26,19 18,16 22,10" fill="none" stroke="${cA}" stroke-width="1.6"/>
+      <polygon points="22,8 19.5,12 24.5,12" fill="${cA}"/>`,
+  };
+
+  const xMark = (x, y) => `<path d="M${x-2.3},${y-2.3} L${x+2.3},${y+2.3} M${x+2.3},${y-2.3} L${x-2.3},${y+2.3}" stroke="${cX}" stroke-width="1.6" stroke-linecap="round"/>`;
+  const defDiagrams = {
+    balanced_man: `${base}${xMark(22,24)}${xMark(11,17)}${xMark(33,17)}${xMark(16,9)}${xMark(28,9)}`,
+    drop_coverage: `${base}${xMark(22,24)}${xMark(22,9)}<path d="M22,17 L22,11" stroke="${cA}" stroke-width="1.4"/><polygon points="22,8 19.5,12 24.5,12" fill="${cA}"/>`,
+    switch_everything: `${base}${xMark(15,22)}${xMark(29,22)}<path d="M18,20 H26 M26,24 H18" stroke="${cA}" stroke-width="1.4"/>`,
+    blitz_trap: `${base}<circle cx="22" cy="26" r="2.5" fill="none" stroke="${cO}" stroke-width="1.5"/>${xMark(15,23)}${xMark(29,23)}<path d="M17,24 L20,25 M27,24 L24,25" stroke="${cA}" stroke-width="1.6"/>`,
+    pack_the_paint: `${base}<rect x="13" y="3" width="18" height="12" rx="2" fill="rgba(56,189,248,0.22)"/>${xMark(16,12)}${xMark(22,9)}${xMark(28,12)}${xMark(19,17)}${xMark(25,17)}`,
+    zone_2_3: `${base}<path d="M8,15 H36 M14,24 H30" stroke="rgba(56,189,248,0.35)" stroke-width="1" stroke-dasharray="2 1.5"/>${xMark(16,23)}${xMark(28,23)}${xMark(10,12)}${xMark(22,10)}${xMark(34,12)}`,
+  };
+
+  return `<div class="scheme-icon-box"><svg width="44" height="36" viewBox="0 0 44 36">${isOff ? (offDiagrams[id] || offDiagrams.balanced) : (defDiagrams[id] || defDiagrams.balanced_man)}</svg></div>`;
+}
+
+function renderTactics() {
+  const scheme = OFFENSIVE_SCHEMES.find(s => s.id === state.offScheme);
+  const defScheme = DEFENSIVE_SCHEMES.find(s => s.id === state.defScheme);
+  const paceMod = state.paceDial === 'FAST' ? 10 : state.paceDial === 'SLOW' ? -10 : 0;
+  const totalMin = ROSTER.reduce((sum, p) => sum + p.min, 0);
+
+  // Interactive 5-zone half-court heatmap colors based on shot share %
+  const zoneColor = pct => pct >= 35 ? 'rgba(239, 68, 68, 0.72)' : pct >= 22 ? 'rgba(249, 115, 22, 0.62)' : pct >= 14 ? 'rgba(234, 179, 8, 0.52)' : 'rgba(56, 189, 248, 0.36)';
+  const zoneNames = ['Restricted Area', 'Non-RA Paint', 'Mid-Range', 'Corner 3', 'Above-the-Break 3'];
+
+  return `
+    <div style="display:flex;flex-direction:column;height:100%;min-height:0;">
+      <div class="subtab-bar">
+        <div class="pill-tabs">
+          <button class="pill-tab ${state.tacticsSubTab==='gameplan'?'active':''}" onclick="setTacticsSubTab('gameplan')">Gameplan & Court Board</button>
+          <button class="pill-tab ${state.tacticsSubTab==='rotation'?'active':''}" onclick="setTacticsSubTab('rotation')">Rotation & Closing Lineup (${totalMin}/240m)</button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="pill">Active: ${scheme.name} / ${defScheme.name}</span>
+          <button class="btn btn-primary" onclick="openLiveMatch()">Test in Live 2D →</button>
+        </div>
+      </div>
+
+      ${state.tacticsSubTab === 'gameplan' ? `
+        <div class="gameplan-grid">
+          <!-- Col 1: 6 Offensive & 6 Defensive Schemes with X's & O's Diagrams -->
+          <div style="display:grid;grid-template-rows:1fr 1fr;gap:10px;min-height:0;">
+            <div class="card">
+              <div class="card-header"><span class="card-title">Offensive Scheme (6)</span><span class="card-subtitle">X's & O's Playbook · Click to preview</span></div>
+              <div class="scheme-grid-6">
+                ${OFFENSIVE_SCHEMES.map(s => `
+                  <div class="scheme-card ${state.offScheme===s.id?'active':''}" onclick="setOffScheme('${s.id}')">
+                    ${svgSchemeDiagram(s.id, true)}
+                    <div style="min-width:0;">
+                      <div class="scheme-card-name">${s.name}</div>
+                      <div class="scheme-card-tag">${s.tag}</div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header"><span class="card-title">Defensive Scheme (6)</span><span class="card-subtitle">Shell Coverage · Click to preview</span></div>
+              <div class="scheme-grid-6">
+                ${DEFENSIVE_SCHEMES.map(s => `
+                  <div class="scheme-card ${state.defScheme===s.id?'active':''}" onclick="setDefScheme('${s.id}')">
+                    ${svgSchemeDiagram(s.id, false)}
+                    <div style="min-width:0;">
+                      <div class="scheme-card-name">${s.name}</div>
+                      <div class="scheme-card-tag">${s.tag}</div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <!-- Col 2: Tactical Dials + Key Matchups -->
+          <div class="card">
+            <div class="card-header"><span class="card-title">Tactical Dials & Matchups</span></div>
+            <div style="padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;flex:1;gap:8px;">
+              <div class="dial-group">
+                <div class="dial-label"><span>Pace (Live Board Tempo)</span><span style="color:var(--accent);">${state.paceDial}</span></div>
+                <div class="seg-control">
+                  ${['SLOW','NORMAL','FAST'].map(v => `<button class="seg-btn ${state.paceDial===v?'active':''}" onclick="setDial('paceDial','${v}')">${v}</button>`).join('')}
+                </div>
+              </div>
+              <div class="dial-group">
+                <div class="dial-label"><span>Offensive Glass</span><span style="color:var(--accent);">${state.glassDial.replace('_',' ')}</span></div>
+                <div class="seg-control">
+                  ${[['GET_BACK','Get Back'],['BALANCED','Balanced'],['CRASH_GLASS','Crash']].map(([v,l]) => `<button class="seg-btn ${state.glassDial===v?'active':''}" onclick="setDial('glassDial','${v}')">${l}</button>`).join('')}
+                </div>
+              </div>
+              <div class="dial-group">
+                <div class="dial-label"><span>Defensive Pressure</span><span style="color:var(--accent);">${state.pressDial}</span></div>
+                <div class="seg-control">
+                  ${['CONSERVATIVE','NORMAL','AGGRESSIVE'].map(v => `<button class="seg-btn ${state.pressDial===v?'active':''}" onclick="setDial('pressDial','${v}')">${v}</button>`).join('')}
+                </div>
+              </div>
+              <div class="dial-group">
+                <div class="dial-label"><span>Star Double-Team</span><span style="color:var(--accent);">${state.doubleTeam==='AUTO_ON_HOT_STAR'?'AUTO HOT':state.doubleTeam}</span></div>
+                <div class="seg-control">
+                  ${[['OFF','Off'],['AUTO_ON_HOT_STAR','Auto Hot'],['ALWAYS','Always']].map(([v,l]) => `<button class="seg-btn ${state.doubleTeam===v?'active':''}" onclick="setDial('doubleTeam','${v}')">${l}</button>`).join('')}
+                </div>
+              </div>
+              <div style="border-top:1px solid var(--surface-border-subtle);padding-top:8px;display:flex;flex-direction:column;gap:6px;">
+                <div style="font-size:10px;font-weight:800;text-transform:uppercase;color:var(--text-muted);">Key Defensive Matchups (Max 2)</div>
+                <div style="background:var(--surface-muted);padding:7px 9px;border-radius:4px;font-size:11px;display:flex;justify-content:space-between;">
+                  <span>🔒 <strong>J. Brooks (SF)</strong></span><span style="color:var(--text-muted);">→ Opp Primary Star</span>
+                </div>
+                <div style="background:var(--surface-muted);padding:7px 9px;border-radius:4px;font-size:11px;display:flex;justify-content:space-between;">
+                  <span>🔒 <strong>M. Vance (PG)</strong></span><span style="color:var(--text-muted);">→ Opp Ball Handler</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Col 3: Animated X's & O's Court Preview <-> 5-Zone Shot Heatmap -->
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">${state.tacticsBoardMode === 'chalkboard' ? "Live X's & O's Board" : '5-Zone Shot Heatmap'}</span>
+              <div class="pill-tabs" style="padding:2px;">
+                <button class="pill-tab ${state.tacticsBoardMode==='chalkboard'?'active':''}" style="font-size:10.5px;padding:2px 8px;" onclick="setTacticsBoardMode('chalkboard')">▶ X's & O's</button>
+                <button class="pill-tab ${state.tacticsBoardMode==='heatmap'?'active':''}" style="font-size:10.5px;padding:2px 8px;" onclick="setTacticsBoardMode('heatmap')">🔥 Heatmap</button>
+              </div>
+            </div>
+            <div style="padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;flex:1;">
+              ${state.tacticsBoardMode === 'chalkboard' ? `
+                <div style="position:relative;width:100%;height:${state.vp==='1280x720'?'195px':'242px'};border-radius:6px;overflow:hidden;border:1.5px solid var(--surface-border-subtle);background:#0c1424;">
+                  <canvas id="tactics-board-canvas" style="width:100%;height:100%;display:block;"></canvas>
+                  <div style="position:absolute;bottom:6px;left:8px;right:8px;display:flex;justify-content:space-between;pointer-events:none;font-size:9.5px;font-weight:700;color:rgba(255,255,255,0.85);">
+                    <span style="background:rgba(0,0,0,0.65);padding:2px 6px;border-radius:3px;">O = ${scheme.name}</span>
+                    <span style="background:rgba(0,0,0,0.65);padding:2px 6px;border-radius:3px;">X = ${defScheme.name} · ${state.paceDial}</span>
+                  </div>
+                </div>
+              ` : `
+                <svg viewBox="0 0 360 250" style="width:100%;max-height:242px;border-radius:6px;background:var(--court-surface);border:1.5px solid var(--surface-border-subtle);">
+                  <!-- Above-the-Break 3 (Zone 4) -->
+                  <path d="M0,250 L0,85 L34,85 A146,142 0 0 0 326,85 L360,85 L360,250 Z"
+                        fill="${zoneColor(scheme.zones[4])}" stroke="#fff" stroke-width="1.5" style="cursor:pointer;"
+                        onmouseenter="hoverZone(4)" onmouseleave="hoverZone(null)"/>
+                  <!-- Corner 3s (Zone 3) -->
+                  <rect x="0" y="0" width="34" height="85" fill="${zoneColor(scheme.zones[3])}" stroke="#fff" stroke-width="1.5" style="cursor:pointer;" onmouseenter="hoverZone(3)" onmouseleave="hoverZone(null)"/>
+                  <rect x="326" y="0" width="34" height="85" fill="${zoneColor(scheme.zones[3])}" stroke="#fff" stroke-width="1.5" style="cursor:pointer;" onmouseenter="hoverZone(3)" onmouseleave="hoverZone(null)"/>
+                  <!-- Mid-Range (Zone 2) -->
+                  <path d="M34,0 H126 V135 H234 V0 H326 V85 A146,142 0 0 1 34,85 Z"
+                        fill="${zoneColor(scheme.zones[2])}" stroke="#fff" stroke-width="1.5" style="cursor:pointer;"
+                        onmouseenter="hoverZone(2)" onmouseleave="hoverZone(null)"/>
+                  <!-- Non-RA Paint (Zone 1) -->
+                  <rect x="126" y="0" width="108" height="135" fill="${zoneColor(scheme.zones[1])}" stroke="#fff" stroke-width="1.5" style="cursor:pointer;" onmouseenter="hoverZone(1)" onmouseleave="hoverZone(null)"/>
+                  <!-- Restricted Area (Zone 0) -->
+                  <path d="M148,0 H212 V30 A32,32 0 0 1 148,30 Z"
+                        fill="${zoneColor(scheme.zones[0])}" stroke="#fff" stroke-width="2" style="cursor:pointer;"
+                        onmouseenter="hoverZone(0)" onmouseleave="hoverZone(null)"/>
+                  <circle cx="180" cy="24" r="6" fill="none" stroke="#111" stroke-width="2.5"/>
+                  <text x="180" y="46" text-anchor="middle" fill="#fff" font-size="11" font-weight="900">${scheme.zones[0]}%</text>
+                  <text x="180" y="102" text-anchor="middle" fill="#fff" font-size="11" font-weight="900">${scheme.zones[1]}%</text>
+                  <text x="82" y="112" text-anchor="middle" fill="#fff" font-size="11" font-weight="900">${scheme.zones[2]}%</text>
+                  <text x="17" y="46" text-anchor="middle" fill="#fff" font-size="10" font-weight="900">${scheme.zones[3]}%</text>
+                  <text x="343" y="46" text-anchor="middle" fill="#fff" font-size="10" font-weight="900">${scheme.zones[3]}%</text>
+                  <text x="180" y="216" text-anchor="middle" fill="#fff" font-size="13" font-weight="900">ABOVE-BREAK 3: ${scheme.zones[4]}% (${scheme.fg[4]}% FG)</text>
+                </svg>
+              `}
+
+              <!-- 4 Live Profile Bars -->
+              <div style="display:flex;flex-direction:column;gap:7px;margin-top:8px;">
+                ${[
+                  ['Floor Spacing', scheme.bars.spacing, 'var(--accent-2)'],
+                  ['Rim Pressure', scheme.bars.rim, 'var(--accent)'],
+                  ['Transition Tempo', Math.min(99, Math.max(20, scheme.bars.tempo + paceMod)), 'var(--positive)'],
+                  ['Turnover Risk', scheme.bars.tov, 'var(--warning)'],
+                ].map(([lbl, val, col]) => `
+                  <div class="attr-row">
+                    <div class="attr-row-top"><span>${lbl}</span><span style="font-family:var(--font-mono);font-weight:800;">${val}</span></div>
+                    <div class="attr-bar-bg" style="height:6px;"><div class="attr-bar-fill" style="width:${val}%;background:${col};"></div></div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      ` : `
+        <!-- ROTATION SUB-TAB -->
+        <div class="rotation-grid">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">240-Minute Rotation Allocation</span>
+              <span class="pill ${totalMin===240?'pill-pos':'pill-warn'}">${totalMin} / 240 MIN</span>
+            </div>
+            <div style="flex:1;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;">
+              <div>
+                ${ROSTER.slice(0, 10).map((p, idx) => {
+                  const pct = (p.min / 48) * 100;
+                  const s1 = p.starter ? 0 : 18;
+                  const w1 = Math.min(pct * 0.55, 45);
+                  const s2 = p.starter ? 52 : 66;
+                  const w2 = Math.min(pct * 0.45, 42);
+                  return `
+                    <div class="min-row">
+                      <div style="display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;">
+                        <span style="font-weight:800;color:var(--accent);width:22px;">${p.pos}</span>
+                        <span style="font-weight:700;overflow:hidden;text-overflow:ellipsis;">${p.short}</span>
+                      </div>
+                      <div class="min-stepper">
+                        <button class="step-btn" onclick="adjustMin('${p.id}', -2)">−</button>
+                        <span style="font-family:var(--font-mono);font-weight:800;min-width:20px;text-align:center;">${p.min}</span>
+                        <button class="step-btn" onclick="adjustMin('${p.id}', 2)">+</button>
+                      </div>
+                      <div class="stint-track" title="Q1–Q4 Stint Projection">
+                        ${p.min > 0 ? `<div class="stint-block" style="left:${s1}%;width:${w1}%;opacity:${p.starter?0.95:0.7};"></div>
+                        <div class="stint-block" style="left:${s2}%;width:${w2}%;opacity:${p.starter?0.95:0.7};"></div>` : ''}
+                      </div>
+                      <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);text-align:right;">${p.ovr}</span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+              <div style="display:flex;justify-content:space-between;padding:6px 12px;font-size:10px;color:var(--text-muted);background:var(--surface-muted);">
+                <span>Q1 (0–12m)</span><span>Q2 (12–24m)</span><span>Q3 (24–36m)</span><span>Q4 (36–48m)</span>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-rows:1.1fr 1fr;gap:10px;min-height:0;">
+            <div class="card">
+              <div class="card-header"><span class="card-title">Positional Depth Chart</span></div>
+              <div style="padding:8px 12px;display:flex;flex-direction:column;justify-content:space-between;flex:1;">
+                ${['PG','SG','SF','PF','C'].map(pos => {
+                  const list = ROSTER.filter(p => p.pos === pos);
+                  return `
+                    <div style="display:grid;grid-template-columns:36px 1fr 1fr;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--surface-border-subtle);font-size:12px;">
+                      <span style="font-family:var(--font-display);font-weight:900;font-size:15px;color:var(--accent);">${pos}</span>
+                      <span style="font-weight:700;">1. ${list[0] ? list[0].short + ' (' + list[0].ovr + ')' : '—'}</span>
+                      <span style="color:var(--text-muted);">2. ${list[1] ? list[1].short + ' (' + list[1].ovr + ')' : '—'}</span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">Closing Lineup (Final 5 Min)</span>
+                <span class="card-subtitle">Click players to toggle</span>
+              </div>
+              <div style="padding:10px 12px;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;flex:1;align-items:center;">
+                ${ROSTER.filter(p => p.closing).slice(0, 5).map(p => `
+                  <div class="bench-card selected" style="height:100%;" onclick="cycleClosingSlot('${p.id}')">
+                    <span style="font-size:10px;font-weight:800;color:var(--accent);">${p.pos}</span>
+                    ${svgPortrait(p, state.vp === '1280x720' ? 36 : 46)}
+                    <div style="font-family:var(--font-display);font-size:12px;font-weight:800;">${p.short}</div>
+                    <span style="font-size:10px;color:var(--positive);font-weight:700;">OVR ${p.ovr}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `}
+    </div>
+  `;
+}
+
+/* ==========================================================================
+   8. SCREEN 4: LIVE 2D MATCH VIEWER (Canvas + Scorebug + Controls + Drawer)
+   ========================================================================== */
+function renderLiveMatch() {
+  const user = getUserTeam();
+  const opp = FRANCHISES.BOS;
+  const lv = state.live;
+  const mins = Math.floor(lv.clockSec / 60);
+  const secs = String(lv.clockSec % 60).padStart(2, '0');
+
+  return `
+    <div class="live-match-shell">
+      <!-- SCOREBUG -->
+      <div class="scorebug">
+        <div class="sb-team">
+          ${svgCrest(user, 40)}
+          <div>
+            <div style="font-family:var(--font-display);font-size:20px;font-weight:900;line-height:1;">${user.city.toUpperCase()} ${user.name.toUpperCase()}</div>
+            <div style="font-size:10px;color:var(--hero-sub);margin-top:2px;">TO: ${'●'.repeat(lv.homeTO)}${'○'.repeat(7-lv.homeTO)} · ${lv.atoActive ? '<strong style="color:var(--hero-accent);">ATO +0.08 ACTIVE</strong>' : 'BONUS'}</div>
+          </div>
+          <div class="sb-score" id="sb-home-score">${lv.homeScore}</div>
+        </div>
+
+        <div class="sb-clock-box">
+          <span class="sb-quarter" id="sb-quarter">Q${lv.quarter}</span>
+          <span class="sb-time" id="sb-time">${mins}:${secs}</span>
+          <span class="sb-shot" id="sb-shot">${lv.shotClock}</span>
+        </div>
+
+        <div class="sb-team right">
+          <div class="sb-score" id="sb-away-score">${lv.awayScore}</div>
+          <div>
+            <div style="font-family:var(--font-display);font-size:20px;font-weight:900;line-height:1;">${opp.city.toUpperCase()} ${opp.name.toUpperCase()}</div>
+            <div style="font-size:10px;color:var(--hero-sub);margin-top:2px;">TO: ${'●'.repeat(lv.awayTO)}${'○'.repeat(7-lv.awayTO)}</div>
+          </div>
+          ${svgCrest(opp, 40)}
+        </div>
+      </div>
+
+      <!-- COURT CANVAS + LIVE COACHING DRAWER -->
+      <div class="live-main-area ${lv.drawerOpen ? '' : 'drawer-closed'}">
+        <div class="court-canvas-wrap">
+          <canvas id="live-court-canvas"></canvas>
+          <div class="overlay-badge">
+            <span class="pill" style="background:rgba(10,14,22,0.84);color:#fff;border:1px solid rgba(255,255,255,0.2);">
+              ${lv.overlay === 'broadcast' ? '📺 CLEAN BROADCAST' : '🎯 TACTICAL OVERLAY: MATCHUPS + STAMINA + HEAT + HOT/COLD'}
+            </span>
+            <span class="pill" style="background:rgba(10,14,22,0.84);color:#fbbf24;border:1px solid rgba(255,255,255,0.2);">
+              ACTORS: ${state.actor === 'circles' ? 'JERSEY CIRCLES' : '2D HOOPERS'}
+            </span>
+          </div>
+          <div class="pbp-toast" id="pbp-toast">🏀 ${lv.pbpText}</div>
+        </div>
+
+        <!-- Quick Sub & Live Gameplan Drawer -->
+        <div class="card" style="${lv.drawerOpen ? '' : 'display:none;'}">
+          <div class="card-header">
+            <div class="pill-tabs" style="padding:2px;">
+              <button class="pill-tab ${lv.drawerTab==='gameplan'?'active':''}" style="font-size:11px;padding:3px 9px;" onclick="setLiveDrawerTab('gameplan')">Gameplan</button>
+              <button class="pill-tab ${lv.drawerTab==='subs'?'active':''}" style="font-size:11px;padding:3px 9px;" onclick="setLiveDrawerTab('subs')">Quick Sub</button>
+              <button class="pill-tab ${lv.drawerTab==='pbp'?'active':''}" style="font-size:11px;padding:3px 9px;" onclick="setLiveDrawerTab('pbp')">Feed</button>
+            </div>
+            <button class="pager-arrow" onclick="toggleLiveDrawer()" title="Hide Drawer">✕</button>
+          </div>
+          <div style="padding:10px 12px;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+            ${lv.drawerTab === 'gameplan' ? `
+              <div>
+                <div style="font-size:10px;font-weight:800;text-transform:uppercase;color:var(--text-muted);margin-bottom:5px;">Live Offensive Scheme</div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+                  ${OFFENSIVE_SCHEMES.map(s => `
+                    <button class="btn ${state.offScheme===s.id?'btn-primary':''}" style="font-size:11px;padding:5px 7px;justify-content:center;" onclick="setOffScheme('${s.id}')">${s.name}</button>
+                  `).join('')}
+                </div>
+              </div>
+              <div>
+                <div style="font-size:10px;font-weight:800;text-transform:uppercase;color:var(--text-muted);margin-bottom:5px;">Live Defensive Coverage</div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+                  ${DEFENSIVE_SCHEMES.map(s => `
+                    <button class="btn ${state.defScheme===s.id?'btn-primary':''}" style="font-size:11px;padding:5px 7px;justify-content:center;" onclick="setDefScheme('${s.id}')">${s.name.split(' ')[0]} ${s.name.split(' ')[1]||''}</button>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="dial-group">
+                <div class="dial-label"><span>Pace</span><span>${state.paceDial}</span></div>
+                <div class="seg-control">
+                  ${['SLOW','NORMAL','FAST'].map(v => `<button class="seg-btn ${state.paceDial===v?'active':''}" onclick="setDial('paceDial','${v}')">${v}</button>`).join('')}
+                </div>
+              </div>
+            ` : lv.drawerTab === 'subs' ? `
+              <div style="display:flex;flex-direction:column;gap:6px;">
+                <div style="font-size:10px;font-weight:800;text-transform:uppercase;color:var(--text-muted);">On Court (Click to sub fresh bench)</div>
+                ${ROSTER.filter(p => p.starter).map(p => `
+                  <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 8px;background:var(--surface-muted);border-radius:4px;font-size:11px;">
+                    <span><strong>${p.pos}</strong> ${p.short}</span>
+                    <span style="display:flex;align-items:center;gap:6px;">
+                      <span style="font-family:var(--font-mono);color:${p.stamina<75?'var(--warning)':'var(--positive)'};">${p.stamina}%</span>
+                      <button class="btn" style="padding:2px 6px;font-size:10px;" onclick="quickSubLive('${p.id}')">Sub ⇄</button>
+                    </span>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `
+              <div style="display:flex;flex-direction:column;gap:6px;font-size:11px;">
+                ${lv.pbpLog.slice(0, 6).map(line => `<div style="padding:6px 8px;background:var(--surface-muted);border-radius:4px;line-height:1.3;">${line}</div>`).join('')}
+              </div>
+            `}
+            <button class="btn btn-danger" style="width:100%;justify-content:center;" onclick="callLiveTimeout()">⏱ Call Timeout (${lv.homeTO} left · +Stamina / ATO)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM LIVE CONTROLS BAR -->
+      <div class="card live-controls-bar">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button class="btn btn-primary" onclick="toggleLivePlay()">${lv.playing ? '⏸ Pause' : '▶ Resume'}</button>
+          <div class="pill-tabs" style="padding:2px;">
+            ${[1,2,4,8].map(sp => `<button class="pill-tab ${lv.speed===sp?'active':''}" style="font-size:12px;padding:4px 10px;" onclick="setLiveSpeed(${sp})">${sp}×</button>`).join('')}
+          </div>
+          <button class="btn" onclick="simQuarter()">Sim Quarter</button>
+          <button class="btn" onclick="simToClutch()">Sim to Clutch (Q4 2:00)</button>
+          <button class="btn" onclick="jumpInLive()">Jump In</button>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button class="btn ${lv.overlay==='tactical'?'btn-primary':''}" onclick="toggleLiveOverlay()">
+            ${lv.overlay === 'broadcast' ? '📺 Clean Broadcast' : '🎯 Tactical Overlays ON'}
+          </button>
+          <button class="btn" onclick="toggleLiveDrawer()">${lv.drawerOpen ? 'Hide Coach Drawer' : 'Coach Drawer →'}</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* ==========================================================================
+   9. STUB PREVIEW TABS: FRONT OFFICE & LEAGUE (Milestone 4 Shell Fit)
+   ========================================================================== */
+function renderFrontOfficeStub() {
+  return `
+    <div class="stub-grid">
+      <div class="card">
+        <div class="card-header"><span class="card-title">Finances & Salary Cap</span><span class="pill">M4 Preview</span></div>
+        <div style="padding:14px;display:flex;flex-direction:column;justify-content:space-between;flex:1;">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;">
+            <div><div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;">Active Payroll</div><div style="font-family:var(--font-display);font-size:32px;font-weight:900;">$136.4M</div></div>
+            <div style="text-align:right;"><div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;">Franchise Cash</div><div style="font-family:var(--font-display);font-size:26px;font-weight:900;color:var(--positive);">$42.5M</div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-muted);margin-bottom:4px;"><span>Floor $115M</span><span>Cap $140M</span><span>Hard Ceiling $175M</span></div>
+            <div class="attr-bar-bg" style="height:10px;"><div class="attr-bar-fill" style="width:78%;background:linear-gradient(90deg,var(--positive),var(--accent));"></div></div>
+          </div>
+          <div style="font-size:11px;color:var(--text-muted);">Cap Space: <strong>$3.6M</strong> · Luxury Tax Status: <strong style="color:var(--positive);">Below Tax</strong></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">Franchise Investments</span><span class="pill">M4 Preview</span></div>
+        <div style="padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1;">
+          ${[['Arena & Commercial','Lv. 3','$4.2M/yr'],['Training Facility','Lv. 4','$5.5M/yr'],['Medical Center','Lv. 2','$2.8M/yr'],['Scouting Network','Lv. 3','$3.6M/yr']].map(([n,lv,cost]) => `
+            <div style="background:var(--surface-muted);padding:9px;border-radius:5px;display:flex;flex-direction:column;justify-content:space-between;">
+              <div style="font-weight:800;font-size:12px;">${n}</div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
+                <span class="pill" style="background:var(--accent);color:var(--text-invert);">${lv}</span>
+                <span style="font-size:10px;color:var(--text-muted);">${cost}</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">Trade Machine & Block</span><span class="pill">M4 Preview</span></div>
+        <div style="padding:14px;display:flex;flex-direction:column;justify-content:space-between;flex:1;">
+          <div style="font-size:12px;color:var(--text-muted);">2-Franchise Trades · 125% + $2M Cap Matching · 1-Line AI GM Rejection Verdicts</div>
+          <div style="background:var(--surface-muted);padding:10px;border-radius:5px;font-size:11px;">
+            <strong>Trade Deadline:</strong> Feb 12, 2027 (90 days)<br/>
+            <strong>On Trade Block:</strong> D. Coleman (C, 74) · 2028 2nd Rd Pick
+          </div>
+          <button class="btn" onclick="showToast('Trade Machine unlocks in Milestone 4')">Open Trade Desk →</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">Free Agent Pool</span><span class="pill">M4 Preview</span></div>
+        <div style="padding:14px;display:flex;flex-direction:column;justify-content:space-between;flex:1;">
+          <div style="font-size:12px;color:var(--text-muted);">Top Available Veterans & Staged Offseason Bidding</div>
+          <div style="display:flex;flex-direction:column;gap:6px;font-size:11px;">
+            <div style="display:flex;justify-content:space-between;padding:5px 8px;background:var(--surface-muted);border-radius:4px;"><span><strong>R. Grant</strong> (PG · 74)</span><span>Asking $4.2M</span></div>
+            <div style="display:flex;justify-content:space-between;padding:5px 8px;background:var(--surface-muted);border-radius:4px;"><span><strong>K. Monroe</strong> (C · 73)</span><span>Asking $3.1M</span></div>
+          </div>
+          <button class="btn" onclick="showToast('Free Agency Desk unlocks in Milestone 4')">Browse Pool →</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">Draft Room & Scouting</span><span class="pill">M4 Preview</span></div>
+        <div style="padding:14px;display:flex;flex-direction:column;justify-content:space-between;flex:1;">
+          <div style="font-size:12px;color:var(--text-muted);">Pre-Draft Workouts · Fog-of-War Potential Strips · Draft Lottery</div>
+          <div style="background:var(--surface-muted);padding:10px;border-radius:5px;font-size:11px;">
+            <strong>2027 Draft Picks Owned:</strong> Own 1st (Proj #27), Own 2nd<br/>
+            <strong>Pre-Draft Workouts:</strong> 8 slots available in Offseason
+          </div>
+          <button class="btn" onclick="showToast('Draft Room unlocks in Milestone 4')">View Draft Class →</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">Snapshots & League Packs</span><span class="pill">M2 / M5</span></div>
+        <div style="padding:14px;display:flex;flex-direction:column;justify-content:space-between;flex:1;">
+          <div style="font-size:12px;color:var(--text-muted);">Per-League SQLite Auto-Save + Point-in-Time Branching Snapshots</div>
+          <div style="background:var(--surface-muted);padding:10px;border-radius:5px;font-size:11px;">
+            <strong>Last Auto-Save:</strong> Nov 14, 2026 (0.4s ago)<br/>
+            <strong>Active Pack:</strong> Canonical 30-Franchise v1
+          </div>
+          <button class="btn btn-primary" onclick="showToast('Snapshot saved: Nov 14, 2026')">Create Snapshot</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderLeagueStub() {
+  const user = getUserTeam();
+  return `
+    <div style="display:grid;grid-template-columns:1fr 1fr 0.9fr;gap:12px;height:100%;min-height:0;">
+      <div class="card">
+        <div class="card-header"><span class="card-title">Eastern Conference</span><span class="pill">Top 6 Playoff Cut</span></div>
+        <div style="padding:6px 8px;flex:1;">
+          <table class="compact-table">
+            <thead><tr><th>#</th><th>Franchise</th><th>W-L</th><th>Form</th></tr></thead>
+            <tbody>
+              ${[FRANCHISES.BOS, user, FRANCHISES.NYK, FRANCHISES.MIL, FRANCHISES.MIA, FRANCHISES.CLE].map((t, i) => `
+                <tr class="${t.abbr===user.abbr?'is-user':''}">
+                  <td><strong>${i+1}</strong></td>
+                  <td><div class="team-cell">${svgCrest(t, 22)} ${t.city} ${t.name}</div></td>
+                  <td style="font-family:var(--font-mono);font-weight:700;">${t.rec}</td>
+                  <td><span class="form-dots">${t.form.slice(-3).map(f=>`<span class="form-dot ${f}">${f}</span>`).join('')}</span></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">Western Conference</span><span class="pill">Top 6 Playoff Cut</span></div>
+        <div style="padding:6px 8px;flex:1;">
+          <table class="compact-table">
+            <thead><tr><th>#</th><th>Franchise</th><th>W-L</th><th>Form</th></tr></thead>
+            <tbody>
+              ${[FRANCHISES.DEN, FRANCHISES.OKC, FRANCHISES.DAL, FRANCHISES.MIN, FRANCHISES.LAL, FRANCHISES.PHX].map((t, i) => `
+                <tr>
+                  <td><strong>${i+1}</strong></td>
+                  <td><div class="team-cell">${svgCrest(t, 22)} ${t.city} ${t.name}</div></td>
+                  <td style="font-family:var(--font-mono);font-weight:700;">${t.rec}</td>
+                  <td><span class="form-dots">${t.form.slice(-3).map(f=>`<span class="form-dot ${f}">${f}</span>`).join('')}</span></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-rows:1fr 1fr;gap:12px;min-height:0;">
+        <div class="card">
+          <div class="card-header"><span class="card-title">MVP & Awards Race</span><span class="pill">M4 Preview</span></div>
+          <div style="padding:10px 12px;display:flex;flex-direction:column;gap:8px;font-size:12px;">
+            <div style="display:flex;justify-content:space-between;"><span>1. <strong>M. Vance</strong> (${user.abbr})</span><span style="color:var(--accent);font-weight:800;">23.4 / 9.6</span></div>
+            <div style="display:flex;justify-content:space-between;"><span>2. <strong>N. Kovac</strong> (DEN)</span><span style="color:var(--text-muted);font-weight:700;">26.1 / 11.8</span></div>
+            <div style="display:flex;justify-content:space-between;"><span>3. <strong>S. Gilchrist</strong> (OKC)</span><span style="color:var(--text-muted);font-weight:700;">29.8 / 6.2</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Playoffs & League History</span><span class="pill">M4 Preview</span></div>
+          <div style="padding:12px;display:flex;flex-direction:column;justify-content:space-between;flex:1;font-size:12px;color:var(--text-muted);">
+            <div>Play-In Tournament (Seeds 7–10) & 16-Team Best-of-7 Bracket activate after Match #82.</div>
+            <button class="btn" onclick="showToast('League History & Archive unlocks in Milestone 4')">View Past Champions →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* ==========================================================================
+   10. ANIMATED 2D HARDWOOD COURT ENGINE (Jersey Circles vs. 2D Hoopers)
+   ========================================================================== */
+const courtSim = {
+  rafId: null,
+  t: 0,
+  lastTs: 0,
+  possTimer: 0,
+  possession: 'home', // home attacks right (x=0.92), away attacks left (x=0.08)
+  phase: 'setup',     // setup | drive | pass | shot | reset
+  ballHolderIdx: 0,   // 0..4 home, 5..9 away
+  ballX: 0.5,
+  ballY: 0.5,
+  ballZ: 0,
+  shotStart: null,
+  shotEnd: null,
+  shotProg: 0,
+  swishFlash: 0,
+  clockAccum: 0,
+  actors: [
+    // Home 5 (0..4)
+    { num: 4,  pos: 'PG', x: 0.58, y: 0.50, tx: 0.62, ty: 0.50, stam: 0.88, heat: 1,  skin: '#8d5524', hair: '#1a1412' },
+    { num: 11, pos: 'SG', x: 0.78, y: 0.14, tx: 0.86, ty: 0.10, stam: 0.82, heat: 1,  skin: '#c68642', hair: '#231812' },
+    { num: 23, pos: 'SF', x: 0.74, y: 0.84, tx: 0.84, ty: 0.88, stam: 0.85, heat: 0,  skin: '#5c3820', hair: '#121010' },
+    { num: 7,  pos: 'PF', x: 0.70, y: 0.28, tx: 0.74, ty: 0.26, stam: 0.68, heat: -1, skin: '#f1c27d', hair: '#4a3520' },
+    { num: 33, pos: 'C',  x: 0.82, y: 0.56, tx: 0.85, ty: 0.44, stam: 0.79, heat: 0,  skin: '#4a2b18', hair: '#111111' },
+    // Away 5 (5..9)
+    { num: 9,  pos: 'PG', x: 0.66, y: 0.50, tx: 0.68, ty: 0.50, stam: 0.86, heat: 0,  skin: '#c68642', hair: '#1a1412' },
+    { num: 7,  pos: 'SG', x: 0.80, y: 0.22, tx: 0.84, ty: 0.18, stam: 0.80, heat: 1,  skin: '#6b3e26', hair: '#111111' },
+    { num: 0,  pos: 'SF', x: 0.77, y: 0.76, tx: 0.82, ty: 0.80, stam: 0.84, heat: 1,  skin: '#8d5524', hair: '#181412' },
+    { num: 42, pos: 'PF', x: 0.76, y: 0.36, tx: 0.79, ty: 0.32, stam: 0.71, heat: 0,  skin: '#c68642', hair: '#1a1412' },
+    { num: 8,  pos: 'C',  x: 0.86, y: 0.52, tx: 0.87, ty: 0.48, stam: 0.74, heat: -1, skin: '#ffdbac', hair: '#6b4f30' },
+  ]
+};
+
+function assignBasketballTargets() {
+  const isHome = courtSim.possession === 'home';
+  const dir = isHome ? 1 : -1;
+  const offBase = isHome ? 0 : 5;
+  const defBase = isHome ? 5 : 0;
+
+  // 5-out / Horns / PnR style targets
+  const slots = [
+    { x: isHome ? 0.62 : 0.38, y: 0.50 + Math.sin(courtSim.t * 1.1) * 0.12 },
+    { x: isHome ? 0.88 : 0.12, y: 0.11 },
+    { x: isHome ? 0.88 : 0.12, y: 0.89 },
+    { x: isHome ? 0.73 : 0.27, y: 0.24 + Math.cos(courtSim.t * 0.9) * 0.08 },
+    { x: isHome ? 0.83 : 0.17, y: 0.55 - Math.sin(courtSim.t * 1.3) * 0.14 },
+  ];
+
+  if (courtSim.phase === 'drive') {
+    slots[0].x = isHome ? 0.80 : 0.20;
+    slots[0].y = 0.44;
+    slots[4].x = isHome ? 0.87 : 0.13;
+    slots[4].y = 0.58;
+  }
+
+  for (let i = 0; i < 5; i++) {
+    const o = courtSim.actors[offBase + i];
+    const d = courtSim.actors[defBase + i];
+    o.tx = slots[i].x;
+    o.ty = slots[i].y;
+    // Defender plays between offensive player and basket
+    const basketX = isHome ? 0.93 : 0.07;
+    d.tx = o.tx + (basketX - o.tx) * 0.26;
+    d.ty = o.ty + (0.50 - o.ty) * 0.18;
+  }
+}
+
+function stepLiveCourt(dt) {
+  if (!state.live.playing) return;
+  const spd = state.live.speed;
+  const stepDt = dt * spd;
+  courtSim.t += stepDt;
+  courtSim.possTimer += stepDt;
+  courtSim.clockAccum += stepDt;
+
+  if (courtSim.swishFlash > 0) courtSim.swishFlash = Math.max(0, courtSim.swishFlash - dt * 2.5);
+
+  // Decrement game clock & shot clock
+  if (courtSim.clockAccum >= 1) {
+    const dec = Math.floor(courtSim.clockAccum);
+    courtSim.clockAccum -= dec;
+    state.live.clockSec = Math.max(0, state.live.clockSec - dec);
+    state.live.shotClock = Math.max(1, state.live.shotClock - dec);
+    const timeEl = document.getElementById('sb-time');
+    const shotEl = document.getElementById('sb-shot');
+    if (timeEl) {
+      const m = Math.floor(state.live.clockSec / 60);
+      const s = String(state.live.clockSec % 60).padStart(2, '0');
+      timeEl.textContent = `${m}:${s}`;
+    }
+    if (shotEl) shotEl.textContent = state.live.shotClock;
+  }
+
+  assignBasketballTargets();
+
+  // Move actors smoothly toward targets
+  const moveRate = Math.min(1, stepDt * 2.6);
+  for (const a of courtSim.actors) {
+    a.x += (a.tx - a.x) * moveRate;
+    a.y += (a.ty - a.y) * moveRate;
+  }
+
+  const offBase = courtSim.possession === 'home' ? 0 : 5;
+  const holder = courtSim.actors[courtSim.ballHolderIdx];
+
+  if (courtSim.phase === 'setup' && courtSim.possTimer > 2.2) {
+    courtSim.phase = 'drive';
+    courtSim.ballHolderIdx = offBase; // PG drives
+  } else if (courtSim.phase === 'drive' && courtSim.possTimer > 4.2) {
+    // Kick out or shoot
+    const shooterOffset = [1, 2, 3, 4][Math.floor(Math.random() * 4)];
+    courtSim.ballHolderIdx = offBase + shooterOffset;
+    courtSim.phase = 'shot';
+    const shooter = courtSim.actors[courtSim.ballHolderIdx];
+    courtSim.shotStart = { x: shooter.x, y: shooter.y };
+    courtSim.shotEnd = { x: courtSim.possession === 'home' ? 0.935 : 0.065, y: 0.50 };
+    courtSim.shotProg = 0;
+  } else if (courtSim.phase === 'shot') {
+    courtSim.shotProg += stepDt * 1.4;
+    const p = Math.min(1, courtSim.shotProg);
+    courtSim.ballX = courtSim.shotStart.x + (courtSim.shotEnd.x - courtSim.shotStart.x) * p;
+    courtSim.ballY = courtSim.shotStart.y + (courtSim.shotEnd.y - courtSim.shotStart.y) * p;
+    courtSim.ballZ = Math.sin(p * Math.PI) * 34;
+    if (p >= 1) {
+      const made = Math.random() < 0.54;
+      const isThree = Math.abs(courtSim.shotStart.x - courtSim.shotEnd.x) > 0.20 || courtSim.shotStart.y < 0.16 || courtSim.shotStart.y > 0.84;
+      const pts = isThree ? 3 : 2;
+      const teamName = courtSim.possession === 'home' ? getUserTeam().abbr : 'BOS';
+      const shooter = courtSim.actors[courtSim.ballHolderIdx];
+      if (made) {
+        if (courtSim.possession === 'home') state.live.homeScore += pts;
+        else state.live.awayScore += pts;
+        courtSim.swishFlash = 1.0;
+        state.live.atoActive = false;
+        const msg = `${teamName} #${shooter.num} ${isThree ? 'drains a 3PT!' : 'finishes in the paint!'} (${state.live.homeScore}-${state.live.awayScore})`;
+        state.live.pbpText = msg;
+        state.live.pbpLog.unshift(`Q${state.live.quarter} — ${msg}`);
+      } else {
+        const msg = `${teamName} #${shooter.num} misses ${isThree ? '3PT' : 'jumper'} — defensive rebound!`;
+        state.live.pbpText = msg;
+      }
+      const hs = document.getElementById('sb-home-score');
+      const as = document.getElementById('sb-away-score');
+      const pbp = document.getElementById('pbp-toast');
+      if (hs) hs.textContent = state.live.homeScore;
+      if (as) as.textContent = state.live.awayScore;
+      if (pbp) pbp.textContent = '🏀 ' + state.live.pbpText;
+
+      // Flip possession
+      courtSim.possession = courtSim.possession === 'home' ? 'away' : 'home';
+      courtSim.ballHolderIdx = courtSim.possession === 'home' ? 0 : 5;
+      courtSim.phase = 'setup';
+      courtSim.possTimer = 0;
+      courtSim.ballZ = 0;
+      state.live.shotClock = 24;
+    }
+  } else {
+    courtSim.ballX = holder.x + (courtSim.possession === 'home' ? 0.015 : -0.015);
+    courtSim.ballY = holder.y + 0.012;
+    courtSim.ballZ = Math.abs(Math.sin(courtSim.t * 9)) * 6;
+  }
+}
+
+function drawLiveCourt() {
+  const canvas = document.getElementById('live-court-canvas');
+  if (!canvas) return;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(300, Math.floor(rect.width));
+  const h = Math.max(200, Math.floor(rect.height));
+  if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.save();
+  ctx.scale(dpr, dpr);
+
+  const user = getUserTeam();
+  const opp = FRANCHISES.BOS;
+  const padX = 28, padY = 22;
+  const cw = w - padX * 2;
+  const ch = h - padY * 2;
+
+  // Outer arena apron
+  ctx.fillStyle = state.mood === 'warm-arcade' ? '#2c2219' : '#101521';
+  ctx.fillRect(0, 0, w, h);
+
+  // Maple hardwood floor with subtle planks
+  const grad = ctx.createLinearGradient(padX, padY, padX, padY + ch);
+  grad.addColorStop(0, '#d8a66a');
+  grad.addColorStop(0.5, '#e2b57a');
+  grad.addColorStop(1, '#cf9b5e');
+  ctx.fillStyle = grad;
+  ctx.fillRect(padX, padY, cw, ch);
+
+  ctx.strokeStyle = 'rgba(130, 78, 28, 0.14)';
+  ctx.lineWidth = 1;
+  for (let y = padY + 14; y < padY + ch; y += 14) {
+    ctx.beginPath(); ctx.moveTo(padX, y); ctx.lineTo(padX + cw, y); ctx.stroke();
+  }
+
+  // Painted lanes (Team-colored!)
+  const laneW = cw * 0.185;
+  const laneH = ch * 0.34;
+  const laneY = padY + (ch - laneH) / 2;
+  ctx.fillStyle = user.primary + 'cc';
+  ctx.fillRect(padX, laneY, laneW, laneH);
+  ctx.fillRect(padX + cw - laneW, laneY, laneW, laneH);
+
+  // TACTICAL OVERLAY: 5-Zone Shot Heat on offensive half
+  if (state.live.overlay === 'tactical') {
+    const isHome = courtSim.possession === 'home';
+    const hx = isHome ? padX + cw * 0.5 : padX;
+    // Above-break 3 zone glow
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.16)';
+    ctx.fillRect(hx, padY, cw * 0.5, ch);
+    // Corner 3 hot zones
+    ctx.fillStyle = 'rgba(249, 115, 22, 0.28)';
+    const cx3 = isHome ? padX + cw - cw * 0.14 : padX;
+    ctx.fillRect(cx3, padY, cw * 0.14, ch * 0.14);
+    ctx.fillRect(cx3, padY + ch - ch * 0.14, cw * 0.14, ch * 0.14);
+    // Restricted Area hot circle
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.35)';
+    ctx.beginPath();
+    ctx.arc(isHome ? padX + cw - cw * 0.065 : padX + cw * 0.065, padY + ch / 2, ch * 0.11, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Court lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(padX, padY, cw, ch);
+  // Half-court line & center circle
+  ctx.beginPath(); ctx.moveTo(padX + cw/2, padY); ctx.lineTo(padX + cw/2, padY + ch); ctx.stroke();
+  ctx.beginPath(); ctx.arc(padX + cw/2, padY + ch/2, ch * 0.13, 0, Math.PI * 2); ctx.fillStyle = user.primary + '33'; ctx.fill(); ctx.stroke();
+  // Center court monogram
+  ctx.fillStyle = user.primary;
+  ctx.font = '900 22px "Barlow Condensed", Impact, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(user.abbr, padX + cw/2, padY + ch/2);
+
+  // Lanes & FT circles
+  ctx.strokeRect(padX, laneY, laneW, laneH);
+  ctx.strokeRect(padX + cw - laneW, laneY, laneW, laneH);
+  ctx.beginPath(); ctx.arc(padX + laneW, padY + ch/2, laneH/2, -Math.PI/2, Math.PI/2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(padX + cw - laneW, padY + ch/2, laneH/2, Math.PI/2, -Math.PI/2); ctx.stroke();
+
+  // 3-Point Arcs
+  const arcR = ch * 0.42;
+  ctx.beginPath();
+  ctx.moveTo(padX, padY + ch * 0.08);
+  ctx.lineTo(padX + cw * 0.10, padY + ch * 0.08);
+  ctx.arc(padX + cw * 0.065, padY + ch / 2, arcR, -1.25, 1.25);
+  ctx.lineTo(padX, padY + ch * 0.92);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(padX + cw, padY + ch * 0.08);
+  ctx.lineTo(padX + cw - cw * 0.10, padY + ch * 0.08);
+  ctx.arc(padX + cw - cw * 0.065, padY + ch / 2, arcR, Math.PI - 1.25, Math.PI + 1.25);
+  ctx.lineTo(padX + cw, padY + ch * 0.92);
+  ctx.stroke();
+
+  // Rims
+  [padX + cw * 0.065, padX + cw - cw * 0.065].forEach(rx => {
+    ctx.beginPath(); ctx.arc(rx, padY + ch/2, 6, 0, Math.PI * 2);
+    ctx.strokeStyle = '#ea580c'; ctx.lineWidth = 3; ctx.stroke();
+  });
+
+  // Swish flash ring
+  if (courtSim.swishFlash > 0 && courtSim.shotEnd) {
+    const sx = padX + courtSim.shotEnd.x * cw;
+    const sy = padY + courtSim.shotEnd.y * ch;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 12 + (1 - courtSim.swishFlash) * 26, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(52, 211, 153, ${courtSim.swishFlash})`;
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+  }
+
+  // TACTICAL OVERLAY: Dashed matchup lines
+  if (state.live.overlay === 'tactical') {
+    ctx.save();
+    ctx.setLineDash([5, 5]);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 5; i++) {
+      const a1 = courtSim.actors[i];
+      const a2 = courtSim.actors[i + 5];
+      ctx.beginPath();
+      ctx.moveTo(padX + a1.x * cw, padY + a1.y * ch);
+      ctx.lineTo(padX + a2.x * cw, padY + a2.y * ch);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Draw 10 Actors (Expressive Jersey Circles vs. Tiny 2D Animated Hoopers)
+  courtSim.actors.forEach((a, idx) => {
+    const isHome = idx < 5;
+    const px = padX + a.x * cw;
+    const py = padY + a.y * ch;
+    const fillCol = isHome ? user.primary : opp.primary;
+    const trimCol = isHome ? user.secondary : opp.secondary;
+    const isBallHandler = idx === courtSim.ballHolderIdx && courtSim.phase !== 'shot';
+
+    // Tactical Hot/Cold Glow
+    if (state.live.overlay === 'tactical' && a.heat !== 0) {
+      ctx.beginPath();
+      ctx.arc(px, py, 24 + Math.sin(courtSim.t * 5) * 2, 0, Math.PI * 2);
+      ctx.fillStyle = a.heat > 0 ? 'rgba(249, 115, 22, 0.34)' : 'rgba(56, 189, 248, 0.32)';
+      ctx.fill();
+    }
+
+    // Ball-handler ring
+    if (isBallHandler) {
+      ctx.beginPath();
+      ctx.arc(px, py, 21, 0, Math.PI * 2);
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
+    if (state.actor === 'circles') {
+      // EXPRESSIVE JERSEY CIRCLES
+      ctx.beginPath();
+      ctx.arc(px, py + 2, 15, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(px, py, 15, 0, Math.PI * 2);
+      ctx.fillStyle = fillCol;
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = trimCol;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 13px "Barlow Condensed", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(a.num), px, py + 0.5);
+    } else {
+      // TINY 2D ANIMATED HOOPERS
+      const bob = Math.sin(courtSim.t * 10 + idx) * 2.2;
+      const stride = Math.sin(courtSim.t * 11 + idx) * 4;
+      // Ground shadow
+      ctx.beginPath();
+      ctx.ellipse(px, py + 13, 11, 5, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.fill();
+      // Animated legs
+      ctx.strokeStyle = '#18181b';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(px - 3, py + 4); ctx.lineTo(px - 4 - stride * 0.5, py + 12); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(px + 3, py + 4); ctx.lineTo(px + 4 + stride * 0.5, py + 12); ctx.stroke();
+      // Jersey Torso
+      ctx.fillStyle = fillCol;
+      ctx.strokeStyle = trimCol;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(px - 8, py - 9 + bob, 16, 15, 4);
+      ctx.fill();
+      ctx.stroke();
+      // Arms
+      ctx.strokeStyle = a.skin;
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(px - 8, py - 5 + bob); ctx.lineTo(px - 12, py + 2 + bob - stride * 0.4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(px + 8, py - 5 + bob); ctx.lineTo(px + 12, py + 2 + bob + stride * 0.4); ctx.stroke();
+      // Head
+      ctx.beginPath();
+      ctx.arc(px, py - 15 + bob, 6.2, 0, Math.PI * 2);
+      ctx.fillStyle = a.skin;
+      ctx.fill();
+      // Hair cap
+      ctx.beginPath();
+      ctx.arc(px, py - 16.5 + bob, 6.2, Math.PI, Math.PI * 2);
+      ctx.fillStyle = a.hair;
+      ctx.fill();
+      // Jersey number
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 10px "Barlow Condensed", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(a.num), px, py - 1 + bob);
+    }
+
+    // Tactical Stamina Ring
+    if (state.live.overlay === 'tactical') {
+      ctx.beginPath();
+      ctx.arc(px, py, 19, -Math.PI/2, -Math.PI/2 + Math.PI * 2 * a.stam);
+      ctx.strokeStyle = a.stam > 0.78 ? '#34d399' : '#fbbf24';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+  });
+
+  // Draw Basketball (with shadow & height arc)
+  const bx = padX + courtSim.ballX * cw;
+  const by = padY + courtSim.ballY * ch;
+  ctx.beginPath();
+  ctx.ellipse(bx, by + 6, 5.5, 2.8, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(0,0,0,0.32)';
+  ctx.fill();
+
+  const ballR = 6.5 + courtSim.ballZ * 0.08;
+  ctx.beginPath();
+  ctx.arc(bx, by - courtSim.ballZ, ballR, 0, Math.PI * 2);
+  ctx.fillStyle = '#f97316';
+  ctx.fill();
+  ctx.strokeStyle = '#1c1917';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/* ==========================================================================
+   10B. LIVE ANIMATED TACTICS CHALKBOARD PREVIEW (Reacts to Schemes & Dials)
+   ========================================================================== */
+let tacticsAnimT = 0;
+function drawTacticsBoard(dt) {
+  const canvas = document.getElementById('tactics-board-canvas');
+  if (!canvas) return;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(220, Math.floor(rect.width));
+  const h = Math.max(150, Math.floor(rect.height));
+  if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+  }
+  const paceSpeed = state.paceDial === 'FAST' ? 1.85 : state.paceDial === 'SLOW' ? 0.6 : 1.1;
+  tacticsAnimT += dt * paceSpeed;
+  const cyc = (tacticsAnimT % 4) / 4; // 0..1 loop
+
+  const ctx = canvas.getContext('2d');
+  ctx.save();
+  ctx.scale(dpr, dpr);
+
+  // Chalkboard navy slate background
+  ctx.fillStyle = '#0d1526';
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle tactical grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < w; x += 24) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+  for (let y = 0; y < h; y += 24) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+  // Half-court chalk lines
+  const pad = 12;
+  const cw = w - pad * 2;
+  const ch = h - pad * 2;
+  ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+  ctx.lineWidth = 1.6;
+  ctx.strokeRect(pad, pad, cw, ch);
+  // Paint
+  const lw = cw * 0.30, lh = ch * 0.46;
+  ctx.fillStyle = 'rgba(56,189,248,0.08)';
+  ctx.fillRect(pad + (cw - lw)/2, pad, lw, lh);
+  ctx.strokeRect(pad + (cw - lw)/2, pad, lw, lh);
+  // 3PT Arc
+  ctx.beginPath();
+  ctx.moveTo(pad + cw * 0.08, pad);
+  ctx.lineTo(pad + cw * 0.08, pad + ch * 0.34);
+  ctx.arc(pad + cw * 0.5, pad + ch * 0.16, cw * 0.42, Math.PI * 0.12, Math.PI * 0.88);
+  ctx.lineTo(pad + cw * 0.92, pad);
+  ctx.stroke();
+  // Rim
+  ctx.beginPath();
+  ctx.arc(pad + cw * 0.5, pad + ch * 0.10, 5.5, 0, Math.PI * 2);
+  ctx.strokeStyle = '#f97316';
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+
+  const sx = nx => pad + nx * cw;
+  const sy = ny => pad + ny * ch;
+
+  // Offense 5-man choreography by Offensive Scheme
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const wave = Math.sin(cyc * Math.PI);
+  let off = [];
+  let arrows = [];
+  let screenBar = null;
+
+  if (state.offScheme === 'pace_and_space') {
+    off = [
+      { x: lerp(0.50, 0.50, cyc), y: lerp(0.84, 0.34, wave), ball: cyc < 0.65 },
+      { x: 0.08, y: 0.24, ball: cyc >= 0.65 },
+      { x: 0.92, y: 0.24 },
+      { x: 0.20, y: 0.66 },
+      { x: 0.80, y: 0.66 },
+    ];
+    arrows = [
+      { from: [0.50, 0.84], to: [0.50, 0.34], dashed: false },
+      { from: [0.50, 0.34], to: [0.10, 0.24], dashed: true },
+    ];
+  } else if (state.offScheme === 'pick_and_roll') {
+    off = [
+      { x: lerp(0.58, 0.36, wave), y: lerp(0.80, 0.42, wave), ball: cyc < 0.72 },
+      { x: 0.09, y: 0.22 },
+      { x: 0.91, y: 0.22 },
+      { x: 0.82, y: 0.64 },
+      { x: lerp(0.45, 0.50, Math.max(0, (cyc - 0.3) * 1.4)), y: lerp(0.64, 0.18, Math.max(0, (cyc - 0.3) * 1.4)), ball: cyc >= 0.72 },
+    ];
+    screenBar = { x: 0.45, y: 0.64 };
+    arrows = [
+      { from: [0.58, 0.80], to: [0.36, 0.42], dashed: false },
+      { from: [0.45, 0.64], to: [0.50, 0.18], dashed: false },
+    ];
+  } else if (state.offScheme === 'motion') {
+    off = [
+      { x: 0.50, y: 0.82, ball: cyc < 0.5 },
+      { x: lerp(0.14, 0.86, wave), y: lerp(0.28, 0.56, wave), ball: cyc >= 0.5 },
+      { x: lerp(0.86, 0.14, wave), y: lerp(0.56, 0.28, wave) },
+      { x: 0.26, y: 0.42 },
+      { x: 0.74, y: 0.42 },
+    ];
+    arrows = [
+      { from: [0.14, 0.28], to: [0.84, 0.55], dashed: false },
+      { from: [0.50, 0.82], to: [0.82, 0.54], dashed: true },
+    ];
+  } else if (state.offScheme === 'paint_post') {
+    off = [
+      { x: 0.24, y: 0.68, ball: cyc < 0.4 },
+      { x: 0.88, y: 0.26 },
+      { x: lerp(0.76, 0.56, wave), y: lerp(0.72, 0.24, wave) },
+      { x: 0.36, y: 0.28, ball: cyc >= 0.4 },
+      { x: 0.62, y: 0.20 },
+    ];
+    arrows = [
+      { from: [0.24, 0.68], to: [0.36, 0.28], dashed: true },
+      { from: [0.76, 0.72], to: [0.56, 0.24], dashed: false },
+    ];
+  } else if (state.offScheme === 'iso_star') {
+    off = [
+      { x: 0.50 + Math.sin(cyc * Math.PI * 3) * 0.08, y: lerp(0.78, 0.26, wave), ball: true },
+      { x: 0.08, y: 0.18 },
+      { x: 0.92, y: 0.18 },
+      { x: 0.14, y: 0.62 },
+      { x: 0.86, y: 0.62 },
+    ];
+    arrows = [{ from: [0.50, 0.78], to: [0.50, 0.24], dashed: false }];
+  } else {
+    // Balanced Horns
+    off = [
+      { x: 0.50, y: lerp(0.84, 0.64, wave), ball: cyc < 0.6 },
+      { x: 0.10, y: 0.24 },
+      { x: 0.90, y: 0.24 },
+      { x: 0.34, y: 0.52, ball: cyc >= 0.6 },
+      { x: 0.66, y: 0.52 },
+    ];
+    arrows = [
+      { from: [0.50, 0.84], to: [0.34, 0.52], dashed: true },
+      { from: [0.66, 0.52], to: [0.54, 0.22], dashed: false },
+    ];
+  }
+
+  // Offensive Glass Dial shifts weakside crashers toward rim late in cycle
+  if (state.glassDial === 'CRASH_GLASS' && cyc > 0.55) {
+    off[3].y = lerp(off[3].y, 0.22, (cyc - 0.55) * 2);
+    off[4].y = lerp(off[4].y, 0.22, (cyc - 0.55) * 2);
+  } else if (state.glassDial === 'GET_BACK' && cyc > 0.55) {
+    off[1].y = lerp(off[1].y, 0.84, (cyc - 0.55) * 1.5);
+  }
+
+  // Draw chalk action arrows
+  arrows.forEach(ar => {
+    ctx.save();
+    ctx.strokeStyle = ar.dashed ? 'rgba(251, 146, 60, 0.78)' : 'rgba(215, 255, 56, 0.72)';
+    ctx.lineWidth = 1.8;
+    if (ar.dashed) ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(sx(ar.from[0]), sy(ar.from[1]));
+    ctx.lineTo(sx(ar.to[0]), sy(ar.to[1]));
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  // Draw screen T-bar
+  if (screenBar) {
+    ctx.strokeStyle = '#fb923c';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(sx(screenBar.x) - 8, sy(screenBar.y) + 6);
+    ctx.lineTo(sx(screenBar.x) + 8, sy(screenBar.y) + 6);
+    ctx.stroke();
+  }
+
+  // Defense X positions based on Defensive Scheme & Pressure Dial
+  const gap = state.pressDial === 'AGGRESSIVE' ? 0.14 : state.pressDial === 'CONSERVATIVE' ? 0.34 : 0.24;
+  let def = [];
+  if (state.defScheme === 'zone_2_3') {
+    def = [
+      { x: 0.36, y: 0.56 }, { x: 0.64, y: 0.56 },
+      { x: 0.22, y: 0.28 }, { x: 0.50, y: 0.22 }, { x: 0.78, y: 0.28 },
+    ];
+    // Zone shell lines
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(sx(0.22), sy(0.28)); ctx.lineTo(sx(0.78), sy(0.28));
+    ctx.moveTo(sx(0.36), sy(0.56)); ctx.lineTo(sx(0.64), sy(0.56));
+    ctx.stroke();
+    ctx.setLineDash([]);
+  } else {
+    def = off.map((o, i) => {
+      let dx = o.x + (0.50 - o.x) * gap;
+      let dy = o.y + (0.12 - o.y) * gap;
+      if (state.defScheme === 'drop_coverage' && i === 4) { dx = 0.50; dy = 0.22; }
+      if (state.defScheme === 'pack_the_paint') { dx = o.x + (0.50 - o.x) * 0.48; dy = o.y + (0.20 - o.y) * 0.48; }
+      if ((state.defScheme === 'blitz_trap' || state.doubleTeam === 'ALWAYS') && i === 4) {
+        const bh = off.find(p => p.ball) || off[0];
+        dx = bh.x + 0.06; dy = bh.y - 0.06;
+      }
+      return { x: dx, y: dy };
+    });
+  }
+
+  // Draw Defense X's
+  def.forEach(d => {
+    const x = sx(d.x), y = sy(d.y);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - 5.5, y - 5.5); ctx.lineTo(x + 5.5, y + 5.5);
+    ctx.moveTo(x + 5.5, y - 5.5); ctx.lineTo(x - 5.5, y + 5.5);
+    ctx.stroke();
+  });
+
+  // Draw Offense O's
+  off.forEach((o, idx) => {
+    const x = sx(o.x), y = sy(o.y);
+    ctx.beginPath();
+    ctx.arc(x, y, 7.5, 0, Math.PI * 2);
+    ctx.fillStyle = o.ball ? 'rgba(215, 255, 56, 0.26)' : '#0d1526';
+    ctx.fill();
+    ctx.strokeStyle = '#d7ff38';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 9px "Inter", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(idx + 1), x, y + 0.5);
+    if (o.ball) {
+      ctx.beginPath();
+      ctx.arc(x + 8, y - 7, 3.8, 0, Math.PI * 2);
+      ctx.fillStyle = '#f97316';
+      ctx.fill();
+    }
+  });
+
+  ctx.restore();
+}
+
+function liveLoop(ts) {
+  if (!courtSim.lastTs) courtSim.lastTs = ts;
+  const dt = Math.min(0.05, (ts - courtSim.lastTs) / 1000);
+  courtSim.lastTs = ts;
+  if (state.activeTab === 'live') {
+    stepLiveCourt(dt);
+    drawLiveCourt();
+  } else if (state.activeTab === 'tactics' && state.tacticsSubTab === 'gameplan' && state.tacticsBoardMode === 'chalkboard') {
+    drawTacticsBoard(dt);
+  }
+  courtSim.rafId = requestAnimationFrame(liveLoop);
+}
+
+/* ==========================================================================
+   11. INTERACTIVE ACTIONS, URL SYNC & VIEWPORT SCALING
+   ========================================================================== */
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+}
+
+function renderAll() {
+  document.body.dataset.mood = state.mood;
+  document.body.dataset.font = state.font;
+  document.body.dataset.teamColor = state.teamColor;
+  document.body.dataset.portrait = state.portrait;
+  document.body.dataset.actor = state.actor;
+  document.body.dataset.vp = state.vp;
+
+  // Sync floating toolbar active pills
+  document.querySelectorAll('[data-set-mood]').forEach(b => b.classList.toggle('active', b.dataset.setMood === state.mood));
+  document.querySelectorAll('[data-set-font]').forEach(b => b.classList.toggle('active', b.dataset.setFont === state.font));
+  document.querySelectorAll('[data-set-team]').forEach(b => b.classList.toggle('active', b.dataset.setTeam === state.teamColor));
+  document.querySelectorAll('[data-set-portrait]').forEach(b => b.classList.toggle('active', b.dataset.setPortrait === state.portrait));
+  document.querySelectorAll('[data-set-actor]').forEach(b => b.classList.toggle('active', b.dataset.setActor === state.actor));
+  document.querySelectorAll('[data-set-vp]').forEach(b => b.classList.toggle('active', b.dataset.setVp === state.vp));
+
+  renderHeader();
+
+  const root = document.getElementById('screen-root');
+  if (state.activeTab === 'hub') root.innerHTML = renderHub();
+  else if (state.activeTab === 'roster') root.innerHTML = renderRoster();
+  else if (state.activeTab === 'dossier') root.innerHTML = renderDossier();
+  else if (state.activeTab === 'tactics') root.innerHTML = renderTactics();
+  else if (state.activeTab === 'live') root.innerHTML = renderLiveMatch();
+  else if (state.activeTab === 'frontoffice') root.innerHTML = renderFrontOfficeStub();
+  else if (state.activeTab === 'league') root.innerHTML = renderLeagueStub();
+
+  fitFrameToWindow();
+  syncUrlParams();
+}
+
+function switchTab(tab) {
+  if (state.activeTab !== 'live' && state.activeTab !== 'dossier') state.prevTab = state.activeTab;
+  state.activeTab = tab;
+  state.swapSourceId = null;
+  renderAll();
+}
+function openLiveMatch() {
+  state.prevTab = state.activeTab === 'live' ? 'hub' : state.activeTab;
+  state.activeTab = 'live';
+  renderAll();
+}
+function openDossier() {
+  state.prevTab = 'roster';
+  state.activeTab = 'dossier';
+  renderAll();
+}
+function setStandingsPage(p) { state.standingsPage = p; renderAll(); }
+function setSpotlightPage(p) { state.spotlightPage = p; renderAll(); }
+function setRosterTray(t) { state.rosterTray = t; renderAll(); }
+function setInspectorPage(p) { state.inspectorPage = p; renderAll(); }
+function setTacticsSubTab(t) { state.tacticsSubTab = t; renderAll(); }
+function setTacticsBoardMode(m) { state.tacticsBoardMode = m; renderAll(); }
+function setOffScheme(id) { state.offScheme = id; renderAll(); showToast('Offensive Scheme: ' + OFFENSIVE_SCHEMES.find(s=>s.id===id).name); }
+function setDefScheme(id) { state.defScheme = id; renderAll(); showToast('Defensive Scheme: ' + DEFENSIVE_SCHEMES.find(s=>s.id===id).name); }
+function setDial(key, val) { state[key] = val; renderAll(); }
+function hoverZone(z) { state.hoveredZone = z; renderAll(); }
+function inspectPlayerFromHub(id) { state.selectedPlayerId = id; switchTab('roster'); }
+
+function clickPlayerCard(id) {
+  if (state.swapSourceId && state.swapSourceId !== id) {
+    const a = ROSTER.find(p => p.id === state.swapSourceId);
+    const b = ROSTER.find(p => p.id === id);
+    if (a && b) {
+      const tmpStarter = a.starter;
+      a.starter = b.starter;
+      b.starter = tmpStarter;
+      const tmpPos = a.pos;
+      if (a.starter !== b.starter) { a.pos = b.pos; b.pos = tmpPos; }
+      showToast(`Swapped ${a.short} ⇄ ${b.short}`);
+    }
+    state.swapSourceId = null;
+    state.selectedPlayerId = id;
+    renderAll();
+    return;
+  }
+  state.selectedPlayerId = id;
+  renderAll();
+}
+function toggleSwapMode() {
+  state.swapSourceId = state.swapSourceId ? null : state.selectedPlayerId;
+  renderAll();
+}
+function adjustMin(id, delta) {
+  const p = ROSTER.find(x => x.id === id);
+  if (!p) return;
+  p.min = Math.max(0, Math.min(44, p.min + delta));
+  renderAll();
+}
+function cycleClosingSlot(id) {
+  const current = ROSTER.find(p => p.id === id);
+  const replacement = ROSTER.find(p => !p.closing && p.pos === current.pos) || ROSTER.find(p => !p.closing);
+  if (current && replacement) {
+    current.closing = false;
+    replacement.closing = true;
+    showToast(`Closing Lineup: ${replacement.short} replaces ${current.short}`);
+    renderAll();
+  }
+}
+
+function quickSimNextMatch() {
+  const won = Math.random() < 0.62;
+  const uPts = won ? 114 + Math.floor(Math.random()*12) : 102 + Math.floor(Math.random()*9);
+  const oPts = won ? uPts - (3 + Math.floor(Math.random()*9)) : uPts + (2 + Math.floor(Math.random()*8));
+  if (won) state.userWins++; else state.userLosses++;
+  state.userForm = [...state.userForm.slice(1), won ? 'W' : 'L'];
+  SCHEDULE_7DAY[2].result = `${won ? 'W' : 'L'} ${uPts}-${oPts}`;
+  showToast(`Quick Sim Final: ${getUserTeam().abbr} ${uPts} – ${oPts} BOS (${won ? 'WIN' : 'LOSS'})`);
+  renderAll();
+}
+function clickScheduleDay(idx) {
+  const d = SCHEDULE_7DAY[idx];
+  if (d.today) openLiveMatch();
+  else showToast(`${d.date} (${d.dow}): ${d.type==='match' ? (d.home?'vs ':'@ ') + d.opp + (d.result ? ' · ' + d.result : ' · 7:30 PM') : d.label}`);
+}
+
+// Live 2D Controls
+function toggleLivePlay() { state.live.playing = !state.live.playing; renderAll(); }
+function setLiveSpeed(s) { state.live.speed = s; renderAll(); }
+function toggleLiveOverlay() { state.live.overlay = state.live.overlay === 'broadcast' ? 'tactical' : 'broadcast'; renderAll(); }
+function toggleLiveDrawer() { state.live.drawerOpen = !state.live.drawerOpen; renderAll(); }
+function setLiveDrawerTab(t) { state.live.drawerTab = t; renderAll(); }
+function callLiveTimeout() {
+  if (state.live.homeTO <= 0) return showToast('No Timeouts remaining!');
+  state.live.homeTO--;
+  state.live.playing = false;
+  state.live.atoActive = true;
+  courtSim.actors.slice(0, 5).forEach(a => { a.stam = Math.min(1, a.stam + 0.14); if (a.heat < 0) a.heat = 0; });
+  state.live.pbpText = 'TIMEOUT CALLED — +14% Stamina burst, cold streak reset, +0.08 ATO active!';
+  renderAll();
+  showToast('Timeout called! Stamina restored & ATO +0.08 armed.');
+}
+function simQuarter() {
+  state.live.homeScore += 24 + Math.floor(Math.random() * 8);
+  state.live.awayScore += 23 + Math.floor(Math.random() * 8);
+  state.live.quarter = Math.min(4, state.live.quarter + 1);
+  state.live.clockSec = 720;
+  state.live.pbpText = `End of Quarter — Entering Q${state.live.quarter} (${state.live.homeScore}-${state.live.awayScore})`;
+  renderAll();
+}
+function simToClutch() {
+  state.live.quarter = 4;
+  state.live.clockSec = 120;
+  state.live.homeScore = 106;
+  state.live.awayScore = 105;
+  state.live.playing = true;
+  state.live.speed = 1;
+  state.live.pbpText = 'CLUTCH TIME — Q4 2:00 · 1-Point Game! Closing Lineup on floor.';
+  renderAll();
+  showToast('Jumped to Clutch Time (Q4 2:00)');
+}
+function jumpInLive() {
+  state.live.speed = 1;
+  state.live.playing = true;
+  showToast('Jumped in at 1× Live Coaching speed');
+  renderAll();
+}
+function quickSubLive(id) {
+  const p = ROSTER.find(x => x.id === id);
+  if (!p) return;
+  p.stamina = Math.min(100, p.stamina + 18);
+  showToast(`Fresh sub queued for ${p.short} at next dead ball`);
+  renderAll();
+}
+
+function cycleMood() {
+  const list = ['city-pop', 'dark-lime', 'cyber-court', 'sunset-synth', 'warm-arcade'];
+  state.mood = list[(list.indexOf(state.mood) + 1) % list.length];
+  renderAll();
+}
+
+function fitFrameToWindow() {
+  const fw = state.vp === '1280x720' ? 1280 : 1440;
+  const fh = state.vp === '1280x720' ? 720 : 900;
+  const availW = window.innerWidth - 20;
+  const availH = window.innerHeight - 62;
+  const scale = Math.min(1, availW / fw, availH / fh);
+  document.documentElement.style.setProperty('--scale', scale.toFixed(4));
+}
+
+function syncUrlParams() {
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set('mood', state.mood);
+    url.searchParams.set('font', state.font);
+    url.searchParams.set('team', state.teamColor);
+    url.searchParams.set('portrait', state.portrait);
+    url.searchParams.set('actor', state.actor);
+    url.searchParams.set('vp', state.vp);
+    url.searchParams.set('tab', state.activeTab);
+    window.history.replaceState({}, '', url);
+  } catch (_) {}
+}
+
+function hydrateFromUrl() {
+  try {
+    const p = new URLSearchParams(window.location.search);
+    if (p.get('mood')) {
+      const m = p.get('mood');
+      state.mood = m === 'dark-spotlight' ? 'dark-lime' : m;
+    }
+    if (p.get('font')) state.font = p.get('font');
+    if (p.get('team')) state.teamColor = p.get('team');
+    if (p.get('portrait')) state.portrait = p.get('portrait');
+    if (p.get('actor')) state.actor = p.get('actor');
+    if (p.get('vp')) state.vp = p.get('vp');
+    if (p.get('tab')) state.activeTab = p.get('tab');
+  } catch (_) {}
+}
+
+// Toolbar click bindings
+document.querySelectorAll('[data-set-mood]').forEach(btn => btn.addEventListener('click', () => { state.mood = btn.dataset.setMood; renderAll(); }));
+document.querySelectorAll('[data-set-font]').forEach(btn => btn.addEventListener('click', () => { state.font = btn.dataset.setFont; renderAll(); }));
+document.querySelectorAll('[data-set-team]').forEach(btn => btn.addEventListener('click', () => { state.teamColor = btn.dataset.setTeam; renderAll(); }));
+document.querySelectorAll('[data-set-portrait]').forEach(btn => btn.addEventListener('click', () => { state.portrait = btn.dataset.setPortrait; renderAll(); }));
+document.querySelectorAll('[data-set-actor]').forEach(btn => btn.addEventListener('click', () => { state.actor = btn.dataset.setActor; renderAll(); }));
+document.querySelectorAll('[data-set-vp]').forEach(btn => btn.addEventListener('click', () => { state.vp = btn.dataset.setVp; renderAll(); }));
+
+// Keyboard shortcuts
+window.addEventListener('keydown', e => {
+  if (['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) return;
+  const k = e.key.toLowerCase();
+  if (k === '1') switchTab('hub');
+  else if (k === '2') switchTab('roster');
+  else if (k === '3') switchTab('tactics');
+  else if (k === '4') switchTab('frontoffice');
+  else if (k === '5') switchTab('league');
+  else if (k === 'l') openLiveMatch();
+  else if (k === 'm') cycleMood();
+  else if (k === 't' && state.activeTab === 'live') toggleLiveOverlay();
+  else if (k === 'o' && state.activeTab === 'live') callLiveTimeout();
+  else if (k === 'd' && state.activeTab === 'roster') openDossier();
+  else if (k === 's' && state.activeTab === 'roster') toggleSwapMode();
+  else if (k === ' ') {
+    e.preventDefault();
+    if (state.activeTab === 'live') toggleLivePlay();
+    else if (state.activeTab === 'hub') quickSimNextMatch();
+  } else if (k === 'escape' && (state.activeTab === 'live' || state.activeTab === 'dossier')) {
+    switchTab(state.prevTab || 'hub');
+  }
+});
+
+window.addEventListener('resize', fitFrameToWindow);
+
+// Boot
+hydrateFromUrl();
+renderAll();
+requestAnimationFrame(liveLoop);
+</script>
+</body>
+</html>
